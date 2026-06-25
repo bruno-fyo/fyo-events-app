@@ -1,42 +1,34 @@
 import { Card, CardContent } from "@/components/ui/card"
 import { CalendarDays, DollarSign, CheckCircle2, TrendingUp } from "lucide-react"
 import { formatARS, formatPct } from "@/lib/format"
-import { eventos, totalTemporada2324 } from "@/lib/eventos-data"
+import { metricas } from "@/lib/eventos-data"
 
 export function MetricsCards() {
-  const totalEventos = eventos.length
-  const inversionRegistrada = eventos.reduce((acc, e) => acc + e.costoTotal, 0)
-  const conCosto = eventos.filter((e) => e.costoTotal > 0).length
-  const variacion =
-    totalTemporada2324 > 0
-      ? ((inversionRegistrada - totalTemporada2324) / totalTemporada2324) * 100
-      : 0
-
   const metrics = [
     {
       label: "Eventos del ejercicio",
-      value: String(totalEventos),
+      value: String(metricas.totalEventos),
       icon: CalendarDays,
       hint: "Total registrados 2025·2026",
     },
     {
       label: "Inversión registrada",
-      value: formatARS(inversionRegistrada, true),
+      value: formatARS(metricas.inversionTotal, true),
       icon: DollarSign,
-      hint: "Suma de costos asignados",
+      hint: "Temporada 24-25",
     },
     {
       label: "Con costo asignado",
-      value: `${conCosto} / ${totalEventos}`,
+      value: `${metricas.eventosConCosto} / ${metricas.totalEventos}`,
       icon: CheckCircle2,
       hint: "Eventos con presupuesto cargado",
     },
     {
       label: "vs temporada 23-24",
-      value: formatPct(variacion),
+      value: formatPct(metricas.variacionPct),
       icon: TrendingUp,
-      hint: `Base ${formatARS(totalTemporada2324, true)}`,
-      positive: variacion >= 0,
+      hint: `Base ${formatARS(metricas.totalCosto2324, true)}`,
+      positive: metricas.variacionPct >= 0,
     },
   ]
 

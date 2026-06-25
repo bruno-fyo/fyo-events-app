@@ -9,7 +9,7 @@ import {
   ESTADO_STYLES,
   type EstadoEvento,
 } from "@/lib/eventos-data"
-import { formatARS, formatFecha } from "@/lib/format"
+import { formatARS } from "@/lib/format"
 
 type Filtro = "Todos" | EstadoEvento
 
@@ -97,7 +97,7 @@ export function EventosTab() {
                 <dl className="flex flex-col gap-2 text-sm text-fyo-gray">
                   <div className="flex items-center gap-2">
                     <CalendarDays className="size-4 shrink-0 text-fyo" aria-hidden="true" />
-                    <dd>{formatFecha(e.fecha)}</dd>
+                    <dd>{e.fecha}</dd>
                   </div>
                   <div className="flex items-center gap-2">
                     <MapPin className="size-4 shrink-0 text-fyo" aria-hidden="true" />
@@ -116,15 +116,19 @@ export function EventosTab() {
                       {e.costoTotal > 0 ? formatARS(e.costoTotal) : "Sin asignar"}
                     </p>
                   </div>
-                  <a
-                    href={e.web}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-sm font-medium text-fyo hover:text-fyo-dark hover:underline"
-                  >
-                    Web
-                    <ExternalLink className="size-3.5" aria-hidden="true" />
-                  </a>
+                  {e.web ? (
+                    <a
+                      href={e.web}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-sm font-medium text-fyo hover:text-fyo-dark hover:underline"
+                    >
+                      Web
+                      <ExternalLink className="size-3.5" aria-hidden="true" />
+                    </a>
+                  ) : (
+                    <span className="text-sm text-fyo-gray/60">Sin web</span>
+                  )}
                 </div>
               </CardContent>
             </Card>
