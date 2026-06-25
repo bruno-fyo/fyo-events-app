@@ -1,5 +1,8 @@
 import { convertToModelMessages, streamText, type UIMessage } from "ai"
+import { createAnthropic } from "@ai-sdk/anthropic"
 import { eventos, comparativoCostos } from "@/lib/eventos-data"
+
+const anthropic = createAnthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
 
 export const maxDuration = 30
 
@@ -26,7 +29,7 @@ export async function POST(req: Request) {
   const { messages }: { messages: UIMessage[] } = await req.json()
 
   const result = streamText({
-    model: "anthropic/claude-sonnet-4.6",
+    model: anthropic("claude-sonnet-4-6"),
     system: `Sos el asistente interno de fyo para la gestión de eventos de terceros. Respondés en español rioplatense, de forma clara, concisa y profesional.
 
 Usá EXCLUSIVAMENTE los datos provistos a continuación para responder preguntas sobre eventos, inversión, costos, estados y comparativos de temporadas. Si te preguntan algo que no se puede deducir de estos datos, decilo con honestidad.
