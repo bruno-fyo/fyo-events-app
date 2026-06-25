@@ -1,9 +1,9 @@
 import { Card, CardContent } from "@/components/ui/card"
 import { CalendarDays, DollarSign, CheckCircle2, TrendingUp } from "lucide-react"
 import { formatARS, formatPct } from "@/lib/format"
-import { metricas } from "@/lib/eventos-data"
+import type { Metricas } from "@/lib/eventos-data"
 
-export function MetricsCards() {
+export function MetricsCards({ metricas }: { metricas: Metricas }) {
   const metrics = [
     {
       label: "Eventos del ejercicio",

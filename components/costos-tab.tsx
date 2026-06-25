@@ -19,7 +19,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { comparativoCostos } from "@/lib/eventos-data"
+import type { ComparativoCosto } from "@/lib/eventos-data"
 import { formatARS, formatPct } from "@/lib/format"
 
 const COLOR_2324 = "#97999B"
@@ -53,7 +53,11 @@ function ChartTooltip({
   )
 }
 
-export function CostosTab() {
+export function CostosTab({
+  comparativoCostos,
+}: {
+  comparativoCostos: ComparativoCosto[]
+}) {
   const chartData = comparativoCostos.map((c) => ({
     categoria: c.categoria,
     "23-24": c.temporada2324,

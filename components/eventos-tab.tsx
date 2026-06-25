@@ -5,9 +5,9 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { MapPin, CalendarDays, Tag, ExternalLink } from "lucide-react"
 import {
-  eventos,
   ESTADO_STYLES,
   type EstadoEvento,
+  type Evento,
 } from "@/lib/eventos-data"
 import { formatARS } from "@/lib/format"
 
@@ -34,7 +34,7 @@ function EstadoBadge({ estado }: { estado: EstadoEvento }) {
   )
 }
 
-export function EventosTab() {
+export function EventosTab({ eventos }: { eventos: Evento[] }) {
   const [filtro, setFiltro] = useState<Filtro>("Todos")
 
   const filtrados =
