@@ -62,7 +62,7 @@ export function EventoModal({
     <Dialog open={!!evento} onOpenChange={(o) => !o && onClose()}>
       <DialogContent
         showCloseButton={false}
-        className="max-w-2xl gap-0 overflow-hidden p-0"
+        className="block w-[calc(100%-2rem)] max-w-2xl gap-0 overflow-hidden p-0 sm:max-w-2xl"
       >
         {/* Header con gradiente de la categoría */}
         <div
@@ -103,8 +103,8 @@ export function EventoModal({
         </div>
 
         <Tabs defaultValue="evento" className="gap-0">
-          <div className="border-b border-border px-4 pt-3">
-            <TabsList variant="line" className="h-auto flex-wrap">
+          <div className="overflow-x-auto border-b border-border px-4 pt-3">
+            <TabsList variant="line" className="w-max flex-nowrap whitespace-nowrap">
               <TabsTrigger value="evento">Evento</TabsTrigger>
               <TabsTrigger value="propuesta">Propuesta</TabsTrigger>
               <TabsTrigger value="comunicacion">Comunicación</TabsTrigger>

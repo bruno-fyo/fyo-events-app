@@ -14,6 +14,10 @@ export function formatARS(value: number, compact = false): string {
   }).format(value)
 }
 
+export function formatARSCompact(value: number): string {
+  return formatARS(value, true)
+}
+
 export function formatFecha(iso: string): string {
   const d = new Date(iso + "T00:00:00")
   return d.toLocaleDateString("es-AR", {

@@ -1,0 +1,96 @@
+"use client"
+
+import { useMemo, useState } from "react"
+import { Sidebar } from "@/components/shell/sidebar"
+import { Topbar } from "@/components/shell/topbar"
+import { InicioView } from "@/components/inicio/inicio-view"
+import { CostosView } from "@/components/costos/costos-view"
+import { EventoModal } from "@/components/evento/evento-modal"
+import { AgendaModal } from "@/components/agenda/agenda-modal"
+import type { Evento } from "@/lib/eventos-data"
+import { eventosDeCategoria } from "@/lib/eventos-data"
+import { NAV, catMeta, type NavItem } from "@/lib/constants"
+
+function labelDe(id: string): string {
+  for (const g of NAV) {
+    const found = g.items.find((i) => i.id === id)
+    if (found) return found.label
+  }
+  return "Inicio"
+}
+
+export function AppShell({
+  eventos,
+  ultimaActualizacion,
+}: {
+  eventos: Evento[]
+  ultimaActualizacion: string
+}) {
+  const [current, setCurrent] = useState<string>("inicio")
+  const [query, setQuery] = useState("")
+  const [evento, setEvento] = useState<Evento | null>(null)
+  const [agendaOpen, setAgendaOpen] = useState(false)
+
+  function handleSelect(item: NavItem) {
+    if (item.id === "agenda") {
+      setAgendaOpen(true)
+      return
+    }
+    setCurrent(item.id)
+  }
+
+  // Búsqueda global (aplica sobre cualquier vista basada en eventos)
+  const buscados = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    if (!q) return eventos
+    return eventos.filter(
+      (e) =>
+        e.nombre.toLowerCase().includes(q) ||
+        e.ubicacion.toLowerCase().includes(q) ||
+        e.tipoAccion.toLowerCase().includes(q) ||
+        catMeta(e.primaryCat).label.toLowerCase().includes(q),
+    )
+  }, [eventos, query])
+
+  const esCategoria = current !== "inicio" && current !== "costos"
+
+  const eventosVista = useMemo(() => {
+    if (current === "inicio") return buscados
+    if (esCategoria) return eventosDeCategoria(buscados, current)
+    return buscados
+  }, [buscados, current, esCategoria])
+
+  return (
+    <div className="flex h-dvh overflow-hidden bg-background">
+      <Sidebar current={current} onSelect={handleSelect} />
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <Topbar
+          query={query}
+          onQuery={setQuery}
+          ultimaActualizacion={ultimaActualizacion}
+        />
+
+        <main className="flex-1 overflow-y-auto p-6">
+          {current === "costos" ? (
+            <CostosView eventos={eventos} />
+          ) : (
+            <InicioView
+              eventos={eventosVista}
+              showBanner={current === "inicio"}
+              titulo={current === "inicio" ? "Inicio" : labelDe(current)}
+              onOpenEvento={setEvento}
+            />
+          )}
+        </main>
+      </div>
+
+      <EventoModal evento={evento} onClose={() => setEvento(null)} />
+      <AgendaModal
+        open={agendaOpen}
+        onOpenChange={setAgendaOpen}
+        eventos={eventos}
+      />
+    </div>
+  )
+}

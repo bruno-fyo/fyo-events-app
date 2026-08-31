@@ -24,7 +24,8 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
 import { EventoFormDialog } from "@/components/admin/evento-form-dialog"
-import { ESTADO_STYLES, type Evento } from "@/lib/eventos-data"
+import { type Evento } from "@/lib/eventos-data"
+import { estadoMeta } from "@/lib/constants"
 import { formatARS } from "@/lib/format"
 import { deleteEvento } from "@/app/actions/eventos"
 
@@ -116,7 +117,7 @@ export function AdminEventos({ eventos }: { eventos: Evento[] }) {
           </TableHeader>
           <TableBody>
             {eventos.map((e) => {
-              const s = ESTADO_STYLES[e.estado]
+              const s = estadoMeta(e.estado)
               return (
                 <TableRow key={e.id}>
                   <TableCell className="text-fyo-gray tabular-nums">
@@ -132,7 +133,7 @@ export function AdminEventos({ eventos }: { eventos: Evento[] }) {
                         className={`size-1.5 rounded-full ${s.dot}`}
                         aria-hidden="true"
                       />
-                      {e.estado}
+                      {s.label}
                     </span>
                   </TableCell>
                   <TableCell className="text-right tabular-nums text-fyo-gray">
