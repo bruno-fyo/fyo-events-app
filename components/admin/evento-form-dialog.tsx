@@ -64,6 +64,16 @@ export function EventoFormDialog({ mode, evento, trigger }: Props) {
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const formData = new FormData(e.currentTarget)
+    const inicio = String(formData.get("fechaInicio") ?? "")
+    const fin = String(formData.get("fechaFin") ?? "")
+    if (!inicio) {
+      toast.error("Ingresá la fecha de inicio: define el mes y el ejercicio.")
+      return
+    }
+    if (fin && fin < inicio) {
+      toast.error("La fecha de fin no puede ser anterior a la de inicio.")
+      return
+    }
     startTransition(async () => {
       const res =
         mode === "create"
@@ -132,12 +142,13 @@ export function EventoFormDialog({ mode, evento, trigger }: Props) {
             {/* Fecha y hora de inicio / fin */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="flex flex-col gap-2">
-                <Label htmlFor="fechaInicio">Fecha de inicio</Label>
+                <Label htmlFor="fechaInicio">Fecha de inicio *</Label>
                 <div className="grid grid-cols-2 gap-2">
                   <Input
                     id="fechaInicio"
                     name="fechaInicio"
                     type="date"
+                    required
                     defaultValue={evento?.fechaInicio ?? ""}
                     className={fieldCls}
                   />
