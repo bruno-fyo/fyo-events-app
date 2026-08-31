@@ -1,0 +1,526 @@
+"use client"
+
+import { Dialog, DialogContent, DialogClose } from "@/components/ui/dialog"
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
+import type { Evento } from "@/lib/eventos-data"
+import {
+  catMeta,
+  estadoMeta,
+  PARTICIPACION_OPCIONES,
+  COSTOS_DIRECTOS,
+  COSTOS_INDIRECTOS,
+  type CostoItem,
+} from "@/lib/constants"
+import { formatARS } from "@/lib/format"
+import {
+  X,
+  CalendarPlus,
+  Globe,
+  Lock,
+  Images,
+  Camera,
+  Megaphone,
+  ClipboardList,
+  Users,
+  UserPlus,
+  Mail,
+  MapPin,
+  Clock,
+  CalendarDays,
+  CircleDot,
+  Check,
+  ExternalLink,
+} from "lucide-react"
+
+function outlookUrl(e: Evento): string {
+  if (e.outlookLink) return e.outlookLink
+  const params = new URLSearchParams({
+    path: "/calendar/action/compose",
+    rru: "addevent",
+    subject: e.nombre,
+    location: e.ubicacion || "",
+  })
+  if (e.fechaInicio) {
+    params.set("startdt", `${e.fechaInicio}T09:00:00`)
+    params.set("enddt", `${e.fechaInicio}T18:00:00`)
+  }
+  return `https://outlook.office.com/calendar/0/deeplink/compose?${params.toString()}`
+}
+
+export function EventoModal({
+  evento,
+  onClose,
+}: {
+  evento: Evento | null
+  onClose: () => void
+}) {
+  if (!evento) return null
+  const meta = catMeta(evento.primaryCat)
+  const est = estadoMeta(evento.estado)
+
+  return (
+    <Dialog open={!!evento} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent
+        showCloseButton={false}
+        className="max-w-2xl gap-0 overflow-hidden p-0"
+      >
+        {/* Header con gradiente de la categoría */}
+        <div
+          className="relative p-6 text-white"
+          style={{
+            background: `linear-gradient(120deg, ${meta.dark} 0%, ${meta.main} 100%)`,
+          }}
+        >
+          <DialogClose
+            className="absolute right-4 top-4 rounded-full p-1.5 text-white/80 transition-colors hover:bg-white/20 hover:text-white"
+            aria-label="Cerrar"
+          >
+            <X className="size-5" />
+          </DialogClose>
+          <p className="text-xs font-medium uppercase tracking-wide text-white/70">
+            {meta.label}
+          </p>
+          <h2 className="mt-1 max-w-[85%] text-pretty text-2xl font-bold">
+            {evento.nombre}
+          </h2>
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-white/85">
+            <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-2 py-0.5 text-xs font-semibold">
+              <span className="size-1.5 rounded-full bg-white" />
+              {est.label}
+            </span>
+            <span>{evento.fecha}</span>
+          </div>
+          <a
+            href={outlookUrl(evento)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-sm font-semibold"
+            style={{ color: meta.dark }}
+          >
+            <CalendarPlus className="size-4" />
+            Agendar en Outlook
+          </a>
+        </div>
+
+        <Tabs defaultValue="evento" className="gap-0">
+          <div className="border-b border-border px-4 pt-3">
+            <TabsList variant="line" className="h-auto flex-wrap">
+              <TabsTrigger value="evento">Evento</TabsTrigger>
+              <TabsTrigger value="propuesta">Propuesta</TabsTrigger>
+              <TabsTrigger value="comunicacion">Comunicación</TabsTrigger>
+              <TabsTrigger value="leads">Encuesta · Clientes · Leads</TabsTrigger>
+              <TabsTrigger value="costos">Costos</TabsTrigger>
+            </TabsList>
+          </div>
+
+          <div className="max-h-[55vh] overflow-y-auto p-6">
+            {/* 1. EVENTO */}
+            <TabsContent value="evento" className="flex flex-col gap-5">
+              <Field titulo="Descripción del evento">
+                {evento.descripcion ? (
+                  <p className="text-sm leading-relaxed text-foreground">
+                    {evento.descripcion}
+                  </p>
+                ) : (
+                  <Locked mensaje="Sin información cargada aún" lines={2} />
+                )}
+              </Field>
+
+              <Field titulo="Perfil de asistentes">
+                {evento.perfilAsistentes ? (
+                  <p className="text-sm leading-relaxed text-foreground">
+                    {evento.perfilAsistentes}
+                  </p>
+                ) : (
+                  <Locked mensaje="Sin información cargada aún" lines={2} />
+                )}
+              </Field>
+
+              <Field titulo="Auspiciantes anteriores">
+                {evento.auspiciantes ? (
+                  <p className="text-sm leading-relaxed text-foreground">
+                    {evento.auspiciantes}
+                  </p>
+                ) : (
+                  <Locked mensaje="Sin información cargada aún" lines={1} />
+                )}
+              </Field>
+
+              <Field titulo="Categorías">
+                <div className="flex flex-wrap gap-1.5">
+                  {evento.cats.length === 0 && (
+                    <span className="text-sm text-muted-foreground">—</span>
+                  )}
+                  {evento.cats.map((c) => {
+                    const cm = catMeta(c)
+                    return (
+                      <span
+                        key={c}
+                        className="rounded-full px-2.5 py-1 text-xs font-semibold"
+                        style={{ backgroundColor: cm.light, color: cm.dark }}
+                      >
+                        {cm.label}
+                      </span>
+                    )
+                  })}
+                </div>
+              </Field>
+
+              <Field titulo="Sitio web del evento">
+                {evento.web ? (
+                  <a
+                    href={evento.web}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-sm font-medium text-fyo hover:underline"
+                  >
+                    <Globe className="size-4" />
+                    {evento.web.replace(/^https?:\/\//, "")}
+                  </a>
+                ) : (
+                  <span className="text-sm text-muted-foreground">
+                    No cargado
+                  </span>
+                )}
+              </Field>
+            </TabsContent>
+
+            {/* 2. PROPUESTA */}
+            <TabsContent value="propuesta" className="flex flex-col gap-5">
+              <Field titulo="Propuesta de participación">
+                {evento.propuesta ? (
+                  <p className="rounded-lg bg-muted p-3 text-sm leading-relaxed text-foreground">
+                    {evento.propuesta}
+                  </p>
+                ) : (
+                  <Locked mensaje="Sin propuesta cargada aún" lines={2} />
+                )}
+              </Field>
+
+              <Field titulo="Datos del evento">
+                <div className="grid grid-cols-2 gap-3">
+                  <DatoItem icon={CalendarDays} label="Fecha" value={evento.fecha} />
+                  <DatoItem icon={Clock} label="Horario" value={evento.horario || "A confirmar"} />
+                  <DatoItem icon={MapPin} label="Ubicación" value={evento.ubicacion || "—"} />
+                  <DatoItem icon={CircleDot} label="Estado" value={est.label} />
+                </div>
+              </Field>
+
+              <Field titulo="Tipo de participación">
+                <div className="flex flex-wrap gap-2">
+                  {PARTICIPACION_OPCIONES.map((op) => {
+                    const on = evento.participacion.includes(op)
+                    return (
+                      <span
+                        key={op}
+                        className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium ${
+                          on
+                            ? "border-transparent text-white"
+                            : "border-border text-muted-foreground"
+                        }`}
+                        style={on ? { backgroundColor: meta.main } : undefined}
+                      >
+                        {on && <Check className="size-3.5" />}
+                        {op}
+                      </span>
+                    )
+                  })}
+                </div>
+              </Field>
+
+              <Field titulo="Contacto responsable">
+                {evento.contacto.nombre || evento.contacto.email ? (
+                  <div className="flex items-center gap-3">
+                    <span
+                      className="flex size-10 items-center justify-center rounded-full text-sm font-semibold text-white"
+                      style={{ backgroundColor: meta.main }}
+                    >
+                      {iniciales(evento.contacto.nombre)}
+                    </span>
+                    <div className="leading-tight">
+                      <p className="text-sm font-semibold text-foreground">
+                        {evento.contacto.nombre || "—"}
+                      </p>
+                      {evento.contacto.email && (
+                        <a
+                          href={`mailto:${evento.contacto.email}`}
+                          className="inline-flex items-center gap-1 text-xs text-fyo hover:underline"
+                        >
+                          <Mail className="size-3" />
+                          {evento.contacto.email}
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <Locked mensaje="Sin contacto asignado aún" lines={1} />
+                )}
+              </Field>
+            </TabsContent>
+
+            {/* 3. COMUNICACIÓN */}
+            <TabsContent value="comunicacion">
+              {evento.spLink ? (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <ComunicacionBtn icon={Images} label="Flyers" href={evento.spLink} />
+                  <ComunicacionBtn icon={Camera} label="Fotos" href={evento.spLink} />
+                  <ComunicacionBtn icon={Megaphone} label="Prensa y Redes" href={evento.spLink} />
+                </div>
+              ) : (
+                <div className="relative">
+                  <div className="grid grid-cols-1 gap-3 blur-[3px] sm:grid-cols-3" aria-hidden="true">
+                    <ComunicacionBtn icon={Images} label="Flyers" />
+                    <ComunicacionBtn icon={Camera} label="Fotos" />
+                    <ComunicacionBtn icon={Megaphone} label="Prensa y Redes" />
+                  </div>
+                  <LockOverlay mensaje="Carpeta de SharePoint pendiente de carga" />
+                </div>
+              )}
+            </TabsContent>
+
+            {/* 4. ENCUESTA · CLIENTES · LEADS */}
+            <TabsContent value="leads" className="flex flex-col gap-3">
+              <RecursoBloque
+                icon={ClipboardList}
+                titulo="Encuesta del evento"
+                desc="Formulario de satisfacción y feedback de los asistentes."
+                accion="Abrir en Microsoft Forms"
+                href={evento.formsLink}
+              />
+              <RecursoBloque
+                icon={Users}
+                titulo="Encuentros con Clientes"
+                desc="Reporte de reuniones y encuentros registrados durante el evento."
+                accion="Ver reporte en Power BI"
+                href={evento.powerBiLink}
+              />
+              <RecursoBloque
+                icon={UserPlus}
+                titulo="Leads"
+                desc="Tablero de leads y contactos generados en el evento."
+                accion="Ver tablero en Power BI"
+                href={evento.powerBiLink}
+              />
+            </TabsContent>
+
+            {/* 5. COSTOS */}
+            <TabsContent value="costos" className="flex flex-col gap-5">
+              <CostoSeccion
+                titulo="Costos Directos"
+                items={COSTOS_DIRECTOS}
+                valores={evento.costoDetalle.directos}
+              />
+              <CostoSeccion
+                titulo="Costos Indirectos"
+                items={COSTOS_INDIRECTOS}
+                valores={evento.costoDetalle.indirectos}
+              />
+              <div className="flex items-center justify-between rounded-lg bg-fyo px-4 py-3 text-white">
+                <span className="text-sm font-semibold">Total del evento</span>
+                <span className="text-lg font-bold">
+                  {formatARS(evento.costoTotal)}
+                </span>
+              </div>
+            </TabsContent>
+          </div>
+        </Tabs>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// ── Subcomponentes ─────────────────────────────────────────────────────────
+
+function iniciales(nombre: string): string {
+  const parts = nombre.trim().split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return "—"
+  return (parts[0][0] + (parts[1]?.[0] ?? "")).toUpperCase()
+}
+
+function Field({
+  titulo,
+  children,
+}: {
+  titulo: string
+  children: React.ReactNode
+}) {
+  return (
+    <div>
+      <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        {titulo}
+      </p>
+      {children}
+    </div>
+  )
+}
+
+function DatoItem({
+  icon: Icon,
+  label,
+  value,
+}: {
+  icon: React.ElementType
+  label: string
+  value: string
+}) {
+  return (
+    <div className="flex items-start gap-2 rounded-lg border border-border p-2.5">
+      <Icon className="mt-0.5 size-4 shrink-0 text-fyo" />
+      <div className="leading-tight">
+        <p className="text-[11px] font-medium uppercase text-muted-foreground">
+          {label}
+        </p>
+        <p className="text-sm font-medium text-foreground">{value}</p>
+      </div>
+    </div>
+  )
+}
+
+function Locked({ mensaje, lines }: { mensaje: string; lines: number }) {
+  return (
+    <div className="relative">
+      <div className="flex flex-col gap-1.5 blur-[3px]" aria-hidden="true">
+        {Array.from({ length: lines }).map((_, i) => (
+          <div
+            key={i}
+            className="h-3 rounded bg-muted"
+            style={{ width: `${90 - i * 15}%` }}
+          />
+        ))}
+      </div>
+      <div className="absolute inset-0 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+        <Lock className="size-3.5" />
+        {mensaje}
+      </div>
+    </div>
+  )
+}
+
+function LockOverlay({ mensaje }: { mensaje: string }) {
+  return (
+    <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 rounded-lg bg-background/40 text-sm font-medium text-muted-foreground">
+      <Lock className="size-5" />
+      {mensaje}
+    </div>
+  )
+}
+
+function ComunicacionBtn({
+  icon: Icon,
+  label,
+  href,
+}: {
+  icon: React.ElementType
+  label: string
+  href?: string
+}) {
+  const inner = (
+    <>
+      <Icon className="size-6 text-fyo" />
+      <span className="text-sm font-semibold text-foreground">{label}</span>
+    </>
+  )
+  if (!href) {
+    return (
+      <div className="flex flex-col items-center gap-2 rounded-lg border border-border p-5">
+        {inner}
+      </div>
+    )
+  }
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="flex flex-col items-center gap-2 rounded-lg border border-border p-5 transition-colors hover:border-fyo hover:bg-fyo-light/40"
+    >
+      {inner}
+    </a>
+  )
+}
+
+function RecursoBloque({
+  icon: Icon,
+  titulo,
+  desc,
+  accion,
+  href,
+}: {
+  icon: React.ElementType
+  titulo: string
+  desc: string
+  accion: string
+  href?: string
+}) {
+  return (
+    <div className="flex items-center gap-4 rounded-lg border border-border p-4">
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-fyo-light text-fyo-dark">
+        <Icon className="size-5" />
+      </span>
+      <div className="flex-1">
+        <p className="text-sm font-semibold text-foreground">{titulo}</p>
+        <p className="text-xs text-muted-foreground">{desc}</p>
+      </div>
+      {href ? (
+        <a
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-fyo px-3 py-1.5 text-xs font-semibold text-white hover:bg-fyo-dark"
+        >
+          <ExternalLink className="size-3.5" />
+          {accion}
+        </a>
+      ) : (
+        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground">
+          <Lock className="size-3.5" />
+          Pendiente
+        </span>
+      )}
+    </div>
+  )
+}
+
+function CostoSeccion({
+  titulo,
+  items,
+  valores,
+}: {
+  titulo: string
+  items: CostoItem[]
+  valores: Record<string, number>
+}) {
+  return (
+    <div>
+      <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        {titulo}
+      </p>
+      <div className="divide-y divide-border rounded-lg border border-border">
+        {items.map((it) => (
+          <div
+            key={it.key}
+            className="group relative flex items-center justify-between px-3 py-2 text-sm"
+          >
+            <span className="flex items-center gap-1.5 text-foreground">
+              {it.label}
+              <span
+                className="cursor-help text-muted-foreground"
+                tabIndex={0}
+                aria-label={it.desc}
+              >
+                <CircleDot className="size-3.5" />
+              </span>
+              {/* Tooltip */}
+              <span className="pointer-events-none absolute bottom-full left-3 z-10 mb-1 hidden w-56 rounded-md bg-foreground px-2.5 py-1.5 text-xs leading-snug text-background group-hover:block group-focus-within:block">
+                {it.desc}
+              </span>
+            </span>
+            <span className="font-medium text-foreground">
+              {formatARS(valores[it.key] ?? 0)}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}

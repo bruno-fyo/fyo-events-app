@@ -1,25 +1,45 @@
 // ──────────────────────────────────────────────────────────────────────────
-// TIPOS, CONSTANTES Y HELPERS DE DERIVACIÓN — fyo · Eventos de terceros
-// (Los datos reales viven en la base de datos; ver app/actions/eventos.ts)
+// TIPOS Y HELPERS DE DERIVACIÓN — Centro de Recursos · fyo
+// Los datos reales viven en la base Neon (ver app/actions/eventos.ts).
 // ──────────────────────────────────────────────────────────────────────────
 
-export type EstadoEvento =
-  | "Planificado"
-  | "En proceso"
-  | "Realizado"
-  | "No participamos"
+import type { EstadoCode } from "@/lib/constants"
+import type { Contacto, CostoDetalle, Lead } from "@/lib/db/schema"
+
+export type { EstadoCode, Contacto, CostoDetalle, Lead }
 
 export interface Evento {
   id: number
   nombre: string
   nombreCorto: string | null
   fecha: string // texto de visualización, ej: "4-8 Oct 2025"
+  fechaInicio: string | null // "YYYY-MM-DD" para calendario y agrupación
+  mes: string // "YYYY-MM"
+  ejercicio: string // "25-26"
+  horario: string
   ubicacion: string
   tipoAccion: string
-  costoTotal: number // temporada 24-25, 0 si aún no asignado
-  costo2324: number // temporada 23-24
-  web: string // puede estar vacío
-  estado: EstadoEvento
+  participacion: string[]
+  costoTotal: number
+  costoDirecto: number
+  costoIndirecto: number
+  costo2324: number
+  costoDetalle: CostoDetalle
+  web: string
+  estado: EstadoCode
+  cats: string[]
+  primaryCat: string
+  descripcion: string
+  propuesta: string
+  perfilAsistentes: string
+  auspiciantes: string
+  contacto: Contacto
+  outlookLink: string
+  formsLink: string
+  spLink: string
+  powerBiLink: string
+  leads: Lead[]
+  encuestasRespuestas: string[]
   orden: number
 }
 
@@ -37,41 +57,19 @@ export interface Metricas {
   variacionPct: number
 }
 
-export const ESTADOS: EstadoEvento[] = [
-  "Planificado",
-  "En proceso",
-  "Realizado",
-  "No participamos",
-]
-
-// Colores de badge por estado (clases utilitarias de Tailwind)
-export const ESTADO_STYLES: Record<
-  EstadoEvento,
-  { bg: string; text: string; dot: string }
-> = {
-  Planificado: {
-    bg: "bg-amber-50",
-    text: "text-amber-700",
-    dot: "bg-amber-500",
-  },
-  "En proceso": {
-    bg: "bg-fyo-light",
-    text: "text-fyo-dark",
-    dot: "bg-fyo",
-  },
-  Realizado: {
-    bg: "bg-emerald-50",
-    text: "text-emerald-700",
-    dot: "bg-emerald-500",
-  },
-  "No participamos": {
-    bg: "bg-rose-50",
-    text: "text-rose-700",
-    dot: "bg-rose-500",
-  },
+// Día del mes a partir de fechaInicio (para los chips del calendario)
+export function diaDeEvento(e: Evento): string {
+  if (!e.fechaInicio) return "—"
+  const d = Number(e.fechaInicio.slice(8, 10))
+  return Number.isFinite(d) ? String(d) : "—"
 }
 
-// Deriva el comparativo de costos (eventos con costo en alguna temporada)
+// Filtra por categoría (aparece en cats o es la primaria)
+export function eventosDeCategoria(eventos: Evento[], cat: string): Evento[] {
+  return eventos.filter((e) => e.primaryCat === cat || e.cats.includes(cat))
+}
+
+// Comparativo de costos (eventos con costo en alguna temporada)
 export function deriveComparativo(eventos: Evento[]): ComparativoCosto[] {
   return eventos
     .filter((e) => e.costoTotal > 0 || e.costo2324 > 0)
@@ -82,7 +80,7 @@ export function deriveComparativo(eventos: Evento[]): ComparativoCosto[] {
     }))
 }
 
-// Deriva las métricas del ejercicio a partir de los eventos
+// Métricas del ejercicio
 export function deriveMetricas(eventos: Evento[]): Metricas {
   const totalEventos = eventos.length
   const inversionTotal = eventos.reduce((acc, e) => acc + e.costoTotal, 0)
@@ -92,11 +90,15 @@ export function deriveMetricas(eventos: Evento[]): Metricas {
     totalCosto2324 > 0
       ? Math.round(((inversionTotal - totalCosto2324) / totalCosto2324) * 100)
       : 0
-  return {
-    totalEventos,
-    inversionTotal,
-    eventosConCosto,
-    totalCosto2324,
-    variacionPct,
-  }
+  return { totalEventos, inversionTotal, eventosConCosto, totalCosto2324, variacionPct }
+}
+
+// Métricas del banner de Inicio
+export function deriveInicioStats(eventos: Evento[]) {
+  const planificados = eventos.filter((e) => e.estado !== "no").length
+  const realizados = eventos.filter((e) => e.estado === "done").length
+  const proximos = eventos.filter(
+    (e) => e.estado === "planned" || e.estado === "process",
+  ).length
+  return { planificados, realizados, proximos }
 }

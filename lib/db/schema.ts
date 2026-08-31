@@ -5,20 +5,72 @@ import {
   bigint,
   integer,
   timestamp,
+  jsonb,
+  date,
 } from "drizzle-orm/pg-core"
+
+export interface Contacto {
+  nombre: string
+  email: string
+}
+
+export interface CostoDetalle {
+  directos: Record<string, number>
+  indirectos: Record<string, number>
+}
+
+export interface Lead {
+  nombre: string
+  empresa?: string
+  email?: string
+}
 
 export const eventos = pgTable("eventos", {
   id: serial("id").primaryKey(),
   nombre: text("nombre").notNull(),
   nombreCorto: text("nombre_corto"),
   fecha: text("fecha").notNull().default(""),
+  fechaInicio: date("fecha_inicio"),
+  mes: text("mes").notNull().default(""),
+  ejercicio: text("ejercicio").notNull().default("25-26"),
+  horario: text("horario").notNull().default(""),
   ubicacion: text("ubicacion").notNull().default(""),
   tipoAccion: text("tipo_accion").notNull().default(""),
+  participacion: jsonb("participacion").$type<string[]>().notNull().default([]),
   // bigint with mode "number" so costs come back as JS numbers
   costoTotal: bigint("costo_total", { mode: "number" }).notNull().default(0),
+  costoDirecto: bigint("costo_directo", { mode: "number" })
+    .notNull()
+    .default(0),
+  costoIndirecto: bigint("costo_indirecto", { mode: "number" })
+    .notNull()
+    .default(0),
   costo2324: bigint("costo_2324", { mode: "number" }).notNull().default(0),
+  costoDetalle: jsonb("costo_detalle")
+    .$type<CostoDetalle>()
+    .notNull()
+    .default({ directos: {}, indirectos: {} }),
   web: text("web").notNull().default(""),
-  estado: text("estado").notNull().default("Planificado"),
+  estado: text("estado").notNull().default("planned"),
+  cats: jsonb("cats").$type<string[]>().notNull().default([]),
+  primaryCat: text("primary_cat").notNull().default(""),
+  descripcion: text("descripcion").notNull().default(""),
+  propuesta: text("propuesta").notNull().default(""),
+  perfilAsistentes: text("perfil_asistentes").notNull().default(""),
+  auspiciantes: text("auspiciantes").notNull().default(""),
+  contacto: jsonb("contacto")
+    .$type<Contacto>()
+    .notNull()
+    .default({ nombre: "", email: "" }),
+  outlookLink: text("outlook_link").notNull().default(""),
+  formsLink: text("forms_link").notNull().default(""),
+  spLink: text("sp_link").notNull().default(""),
+  powerBiLink: text("power_bi_link").notNull().default(""),
+  leads: jsonb("leads").$type<Lead[]>().notNull().default([]),
+  encuestasRespuestas: jsonb("encuestas_respuestas")
+    .$type<string[]>()
+    .notNull()
+    .default([]),
   orden: integer("orden").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
