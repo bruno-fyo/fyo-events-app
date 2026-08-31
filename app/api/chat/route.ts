@@ -23,11 +23,11 @@ async function buildContext() {
   const costosResumen = comparativoCostos
     .map(
       (c) =>
-        `- ${c.categoria}: 23-24 $${c.temporada2324.toLocaleString("es-AR")} | 24-25 $${c.temporada2425.toLocaleString("es-AR")}`,
+        `- ${c.categoria}: 24-25 $${c.temporada2425.toLocaleString("es-AR")} | 25-26 $${c.temporada2526.toLocaleString("es-AR")}`,
     )
     .join("\n")
 
-  const metricasResumen = `Eventos del ejercicio: ${m.totalEventos} | Inversión 24-25: $${m.inversionTotal.toLocaleString("es-AR")} | Eventos con costo asignado: ${m.eventosConCosto} | Base 23-24: $${m.totalCosto2324.toLocaleString("es-AR")} | Variación: ${m.variacionPct}%`
+  const metricasResumen = `Eventos del ejercicio: ${m.totalEventos} | Inversión 25-26: $${m.inversion2526.toLocaleString("es-AR")} | Eventos con costo asignado: ${m.eventosConCosto} | Base 24-25: $${m.inversion2425.toLocaleString("es-AR")} | Variación: ${m.variacionPct}%`
 
   return `MÉTRICAS DEL EJERCICIO:\n${metricasResumen}\n\nEVENTOS DE TERCEROS (ejercicio 2025·2026):\n${eventosResumen}\n\nCOSTOS POR CATEGORÍA (comparativo de temporadas):\n${costosResumen}`
 }

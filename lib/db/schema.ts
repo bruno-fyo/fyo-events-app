@@ -12,6 +12,7 @@ import {
 export interface Contacto {
   nombre: string
   email: string
+  cargo?: string
 }
 
 export interface CostoDetalle {
@@ -31,9 +32,12 @@ export const eventos = pgTable("eventos", {
   nombreCorto: text("nombre_corto"),
   fecha: text("fecha").notNull().default(""),
   fechaInicio: date("fecha_inicio"),
+  fechaFin: date("fecha_fin"),
   mes: text("mes").notNull().default(""),
   ejercicio: text("ejercicio").notNull().default("25-26"),
   horario: text("horario").notNull().default(""),
+  horaInicio: text("hora_inicio").notNull().default(""),
+  horaFin: text("hora_fin").notNull().default(""),
   ubicacion: text("ubicacion").notNull().default(""),
   tipoAccion: text("tipo_accion").notNull().default(""),
   participacion: jsonb("participacion").$type<string[]>().notNull().default([]),
@@ -45,7 +49,9 @@ export const eventos = pgTable("eventos", {
   costoIndirecto: bigint("costo_indirecto", { mode: "number" })
     .notNull()
     .default(0),
+  // costo_2324 queda dormido en la base (histórico); ya no se usa en la UI
   costo2324: bigint("costo_2324", { mode: "number" }).notNull().default(0),
+  costo2526: bigint("costo_2526", { mode: "number" }).notNull().default(0),
   costoDetalle: jsonb("costo_detalle")
     .$type<CostoDetalle>()
     .notNull()

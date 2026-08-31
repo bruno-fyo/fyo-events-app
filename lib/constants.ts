@@ -135,6 +135,27 @@ export const PARTICIPACION_OPCIONES = [
   "Caminantes",
 ] as const
 
+// ── Contactos responsables (lista fija del equipo de Marketing) ────────────
+export interface ContactoFijo {
+  nombre: string
+  email: string
+  cargo: string
+}
+
+export const CONTACTOS_FIJOS: ContactoFijo[] = [
+  { nombre: "Joaquin Montechiano", email: "jmontechiano@fyo.com", cargo: "Analista de Marketing" },
+  { nombre: "Micaela Brescacín", email: "mbrescacin@fyo.com", cargo: "Analista de Marketing" },
+  { nombre: "Rocio Bergero", email: "rbergero@fyo.com", cargo: "Analista de Comunicación" },
+  { nombre: "Lucia Ceccerelli", email: "lceccarelli@fyo.com", cargo: "Analista de Marketing" },
+]
+
+// ── Horarios cada media hora (00:00 → 23:30) ───────────────────────────────
+export const HORARIOS: string[] = Array.from({ length: 48 }, (_, i) => {
+  const h = String(Math.floor(i / 2)).padStart(2, "0")
+  const m = i % 2 === 0 ? "00" : "30"
+  return `${h}:${m}`
+})
+
 // ── Ítems de costo con tooltip descriptivo ─────────────────────────────────
 export interface CostoItem {
   key: string

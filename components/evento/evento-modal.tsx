@@ -41,8 +41,11 @@ function outlookUrl(e: Evento): string {
     location: e.ubicacion || "",
   })
   if (e.fechaInicio) {
-    params.set("startdt", `${e.fechaInicio}T09:00:00`)
-    params.set("enddt", `${e.fechaInicio}T18:00:00`)
+    const horaIni = e.horaInicio || "09:00"
+    const horaFin = e.horaFin || "18:00"
+    const fin = e.fechaFin || e.fechaInicio
+    params.set("startdt", `${e.fechaInicio}T${horaIni}:00`)
+    params.set("enddt", `${fin}T${horaFin}:00`)
   }
   return `https://outlook.office.com/calendar/0/deeplink/compose?${params.toString()}`
 }
@@ -241,6 +244,11 @@ export function EventoModal({
                       <p className="text-sm font-semibold text-foreground">
                         {evento.contacto.nombre || "—"}
                       </p>
+                      {evento.contacto.cargo && (
+                        <p className="text-xs text-muted-foreground">
+                          {evento.contacto.cargo}
+                        </p>
+                      )}
                       {evento.contacto.email && (
                         <a
                           href={`mailto:${evento.contacto.email}`}

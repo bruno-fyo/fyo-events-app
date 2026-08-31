@@ -18,9 +18,12 @@ function rowToEvento(row: EventoRow): Evento {
     nombreCorto: row.nombreCorto,
     fecha: row.fecha,
     fechaInicio: row.fechaInicio,
+    fechaFin: row.fechaFin,
     mes: row.mes,
     ejercicio: row.ejercicio,
     horario: row.horario,
+    horaInicio: row.horaInicio,
+    horaFin: row.horaFin,
     ubicacion: row.ubicacion,
     tipoAccion: row.tipoAccion,
     participacion: row.participacion ?? [],
@@ -28,6 +31,7 @@ function rowToEvento(row: EventoRow): Evento {
     costoDirecto: row.costoDirecto,
     costoIndirecto: row.costoIndirecto,
     costo2324: row.costo2324,
+    costo2526: row.costo2526,
     costoDetalle: row.costoDetalle ?? { directos: {}, indirectos: {} },
     web: row.web,
     estado,
@@ -76,21 +80,49 @@ function splitList(raw: string): string[] {
     .filter(Boolean)
 }
 
+const MES_ES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"]
+
+// Texto de visualización a partir de fecha inicio/fin.
+// "4 al 8 Oct 2025", "10 Mar 2026", "28 Feb al 3 Mar 2026".
+function fechaDisplay(inicio: string, fin: string): string {
+  if (!inicio) return ""
+  const [y1, m1, d1] = inicio.split("-").map(Number)
+  const iniTxt = `${d1} ${MES_ES[m1 - 1]} ${y1}`
+  if (!fin || fin === inicio) return iniTxt
+  const [y2, m2, d2] = fin.split("-").map(Number)
+  if (y1 === y2 && m1 === m2) return `${d1} al ${d2} ${MES_ES[m1 - 1]} ${y1}`
+  if (y1 === y2) return `${d1} ${MES_ES[m1 - 1]} al ${d2} ${MES_ES[m2 - 1]} ${y1}`
+  return `${d1} ${MES_ES[m1 - 1]} ${y1} al ${d2} ${MES_ES[m2 - 1]} ${y2}`
+}
+
+// Texto de horario a partir de hora inicio/fin. "09:00 a 18:00 h".
+function horarioDisplay(ini: string, fin: string): string {
+  if (ini && fin) return `${ini} a ${fin} h`
+  if (ini) return `Desde ${ini} h`
+  return ""
+}
+
 function parseForm(formData: FormData) {
   const get = (k: string) => String(formData.get(k) ?? "").trim()
   const num = (k: string) => Math.round(Number(formData.get(k) ?? 0)) || 0
   const fechaInicio = get("fechaInicio")
+  const fechaFin = get("fechaFin")
+  const horaInicio = get("horaInicio")
+  const horaFin = get("horaFin")
   const { mes, ejercicio } = derivarMesEjercicio(fechaInicio)
   const nombreCorto = get("nombreCorto")
 
   return {
     nombre: get("nombre"),
     nombreCorto: nombreCorto === "" ? null : nombreCorto,
-    fecha: get("fecha"),
+    fecha: fechaDisplay(fechaInicio, fechaFin),
     fechaInicio: fechaInicio === "" ? null : fechaInicio,
+    fechaFin: fechaFin === "" ? null : fechaFin,
     mes,
     ejercicio,
-    horario: get("horario"),
+    horario: horarioDisplay(horaInicio, horaFin),
+    horaInicio,
+    horaFin,
     ubicacion: get("ubicacion"),
     tipoAccion: get("tipoAccion"),
     participacion: splitList(get("participacion")),
@@ -98,15 +130,20 @@ function parseForm(formData: FormData) {
     costoDirecto: num("costoDirecto"),
     costoIndirecto: num("costoIndirecto"),
     costo2324: num("costo2324"),
+    costo2526: num("costo2526"),
     web: get("web"),
     estado: get("estado") || "planned",
-    cats: splitList(get("cats")),
+    cats: get("primaryCat") ? [get("primaryCat")] : [],
     primaryCat: get("primaryCat"),
     descripcion: get("descripcion"),
     propuesta: get("propuesta"),
     perfilAsistentes: get("perfilAsistentes"),
     auspiciantes: get("auspiciantes"),
-    contacto: { nombre: get("contactoNombre"), email: get("contactoEmail") },
+    contacto: {
+      nombre: get("contactoNombre"),
+      email: get("contactoEmail"),
+      cargo: get("contactoCargo"),
+    },
     outlookLink: get("outlookLink"),
     formsLink: get("formsLink"),
     spLink: get("spLink"),

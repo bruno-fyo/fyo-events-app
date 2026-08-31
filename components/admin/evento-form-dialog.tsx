@@ -16,9 +16,17 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import { Check, ChevronDown } from "lucide-react"
 import type { Evento } from "@/lib/eventos-data"
 import { createEvento, updateEvento } from "@/app/actions/eventos"
-import { CATEGORIAS, ESTADO_META, ESTADO_CODES } from "@/lib/constants"
+import {
+  CATEGORIAS,
+  ESTADO_META,
+  ESTADO_CODES,
+  PARTICIPACION_OPCIONES,
+  CONTACTOS_FIJOS,
+  HORARIOS,
+} from "@/lib/constants"
 
 interface Props {
   mode: "create" | "edit"
@@ -27,11 +35,31 @@ interface Props {
 }
 
 const fieldCls =
-  "h-9 rounded-lg border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+  "h-9 w-full rounded-lg border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
 
 export function EventoFormDialog({ mode, evento, trigger }: Props) {
   const [open, setOpen] = useState(false)
   const [isPending, startTransition] = useTransition()
+
+  // Participación (multi-select)
+  const [participacion, setParticipacion] = useState<string[]>(
+    evento?.participacion ?? [],
+  )
+  const [partOpen, setPartOpen] = useState(false)
+
+  // Contacto responsable (lista fija)
+  const [contacto, setContacto] = useState({
+    nombre: evento?.contacto?.nombre ?? "",
+    email: evento?.contacto?.email ?? "",
+    cargo: evento?.contacto?.cargo ?? "",
+  })
+  const contactoIdx = CONTACTOS_FIJOS.findIndex((c) => c.email === contacto.email)
+
+  function togglePart(op: string) {
+    setParticipacion((prev) =>
+      prev.includes(op) ? prev.filter((p) => p !== op) : [...prev, op],
+    )
+  }
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -63,12 +91,17 @@ export function EventoFormDialog({ mode, evento, trigger }: Props) {
             {mode === "create" ? "Nuevo evento" : "Editar evento"}
           </DialogTitle>
           <DialogDescription>
-            Los costos van en pesos, sin puntos ni símbolos. Los campos vacíos se
-            muestran difuminados en el modal público.
+            Los costos van en pesos, sin puntos ni símbolos.
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+          {/* Hidden inputs para multi-select y contacto */}
+          <input type="hidden" name="participacion" value={participacion.join(", ")} />
+          <input type="hidden" name="contactoNombre" value={contacto.nombre} />
+          <input type="hidden" name="contactoEmail" value={contacto.email} />
+          <input type="hidden" name="contactoCargo" value={contacto.cargo} />
+
           {/* ── Datos generales ── */}
           <fieldset className="flex flex-col gap-4">
             <legend className="mb-1 text-xs font-semibold uppercase tracking-wide text-fyo">
@@ -86,51 +119,74 @@ export function EventoFormDialog({ mode, evento, trigger }: Props) {
               />
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="nombreCorto">Nombre corto (gráfico)</Label>
-                <Input
-                  id="nombreCorto"
-                  name="nombreCorto"
-                  defaultValue={evento?.nombreCorto ?? ""}
-                  placeholder="Opcional"
-                />
-              </div>
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="fecha">Fecha (texto)</Label>
-                <Input
-                  id="fecha"
-                  name="fecha"
-                  defaultValue={evento?.fecha ?? ""}
-                  placeholder="Ej: 10-13 Mar 2026"
-                />
-              </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="nombreCorto">Nombre corto (gráfico)</Label>
+              <Input
+                id="nombreCorto"
+                name="nombreCorto"
+                defaultValue={evento?.nombreCorto ?? ""}
+                placeholder="Opcional — se usa en la comparativa de costos"
+              />
             </div>
 
+            {/* Fecha y hora de inicio / fin */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="flex flex-col gap-2">
-                <Label htmlFor="fechaInicio">
-                  Fecha inicio (calendario/agenda)
-                </Label>
-                <Input
-                  id="fechaInicio"
-                  name="fechaInicio"
-                  type="date"
-                  defaultValue={evento?.fechaInicio ?? ""}
-                  className={fieldCls}
-                />
+                <Label htmlFor="fechaInicio">Fecha de inicio</Label>
+                <div className="grid grid-cols-2 gap-2">
+                  <Input
+                    id="fechaInicio"
+                    name="fechaInicio"
+                    type="date"
+                    defaultValue={evento?.fechaInicio ?? ""}
+                    className={fieldCls}
+                  />
+                  <select
+                    name="horaInicio"
+                    defaultValue={evento?.horaInicio ?? ""}
+                    className={fieldCls}
+                    aria-label="Hora de inicio"
+                  >
+                    <option value="">Hora</option>
+                    {HORARIOS.map((h) => (
+                      <option key={h} value={h}>
+                        {h}
+                      </option>
+                    ))}
+                  </select>
+                </div>
                 <span className="text-xs text-fyo-gray">
                   Define el mes y el ejercicio automáticamente.
                 </span>
               </div>
+
               <div className="flex flex-col gap-2">
-                <Label htmlFor="horario">Horario</Label>
-                <Input
-                  id="horario"
-                  name="horario"
-                  defaultValue={evento?.horario ?? ""}
-                  placeholder="Ej: 9 a 18 h"
-                />
+                <Label htmlFor="fechaFin">Fecha de fin</Label>
+                <div className="grid grid-cols-2 gap-2">
+                  <Input
+                    id="fechaFin"
+                    name="fechaFin"
+                    type="date"
+                    defaultValue={evento?.fechaFin ?? ""}
+                    className={fieldCls}
+                  />
+                  <select
+                    name="horaFin"
+                    defaultValue={evento?.horaFin ?? ""}
+                    className={fieldCls}
+                    aria-label="Hora de fin"
+                  >
+                    <option value="">Hora</option>
+                    {HORARIOS.map((h) => (
+                      <option key={h} value={h}>
+                        {h}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <span className="text-xs text-fyo-gray">
+                  Dejar vacía si el evento dura un solo día.
+                </span>
               </div>
             </div>
 
@@ -144,29 +200,77 @@ export function EventoFormDialog({ mode, evento, trigger }: Props) {
               />
             </div>
 
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="tipoAccion">Tipo de acción</Label>
-              <Textarea
-                id="tipoAccion"
-                name="tipoAccion"
-                defaultValue={evento?.tipoAccion ?? ""}
-                rows={2}
-                placeholder="Ej: Sponsoreo + Disertación"
-              />
-            </div>
-
+            {/* Tipo de participación (multi-select) */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="flex flex-col gap-2">
-                <Label htmlFor="participacion">
-                  Participación (separar con comas)
-                </Label>
-                <Input
-                  id="participacion"
-                  name="participacion"
-                  defaultValue={evento?.participacion?.join(", ") ?? ""}
-                  placeholder="Sponsoreo, Stand, Disertación"
-                />
+                <Label>Tipo de participación</Label>
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setPartOpen((o) => !o)}
+                    className={`${fieldCls} flex items-center justify-between text-left`}
+                  >
+                    <span
+                      className={
+                        participacion.length ? "text-foreground" : "text-fyo-gray"
+                      }
+                    >
+                      {participacion.length
+                        ? `${participacion.length} seleccionada${participacion.length > 1 ? "s" : ""}`
+                        : "Seleccionar…"}
+                    </span>
+                    <ChevronDown className="size-4 shrink-0 text-fyo-gray" />
+                  </button>
+                  {partOpen && (
+                    <>
+                      <button
+                        type="button"
+                        className="fixed inset-0 z-10 cursor-default"
+                        aria-hidden="true"
+                        tabIndex={-1}
+                        onClick={() => setPartOpen(false)}
+                      />
+                      <div className="absolute z-20 mt-1 w-full overflow-hidden rounded-lg border border-border bg-popover shadow-md">
+                        {PARTICIPACION_OPCIONES.map((op) => {
+                          const on = participacion.includes(op)
+                          return (
+                            <button
+                              key={op}
+                              type="button"
+                              onClick={() => togglePart(op)}
+                              className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-muted"
+                            >
+                              <span
+                                className={`flex size-4 items-center justify-center rounded border ${
+                                  on
+                                    ? "border-fyo bg-fyo text-white"
+                                    : "border-input"
+                                }`}
+                              >
+                                {on && <Check className="size-3" />}
+                              </span>
+                              {op}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </>
+                  )}
+                </div>
+                {participacion.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {participacion.map((p) => (
+                      <span
+                        key={p}
+                        className="rounded-full bg-fyo-light px-2 py-0.5 text-xs font-medium text-fyo-dark"
+                      >
+                        {p}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
+
               <div className="flex flex-col gap-2">
                 <Label htmlFor="estado">Estado</Label>
                 <select
@@ -190,32 +294,21 @@ export function EventoFormDialog({ mode, evento, trigger }: Props) {
             <legend className="mb-1 text-xs font-semibold uppercase tracking-wide text-fyo">
               Categoría
             </legend>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="primaryCat">Categoría principal</Label>
-                <select
-                  id="primaryCat"
-                  name="primaryCat"
-                  defaultValue={evento?.primaryCat ?? ""}
-                  className={fieldCls}
-                >
-                  <option value="">— Sin categoría —</option>
-                  {catKeys.map((k) => (
-                    <option key={k} value={k}>
-                      {CATEGORIAS[k].label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="cats">Categorías extra (comas)</Label>
-                <Input
-                  id="cats"
-                  name="cats"
-                  defaultValue={evento?.cats?.join(", ") ?? ""}
-                  placeholder="Claves: sector, webinars..."
-                />
-              </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="primaryCat">Categoría principal</Label>
+              <select
+                id="primaryCat"
+                name="primaryCat"
+                defaultValue={evento?.primaryCat ?? ""}
+                className={fieldCls}
+              >
+                <option value="">— Sin categoría —</option>
+                {catKeys.map((k) => (
+                  <option key={k} value={k}>
+                    {CATEGORIAS[k].label}
+                  </option>
+                ))}
+              </select>
             </div>
           </fieldset>
 
@@ -226,12 +319,12 @@ export function EventoFormDialog({ mode, evento, trigger }: Props) {
             </legend>
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
               <div className="flex flex-col gap-2">
-                <Label htmlFor="costo2324">23-24 ($)</Label>
-                <Input id="costo2324" name="costo2324" type="number" min="0" step="1" defaultValue={evento?.costo2324 ?? 0} />
-              </div>
-              <div className="flex flex-col gap-2">
                 <Label htmlFor="costoTotal">24-25 ($)</Label>
                 <Input id="costoTotal" name="costoTotal" type="number" min="0" step="1" defaultValue={evento?.costoTotal ?? 0} />
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="costo2526">25-26 ($)</Label>
+                <Input id="costo2526" name="costo2526" type="number" min="0" step="1" defaultValue={evento?.costo2526 ?? 0} />
               </div>
               <div className="flex flex-col gap-2">
                 <Label htmlFor="costoDirecto">Directo ($)</Label>
@@ -267,15 +360,34 @@ export function EventoFormDialog({ mode, evento, trigger }: Props) {
                 <Textarea id="auspiciantes" name="auspiciantes" rows={2} defaultValue={evento?.auspiciantes ?? ""} />
               </div>
             </div>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="contactoNombre">Contacto — nombre</Label>
-                <Input id="contactoNombre" name="contactoNombre" defaultValue={evento?.contacto?.nombre ?? ""} />
-              </div>
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="contactoEmail">Contacto — email</Label>
-                <Input id="contactoEmail" name="contactoEmail" type="email" defaultValue={evento?.contacto?.email ?? ""} />
-              </div>
+
+            {/* Contacto responsable (lista fija) */}
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="contactoSelect">Contacto responsable</Label>
+              <select
+                id="contactoSelect"
+                value={contactoIdx >= 0 ? String(contactoIdx) : ""}
+                onChange={(e) => {
+                  const i = Number(e.target.value)
+                  const c = CONTACTOS_FIJOS[i]
+                  if (c) setContacto({ nombre: c.nombre, email: c.email, cargo: c.cargo })
+                  else setContacto({ nombre: "", email: "", cargo: "" })
+                }}
+                className={fieldCls}
+              >
+                <option value="">— Seleccionar responsable —</option>
+                {CONTACTOS_FIJOS.map((c, i) => (
+                  <option key={c.email} value={i}>
+                    {c.nombre} · {c.cargo}
+                  </option>
+                ))}
+              </select>
+              {contacto.email && (
+                <span className="text-xs text-fyo-gray">
+                  {contacto.nombre} — {contacto.email}
+                  {contacto.cargo ? ` · ${contacto.cargo}` : ""}
+                </span>
+              )}
             </div>
           </fieldset>
 

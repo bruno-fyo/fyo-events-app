@@ -19,6 +19,20 @@ function mesLabel(mes: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1)
 }
 
+// Ejercicio agropecuario (Oct→Sep) que contiene la fecha actual.
+function ejercicioActual(): string {
+  const now = new Date()
+  const y = now.getFullYear()
+  const startY = now.getMonth() + 1 >= 10 ? y : y - 1
+  return `${String(startY).slice(2)}-${String(startY + 1).slice(2)}`
+}
+
+// Mes en curso "YYYY-MM".
+function mesActual(): string {
+  const now = new Date()
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`
+}
+
 function EstadoBadge({ code }: { code: string }) {
   const m = estadoMeta(code)
   return (
@@ -40,8 +54,19 @@ export function InicioView({
   titulo: string
   onOpenEvento: (e: Evento) => void
 }) {
-  const [ejercicio, setEjercicio] = useState<string>("25-26")
-  const [mes, setMes] = useState<string>("all")
+  // En la pantalla de Inicio arrancamos en el ejercicio y el mes en curso;
+  // en las vistas por categoría mostramos todo para no ocultar eventos.
+  const ejInicial = EJERCICIOS.includes(ejercicioActual() as never)
+    ? ejercicioActual()
+    : "25-26"
+  const [ejercicio, setEjercicio] = useState<string>(
+    showBanner ? ejInicial : "25-26",
+  )
+  const [mes, setMes] = useState<string>(() => {
+    if (!showBanner) return "all"
+    const m = mesActual()
+    return mesesDeEjercicio(ejInicial).some((op) => op.value === m) ? m : "all"
+  })
   const [estado, setEstado] = useState<string>("all")
 
   const meses = useMemo(() => mesesDeEjercicio(ejercicio), [ejercicio])
@@ -96,16 +121,19 @@ export function InicioView({
           />
           <div className="relative flex flex-col gap-6 p-8 md:flex-row md:items-center md:justify-between">
             <div className="max-w-md">
-              <p className="text-sm font-medium text-white/80">
+              <span className="inline-flex items-center rounded-lg bg-white px-3 py-2">
+                <img
+                  src="/images/logo-fyo.png"
+                  alt="fyo"
+                  className="h-7 w-auto"
+                />
+              </span>
+              <p className="mt-3 text-sm font-medium text-white/80">
                 Centro de Recursos · Eventos
               </p>
               <h1 className="mt-1 text-pretty text-3xl font-bold text-white">
                 Bienvenido, Marketing fyo
               </h1>
-              <p className="mt-2 text-sm text-white/80">
-                Gestioná los eventos de terceros y propios del ejercicio en un
-                solo lugar.
-              </p>
             </div>
             <div className="flex gap-3">
               {[

@@ -16,8 +16,8 @@ import type { Evento } from "@/lib/eventos-data"
 import { deriveComparativo, deriveMetricas } from "@/lib/eventos-data"
 import { formatARS, formatARSCompact, formatPct } from "@/lib/format"
 
-const COLOR_2324 = "#97999B"
-const COLOR_2425 = "#008EAA"
+const COLOR_2425 = "#97999B"
+const COLOR_2526 = "#008EAA"
 
 export function CostosView({ eventos }: { eventos: Evento[] }) {
   const comparativo = useMemo(() => deriveComparativo(eventos), [eventos])
@@ -27,21 +27,21 @@ export function CostosView({ eventos }: { eventos: Evento[] }) {
     () =>
       comparativo.map((c) => ({
         categoria: c.categoria,
-        "23-24": c.temporada2324,
         "24-25": c.temporada2425,
+        "25-26": c.temporada2526,
       })),
     [comparativo],
   )
 
   const kpis = [
     {
-      label: "Inversión 24-25",
-      value: formatARSCompact(metricas.inversionTotal),
+      label: "Inversión 25-26",
+      value: formatARSCompact(metricas.inversion2526),
       icon: DollarSign,
     },
     {
-      label: "Inversión 23-24",
-      value: formatARSCompact(metricas.totalCosto2324),
+      label: "Inversión 24-25",
+      value: formatARSCompact(metricas.inversion2425),
       icon: Wallet,
     },
     {
@@ -59,7 +59,7 @@ export function CostosView({ eventos }: { eventos: Evento[] }) {
           Comparativa de costos
         </h1>
         <p className="mt-1 text-sm text-fyo-gray">
-          Inversión por categoría de acción — temporada 23-24 vs 24-25
+          Inversión por categoría de acción — temporada 24-25 vs 25-26
         </p>
       </header>
 
@@ -101,16 +101,16 @@ export function CostosView({ eventos }: { eventos: Evento[] }) {
             <span className="flex items-center gap-1.5">
               <span
                 className="size-3 rounded-sm"
-                style={{ backgroundColor: COLOR_2324 }}
+                style={{ backgroundColor: COLOR_2425 }}
               />
-              23-24
+              24-25
             </span>
             <span className="flex items-center gap-1.5">
               <span
                 className="size-3 rounded-sm"
-                style={{ backgroundColor: COLOR_2425 }}
+                style={{ backgroundColor: COLOR_2526 }}
               />
-              24-25
+              25-26
             </span>
           </div>
         </div>
@@ -143,14 +143,14 @@ export function CostosView({ eventos }: { eventos: Evento[] }) {
                 }}
                 cursor={{ fill: "rgba(0,142,170,0.06)" }}
               />
-              <Bar dataKey="23-24" radius={[4, 4, 0, 0]}>
-                {chartData.map((_, i) => (
-                  <Cell key={i} fill={COLOR_2324} />
-                ))}
-              </Bar>
               <Bar dataKey="24-25" radius={[4, 4, 0, 0]}>
                 {chartData.map((_, i) => (
                   <Cell key={i} fill={COLOR_2425} />
+                ))}
+              </Bar>
+              <Bar dataKey="25-26" radius={[4, 4, 0, 0]}>
+                {chartData.map((_, i) => (
+                  <Cell key={i} fill={COLOR_2526} />
                 ))}
               </Bar>
             </BarChart>
@@ -169,20 +169,20 @@ export function CostosView({ eventos }: { eventos: Evento[] }) {
             <thead>
               <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-fyo-gray">
                 <th className="px-5 py-3 font-medium">Categoría</th>
-                <th className="px-5 py-3 text-right font-medium">23-24</th>
                 <th className="px-5 py-3 text-right font-medium">24-25</th>
+                <th className="px-5 py-3 text-right font-medium">25-26</th>
                 <th className="px-5 py-3 text-right font-medium">Variación</th>
               </tr>
             </thead>
             <tbody>
               {comparativo.map((c) => {
                 const variacion =
-                  c.temporada2324 > 0
-                    ? ((c.temporada2425 - c.temporada2324) / c.temporada2324) * 100
-                    : c.temporada2425 > 0
+                  c.temporada2425 > 0
+                    ? ((c.temporada2526 - c.temporada2425) / c.temporada2425) * 100
+                    : c.temporada2526 > 0
                       ? 100
                       : 0
-                const isNew = c.temporada2324 === 0 && c.temporada2425 > 0
+                const isNew = c.temporada2425 === 0 && c.temporada2526 > 0
                 return (
                   <tr
                     key={c.categoria}
@@ -192,10 +192,10 @@ export function CostosView({ eventos }: { eventos: Evento[] }) {
                       {c.categoria}
                     </td>
                     <td className="px-5 py-3 text-right tabular-nums text-fyo-gray">
-                      {formatARS(c.temporada2324)}
+                      {formatARS(c.temporada2425)}
                     </td>
                     <td className="px-5 py-3 text-right tabular-nums text-foreground">
-                      {formatARS(c.temporada2425)}
+                      {formatARS(c.temporada2526)}
                     </td>
                     <td className="px-5 py-3 text-right">
                       {isNew ? (
@@ -220,10 +220,10 @@ export function CostosView({ eventos }: { eventos: Evento[] }) {
               <tr className="bg-fyo-light/40 font-semibold">
                 <td className="px-5 py-3 text-foreground">Total</td>
                 <td className="px-5 py-3 text-right tabular-nums text-foreground">
-                  {formatARS(metricas.totalCosto2324)}
+                  {formatARS(metricas.inversion2425)}
                 </td>
                 <td className="px-5 py-3 text-right tabular-nums text-foreground">
-                  {formatARS(metricas.inversionTotal)}
+                  {formatARS(metricas.inversion2526)}
                 </td>
                 <td className="px-5 py-3 text-right tabular-nums text-fyo-dark">
                   {formatPct(metricas.variacionPct)}
