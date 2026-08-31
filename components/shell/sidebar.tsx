@@ -19,13 +19,11 @@ export function Sidebar({
     >
       {/* Logo */}
       <div className="flex items-center px-6 py-6">
-        <span className="inline-flex items-center rounded-lg bg-white px-3 py-2">
-          <img
-            src="/images/logo-fyo.png"
-            alt="fyo — Centro de Recursos"
-            className="h-8 w-auto"
-          />
-        </span>
+        <img
+          src="/images/logo-fyo-blanco.png"
+          alt="fyo — Centro de Recursos"
+          className="h-9 w-auto"
+        />
       </div>
 
       {/* Navegación */}

@@ -12,12 +12,20 @@ export default async function AdminPage() {
 
   return (
     <main className="min-h-screen bg-background">
-      <header className="bg-fyo text-white">
-        <div className="mx-auto flex max-w-6xl flex-col gap-1 px-4 py-6 sm:px-6 lg:px-8">
-          <span className="font-heading text-2xl font-bold tracking-tight">
-            fyo
-          </span>
-          <p className="text-sm text-white/80">
+      <header
+        className="text-white"
+        style={{
+          background:
+            "linear-gradient(90deg, rgba(0,74,84,0.98) 0%, rgba(0,104,128,0.95) 45%, rgba(0,142,170,0.9) 100%)",
+        }}
+      >
+        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-7 sm:px-6 lg:px-8">
+          <img
+            src="/images/logo-fyo-blanco.png"
+            alt="fyo"
+            className="h-9 w-auto self-start"
+          />
+          <p className="mt-1 text-sm text-white/80">
             Administración · Eventos de terceros 2025·2026
           </p>
         </div>
