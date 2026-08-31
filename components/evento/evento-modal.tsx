@@ -109,7 +109,7 @@ export function EventoModal({
           <div className="overflow-x-auto border-b border-border px-4 pt-3">
             <TabsList variant="line" className="w-max flex-nowrap whitespace-nowrap">
               <TabsTrigger value="evento">Evento</TabsTrigger>
-              <TabsTrigger value="propuesta">Propuesta</TabsTrigger>
+              <TabsTrigger value="propuesta">Participación fyo</TabsTrigger>
               <TabsTrigger value="comunicacion">Comunicación</TabsTrigger>
               <TabsTrigger value="leads">Encuesta · Clientes · Leads</TabsTrigger>
               <TabsTrigger value="costos">Costos</TabsTrigger>
@@ -190,13 +190,13 @@ export function EventoModal({
 
             {/* 2. PROPUESTA */}
             <TabsContent value="propuesta" className="flex flex-col gap-5">
-              <Field titulo="Propuesta de participación">
+              <Field titulo="Participación fyo">
                 {evento.propuesta ? (
                   <p className="rounded-lg bg-muted p-3 text-sm leading-relaxed text-foreground">
                     {evento.propuesta}
                   </p>
                 ) : (
-                  <Locked mensaje="Sin propuesta cargada aún" lines={2} />
+                  <Locked mensaje="Sin información cargada aún" lines={2} />
                 )}
               </Field>
 

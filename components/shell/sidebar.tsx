@@ -18,12 +18,13 @@ export function Sidebar({
       style={{ backgroundColor: BRAND.sidebar }}
     >
       {/* Logo */}
-      <div className="flex items-center gap-2 px-6 py-6">
-        <span className="font-sans text-3xl font-extrabold tracking-tight text-white">
-          fyo
-        </span>
-        <span className="mt-2 text-xs font-medium text-white/50">
-          Centro de Recursos
+      <div className="flex items-center px-6 py-6">
+        <span className="inline-flex items-center rounded-lg bg-white px-3 py-2">
+          <img
+            src="/images/logo-fyo.png"
+            alt="fyo — Centro de Recursos"
+            className="h-8 w-auto"
+          />
         </span>
       </div>
 

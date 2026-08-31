@@ -26,7 +26,10 @@ import {
   PARTICIPACION_OPCIONES,
   CONTACTOS_FIJOS,
   HORARIOS,
+  COSTOS_DIRECTOS,
+  COSTOS_INDIRECTOS,
 } from "@/lib/constants"
+import { formatARS } from "@/lib/format"
 
 interface Props {
   mode: "create" | "edit"
@@ -54,6 +57,23 @@ export function EventoFormDialog({ mode, evento, trigger }: Props) {
     cargo: evento?.contacto?.cargo ?? "",
   })
   const contactoIdx = CONTACTOS_FIJOS.findIndex((c) => c.email === contacto.email)
+
+  // Detalle de costos línea por línea (fuente de verdad del total 24-25)
+  const [directos, setDirectos] = useState<Record<string, number>>(
+    () => ({ ...(evento?.costoDetalle?.directos ?? {}) }),
+  )
+  const [indirectos, setIndirectos] = useState<Record<string, number>>(
+    () => ({ ...(evento?.costoDetalle?.indirectos ?? {}) }),
+  )
+  const totalDirectos = COSTOS_DIRECTOS.reduce(
+    (a, it) => a + (directos[it.key] || 0),
+    0,
+  )
+  const totalIndirectos = COSTOS_INDIRECTOS.reduce(
+    (a, it) => a + (indirectos[it.key] || 0),
+    0,
+  )
+  const totalEvento = totalDirectos + totalIndirectos
 
   function togglePart(op: string) {
     setParticipacion((prev) =>
@@ -101,7 +121,7 @@ export function EventoFormDialog({ mode, evento, trigger }: Props) {
             {mode === "create" ? "Nuevo evento" : "Editar evento"}
           </DialogTitle>
           <DialogDescription>
-            Los costos van en pesos, sin puntos ni símbolos.
+            Completá los datos del evento. Los campos con * son obligatorios.
           </DialogDescription>
         </DialogHeader>
 
@@ -111,6 +131,8 @@ export function EventoFormDialog({ mode, evento, trigger }: Props) {
           <input type="hidden" name="contactoNombre" value={contacto.nombre} />
           <input type="hidden" name="contactoEmail" value={contacto.email} />
           <input type="hidden" name="contactoCargo" value={contacto.cargo} />
+          {/* Fallback: conserva el total previo si aún no se cargó el detalle */}
+          <input type="hidden" name="costoTotalPrev" value={evento?.costoTotal ?? 0} />
 
           {/* ── Datos generales ── */}
           <fieldset className="flex flex-col gap-4">
@@ -326,26 +348,106 @@ export function EventoFormDialog({ mode, evento, trigger }: Props) {
           {/* ── Costos ── */}
           <fieldset className="flex flex-col gap-4">
             <legend className="mb-1 text-xs font-semibold uppercase tracking-wide text-fyo">
-              Costos
+              Costos del evento (temporada 24-25)
             </legend>
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="costoTotal">24-25 ($)</Label>
-                <Input id="costoTotal" name="costoTotal" type="number" min="0" step="1" defaultValue={evento?.costoTotal ?? 0} />
+
+            {/* Costos Directos — línea por línea */}
+            <div className="rounded-lg border border-border p-3">
+              <div className="mb-2 flex items-center justify-between">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Costos Directos
+                </p>
+                <span className="text-xs font-semibold text-foreground tabular-nums">
+                  {formatARS(totalDirectos)}
+                </span>
               </div>
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="costo2526">25-26 ($)</Label>
-                <Input id="costo2526" name="costo2526" type="number" min="0" step="1" defaultValue={evento?.costo2526 ?? 0} />
-              </div>
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="costoDirecto">Directo ($)</Label>
-                <Input id="costoDirecto" name="costoDirecto" type="number" min="0" step="1" defaultValue={evento?.costoDirecto ?? 0} />
-              </div>
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="costoIndirecto">Indirecto ($)</Label>
-                <Input id="costoIndirecto" name="costoIndirecto" type="number" min="0" step="1" defaultValue={evento?.costoIndirecto ?? 0} />
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {COSTOS_DIRECTOS.map((it) => (
+                  <div key={it.key} className="flex flex-col gap-1.5">
+                    <Label htmlFor={`dir_${it.key}`} className="text-xs">
+                      {it.label}
+                    </Label>
+                    <Input
+                      id={`dir_${it.key}`}
+                      name={`dir_${it.key}`}
+                      type="number"
+                      min="0"
+                      step="1"
+                      value={directos[it.key] ?? ""}
+                      placeholder="0"
+                      onChange={(e) =>
+                        setDirectos((prev) => ({
+                          ...prev,
+                          [it.key]: Math.max(0, Math.round(Number(e.target.value) || 0)),
+                        }))
+                      }
+                    />
+                  </div>
+                ))}
               </div>
             </div>
+
+            {/* Costos Indirectos — línea por línea */}
+            <div className="rounded-lg border border-border p-3">
+              <div className="mb-2 flex items-center justify-between">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Costos Indirectos
+                </p>
+                <span className="text-xs font-semibold text-foreground tabular-nums">
+                  {formatARS(totalIndirectos)}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {COSTOS_INDIRECTOS.map((it) => (
+                  <div key={it.key} className="flex flex-col gap-1.5">
+                    <Label htmlFor={`ind_${it.key}`} className="text-xs">
+                      {it.label}
+                    </Label>
+                    <Input
+                      id={`ind_${it.key}`}
+                      name={`ind_${it.key}`}
+                      type="number"
+                      min="0"
+                      step="1"
+                      value={indirectos[it.key] ?? ""}
+                      placeholder="0"
+                      onChange={(e) =>
+                        setIndirectos((prev) => ({
+                          ...prev,
+                          [it.key]: Math.max(0, Math.round(Number(e.target.value) || 0)),
+                        }))
+                      }
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Total del evento (calculado) + presupuesto próxima temporada */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="flex items-center justify-between rounded-lg bg-fyo px-4 py-3 text-white">
+                <span className="text-sm font-semibold">Total del evento 24-25</span>
+                <span className="text-lg font-bold tabular-nums">
+                  {formatARS(totalEvento)}
+                </span>
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="costo2526">Presupuesto 25-26 ($)</Label>
+                <Input
+                  id="costo2526"
+                  name="costo2526"
+                  type="number"
+                  min="0"
+                  step="1"
+                  defaultValue={evento?.costo2526 ?? 0}
+                />
+              </div>
+            </div>
+
+            <p className="text-xs text-fyo-gray">
+              Los costos van en pesos, sin puntos ni símbolos. El total 24-25 se
+              calcula sumando las líneas de detalle.
+            </p>
           </fieldset>
 
           {/* ── Contenido del modal ── */}
@@ -358,7 +460,7 @@ export function EventoFormDialog({ mode, evento, trigger }: Props) {
               <Textarea id="descripcion" name="descripcion" rows={2} defaultValue={evento?.descripcion ?? ""} />
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="propuesta">Propuesta</Label>
+              <Label htmlFor="propuesta">Participación fyo</Label>
               <Textarea id="propuesta" name="propuesta" rows={2} defaultValue={evento?.propuesta ?? ""} />
             </div>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

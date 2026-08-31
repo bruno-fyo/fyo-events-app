@@ -5,7 +5,12 @@ import { eventos as eventosTable, type EventoRow } from "@/lib/db/schema"
 import { asc, eq, sql } from "drizzle-orm"
 import { revalidatePath } from "next/cache"
 import type { Evento } from "@/lib/eventos-data"
-import { ESTADO_META, type EstadoCode } from "@/lib/constants"
+import {
+  ESTADO_META,
+  type EstadoCode,
+  COSTOS_DIRECTOS,
+  COSTOS_INDIRECTOS,
+} from "@/lib/constants"
 
 function rowToEvento(row: EventoRow): Evento {
   const estado: EstadoCode =
@@ -112,6 +117,23 @@ function parseForm(formData: FormData) {
   const { mes, ejercicio } = derivarMesEjercicio(fechaInicio)
   const nombreCorto = get("nombreCorto")
 
+  // Detalle de costos línea por línea → fuente de verdad del total 24-25.
+  const directos: Record<string, number> = {}
+  const indirectos: Record<string, number> = {}
+  for (const it of COSTOS_DIRECTOS) {
+    const v = num(`dir_${it.key}`)
+    if (v > 0) directos[it.key] = v
+  }
+  for (const it of COSTOS_INDIRECTOS) {
+    const v = num(`ind_${it.key}`)
+    if (v > 0) indirectos[it.key] = v
+  }
+  const costoDirecto = Object.values(directos).reduce((a, b) => a + b, 0)
+  const costoIndirecto = Object.values(indirectos).reduce((a, b) => a + b, 0)
+  const totalDetalle = costoDirecto + costoIndirecto
+  // Si aún no se cargó el detalle, conserva el total previo del evento.
+  const costoTotal = totalDetalle > 0 ? totalDetalle : num("costoTotalPrev")
+
   return {
     nombre: get("nombre"),
     nombreCorto: nombreCorto === "" ? null : nombreCorto,
@@ -126,9 +148,10 @@ function parseForm(formData: FormData) {
     ubicacion: get("ubicacion"),
     tipoAccion: get("tipoAccion"),
     participacion: splitList(get("participacion")),
-    costoTotal: num("costoTotal"),
-    costoDirecto: num("costoDirecto"),
-    costoIndirecto: num("costoIndirecto"),
+    costoTotal,
+    costoDirecto,
+    costoIndirecto,
+    costoDetalle: { directos, indirectos },
     costo2324: num("costo2324"),
     costo2526: num("costo2526"),
     web: get("web"),
