@@ -1,7 +1,8 @@
 "use client"
 
+import Link from "next/link"
 import { NAV, catMeta, BRAND, type NavItem } from "@/lib/constants"
-import { BarChart3, Mail, LogOut, HelpCircle, Home } from "lucide-react"
+import { BarChart3, Mail, LogOut, HelpCircle, Home, Settings } from "lucide-react"
 import { toast } from "sonner"
 
 export function Sidebar({
@@ -88,8 +89,16 @@ export function Sidebar({
         ))}
       </nav>
 
-      {/* Ayuda + logout */}
+      {/* Administración + ayuda + logout */}
       <div className="border-t border-white/10 p-3">
+        <Link
+          href="/admin"
+          className="mb-3 flex w-full items-center gap-2 rounded-md px-3 py-2 text-[13px] font-semibold text-white transition-colors hover:opacity-90"
+          style={{ backgroundColor: BRAND.main }}
+        >
+          <Settings className="size-4 shrink-0" aria-hidden="true" />
+          Administrar datos
+        </Link>
         <div className="mb-3 rounded-lg bg-white/5 p-3">
           <div className="mb-1 flex items-center gap-1.5 text-sm font-semibold text-white">
             <HelpCircle className="size-4" aria-hidden="true" />
