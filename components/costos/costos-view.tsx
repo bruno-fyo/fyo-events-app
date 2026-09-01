@@ -11,46 +11,30 @@ import {
   XAxis,
   YAxis,
 } from "recharts"
-import { TrendingUp, TrendingDown, DollarSign, Wallet } from "lucide-react"
+import { DollarSign } from "lucide-react"
 import type { Evento } from "@/lib/eventos-data"
-import { deriveComparativo, deriveMetricas } from "@/lib/eventos-data"
-import { formatARS, formatARSCompact, formatPct } from "@/lib/format"
+import { deriveMetricas, deriveCostoEventos } from "@/lib/eventos-data"
+import { formatARS, formatARSCompact } from "@/lib/format"
 
-const COLOR_2425 = "#97999B"
-const COLOR_2526 = "#008EAA"
+// Un color por ejercicio.
+const COLOR_EJERCICIO: Record<string, string> = {
+  "24-25": "#97999B",
+  "25-26": "#008EAA",
+  "26-27": "#004A54",
+}
 
 export function CostosView({ eventos }: { eventos: Evento[] }) {
-  const comparativo = useMemo(() => deriveComparativo(eventos), [eventos])
   const metricas = useMemo(() => deriveMetricas(eventos), [eventos])
+  const detalle = useMemo(() => deriveCostoEventos(eventos), [eventos])
 
   const chartData = useMemo(
     () =>
-      comparativo.map((c) => ({
-        categoria: c.categoria,
-        "24-25": c.temporada2425,
-        "25-26": c.temporada2526,
+      metricas.inversionPorEjercicio.map((t) => ({
+        ejercicio: t.ejercicio,
+        total: t.total,
       })),
-    [comparativo],
+    [metricas],
   )
-
-  const kpis = [
-    {
-      label: "Inversión 25-26",
-      value: formatARSCompact(metricas.inversion2526),
-      icon: DollarSign,
-    },
-    {
-      label: "Inversión 24-25",
-      value: formatARSCompact(metricas.inversion2425),
-      icon: Wallet,
-    },
-    {
-      label: "Variación total",
-      value: formatPct(metricas.variacionPct),
-      icon: metricas.variacionPct >= 0 ? TrendingUp : TrendingDown,
-      positive: metricas.variacionPct >= 0,
-    },
-  ]
 
   return (
     <div className="flex flex-col gap-6">
@@ -59,62 +43,43 @@ export function CostosView({ eventos }: { eventos: Evento[] }) {
           Comparativa de costos
         </h1>
         <p className="mt-1 text-sm text-fyo-gray">
-          Inversión por categoría de acción — temporada 24-25 vs 25-26
+          Inversión total por ejercicio — 24-25, 25-26 y 26-27
         </p>
       </header>
 
+      {/* KPIs: un total por ejercicio */}
       <div className="grid gap-4 sm:grid-cols-3">
-        {kpis.map((k) => {
-          const Icon = k.icon
-          return (
-            <div
-              key={k.label}
-              className="rounded-xl border border-border bg-card p-5"
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-fyo-gray">{k.label}</span>
-                <Icon
-                  className={`size-4 ${
-                    k.positive === undefined
-                      ? "text-fyo"
-                      : k.positive
-                        ? "text-emerald-600"
-                        : "text-rose-600"
-                  }`}
-                  aria-hidden="true"
-                />
-              </div>
-              <p className="mt-2 font-heading text-2xl font-semibold text-foreground">
-                {k.value}
-              </p>
+        {metricas.inversionPorEjercicio.map((t) => (
+          <div
+            key={t.ejercicio}
+            className="rounded-xl border border-border bg-card p-5"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-sm text-fyo-gray">{`Ejercicio ${t.ejercicio}`}</span>
+              <span
+                className="size-3 rounded-sm"
+                style={{ backgroundColor: COLOR_EJERCICIO[t.ejercicio] }}
+                aria-hidden="true"
+              />
             </div>
-          )
-        })}
+            <p className="mt-2 font-heading text-2xl font-semibold text-foreground">
+              {formatARSCompact(t.total)}
+            </p>
+            <p className="mt-1 text-xs text-fyo-gray">
+              {t.eventos === 1
+                ? "1 evento con costo"
+                : `${t.eventos} eventos con costo`}
+            </p>
+          </div>
+        ))}
       </div>
 
+      {/* Gráfico de inversión por ejercicio */}
       <div className="rounded-xl border border-border bg-card p-5">
-        <div className="mb-4 flex items-center gap-4">
-          <h2 className="font-heading text-base font-semibold text-foreground">
-            Inversión por categoría
-          </h2>
-          <div className="flex items-center gap-4 text-xs text-fyo-gray">
-            <span className="flex items-center gap-1.5">
-              <span
-                className="size-3 rounded-sm"
-                style={{ backgroundColor: COLOR_2425 }}
-              />
-              24-25
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span
-                className="size-3 rounded-sm"
-                style={{ backgroundColor: COLOR_2526 }}
-              />
-              25-26
-            </span>
-          </div>
-        </div>
-        <div className="h-80 w-full">
+        <h2 className="mb-4 font-heading text-base font-semibold text-foreground">
+          Inversión por ejercicio
+        </h2>
+        <div className="h-72 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart
               data={chartData}
@@ -122,12 +87,9 @@ export function CostosView({ eventos }: { eventos: Evento[] }) {
             >
               <CartesianGrid strokeDasharray="3 3" stroke="#E0F4F8" vertical={false} />
               <XAxis
-                dataKey="categoria"
-                tick={{ fontSize: 11, fill: "#97999B" }}
-                interval={0}
-                angle={-25}
-                textAnchor="end"
-                height={70}
+                dataKey="ejercicio"
+                tick={{ fontSize: 12, fill: "#97999B" }}
+                tickFormatter={(v) => `Ej. ${v}`}
               />
               <YAxis
                 tick={{ fontSize: 11, fill: "#97999B" }}
@@ -136,6 +98,7 @@ export function CostosView({ eventos }: { eventos: Evento[] }) {
               />
               <Tooltip
                 formatter={(value) => formatARS(Number(value))}
+                labelFormatter={(l) => `Ejercicio ${l}`}
                 contentStyle={{
                   borderRadius: 8,
                   border: "1px solid #E0F4F8",
@@ -143,14 +106,9 @@ export function CostosView({ eventos }: { eventos: Evento[] }) {
                 }}
                 cursor={{ fill: "rgba(0,142,170,0.06)" }}
               />
-              <Bar dataKey="24-25" radius={[4, 4, 0, 0]}>
-                {chartData.map((_, i) => (
-                  <Cell key={i} fill={COLOR_2425} />
-                ))}
-              </Bar>
-              <Bar dataKey="25-26" radius={[4, 4, 0, 0]}>
-                {chartData.map((_, i) => (
-                  <Cell key={i} fill={COLOR_2526} />
+              <Bar dataKey="total" radius={[4, 4, 0, 0]} maxBarSize={96}>
+                {chartData.map((d) => (
+                  <Cell key={d.ejercicio} fill={COLOR_EJERCICIO[d.ejercicio]} />
                 ))}
               </Bar>
             </BarChart>
@@ -158,75 +116,71 @@ export function CostosView({ eventos }: { eventos: Evento[] }) {
         </div>
       </div>
 
+      {/* Detalle: eventos con costo y su ejercicio */}
       <div className="overflow-hidden rounded-xl border border-border bg-card">
         <div className="border-b border-border px-5 py-4">
           <h2 className="font-heading text-base font-semibold text-foreground">
-            Detalle por categoría
+            Detalle de eventos con costo
           </h2>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-fyo-gray">
-                <th className="px-5 py-3 font-medium">Categoría</th>
-                <th className="px-5 py-3 text-right font-medium">24-25</th>
-                <th className="px-5 py-3 text-right font-medium">25-26</th>
-                <th className="px-5 py-3 text-right font-medium">Variación</th>
+                <th className="px-5 py-3 font-medium">Evento</th>
+                <th className="px-5 py-3 font-medium">Ejercicio</th>
+                <th className="px-5 py-3 text-right font-medium">Inversión</th>
               </tr>
             </thead>
             <tbody>
-              {comparativo.map((c) => {
-                const variacion =
-                  c.temporada2425 > 0
-                    ? ((c.temporada2526 - c.temporada2425) / c.temporada2425) * 100
-                    : c.temporada2526 > 0
-                      ? 100
-                      : 0
-                const isNew = c.temporada2425 === 0 && c.temporada2526 > 0
-                return (
+              {detalle.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={3}
+                    className="px-5 py-8 text-center text-sm text-fyo-gray"
+                  >
+                    Todavía no hay eventos con costos cargados.
+                  </td>
+                </tr>
+              ) : (
+                detalle.map((d) => (
                   <tr
-                    key={c.categoria}
+                    key={d.id}
                     className="border-b border-border/60 last:border-0"
                   >
                     <td className="px-5 py-3 font-medium text-foreground">
-                      {c.categoria}
+                      {d.nombre}
                     </td>
-                    <td className="px-5 py-3 text-right tabular-nums text-fyo-gray">
-                      {formatARS(c.temporada2425)}
+                    <td className="px-5 py-3">
+                      <span
+                        className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium"
+                        style={{
+                          backgroundColor: `${COLOR_EJERCICIO[d.ejercicioCostos] ?? "#97999B"}1A`,
+                          color: COLOR_EJERCICIO[d.ejercicioCostos] ?? "#97999B",
+                        }}
+                      >
+                        {d.ejercicioCostos}
+                      </span>
                     </td>
                     <td className="px-5 py-3 text-right tabular-nums text-foreground">
-                      {formatARS(c.temporada2526)}
-                    </td>
-                    <td className="px-5 py-3 text-right">
-                      {isNew ? (
-                        <span className="rounded-full bg-fyo-light px-2 py-0.5 text-xs font-medium text-fyo-dark">
-                          Nuevo
-                        </span>
-                      ) : (
-                        <span
-                          className={`tabular-nums font-medium ${
-                            variacion >= 0 ? "text-emerald-600" : "text-rose-600"
-                          }`}
-                        >
-                          {formatPct(variacion)}
-                        </span>
-                      )}
+                      {formatARS(d.total)}
                     </td>
                   </tr>
-                )
-              })}
+                ))
+              )}
             </tbody>
             <tfoot>
               <tr className="bg-fyo-light/40 font-semibold">
-                <td className="px-5 py-3 text-foreground">Total</td>
-                <td className="px-5 py-3 text-right tabular-nums text-foreground">
-                  {formatARS(metricas.inversion2425)}
+                <td className="px-5 py-3 text-foreground" colSpan={2}>
+                  Total general
                 </td>
                 <td className="px-5 py-3 text-right tabular-nums text-foreground">
-                  {formatARS(metricas.inversion2526)}
-                </td>
-                <td className="px-5 py-3 text-right tabular-nums text-fyo-dark">
-                  {formatPct(metricas.variacionPct)}
+                  {formatARS(
+                    metricas.inversionPorEjercicio.reduce(
+                      (a, t) => a + t.total,
+                      0,
+                    ),
+                  )}
                 </td>
               </tr>
             </tfoot>

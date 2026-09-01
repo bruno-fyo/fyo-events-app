@@ -1,7 +1,7 @@
 import { convertToModelMessages, streamText, type UIMessage } from "ai"
 import { createAnthropic } from "@ai-sdk/anthropic"
 import { getEventos } from "@/app/actions/eventos"
-import { deriveComparativo, deriveMetricas } from "@/lib/eventos-data"
+import { deriveMetricas, deriveCostoEventos } from "@/lib/eventos-data"
 
 const anthropic = createAnthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
 
@@ -10,26 +10,29 @@ export const maxDuration = 30
 // Contexto de datos (leído en vivo desde la base) que el modelo puede usar.
 async function buildContext() {
   const eventos = await getEventos()
-  const comparativoCostos = deriveComparativo(eventos)
+  const detalleCostos = deriveCostoEventos(eventos)
   const m = deriveMetricas(eventos)
 
   const eventosResumen = eventos
     .map(
       (e) =>
-        `- ${e.nombre} | ${e.fecha} | ${e.ubicacion} | ${e.tipoAccion} | estado: ${e.estado} | costo 24-25: $${e.costoTotal.toLocaleString("es-AR")}`,
+        `- ${e.nombre} | ${e.fecha} | ${e.ubicacion} | ${e.tipoAccion} | estado: ${e.estado} | costo total: $${e.costoTotal.toLocaleString("es-AR")}`,
     )
     .join("\n")
 
-  const costosResumen = comparativoCostos
+  const costosResumen = detalleCostos
     .map(
       (c) =>
-        `- ${c.categoria}: 24-25 $${c.temporada2425.toLocaleString("es-AR")} | 25-26 $${c.temporada2526.toLocaleString("es-AR")}`,
+        `- ${c.nombre}: ejercicio ${c.ejercicioCostos} — $${c.total.toLocaleString("es-AR")}`,
     )
     .join("\n")
 
-  const metricasResumen = `Eventos del ejercicio: ${m.totalEventos} | Inversión 25-26: $${m.inversion2526.toLocaleString("es-AR")} | Eventos con costo asignado: ${m.eventosConCosto} | Base 24-25: $${m.inversion2425.toLocaleString("es-AR")} | Variación: ${m.variacionPct}%`
+  const totalesResumen = m.inversionPorEjercicio
+    .map((t) => `${t.ejercicio}: $${t.total.toLocaleString("es-AR")} (${t.eventos} eventos)`)
+    .join(" | ")
+  const metricasResumen = `Eventos totales: ${m.totalEventos} | Eventos con costo: ${m.eventosConCosto} | Inversión por ejercicio → ${totalesResumen}`
 
-  return `MÉTRICAS DEL EJERCICIO:\n${metricasResumen}\n\nEVENTOS DE TERCEROS (ejercicio 2025·2026):\n${eventosResumen}\n\nCOSTOS POR CATEGORÍA (comparativo de temporadas):\n${costosResumen}`
+  return `MÉTRICAS DEL EJERCICIO:\n${metricasResumen}\n\nEVENTOS DE TERCEROS (ejercicio 2025·2026):\n${eventosResumen}\n\nCOSTOS POR EVENTO (imputados por ejercicio):\n${costosResumen}`
 }
 
 export async function POST(req: Request) {

@@ -110,8 +110,8 @@ export function AdminEventos({ eventos }: { eventos: Evento[] }) {
               <TableHead>Nombre</TableHead>
               <TableHead>Fecha</TableHead>
               <TableHead>Estado</TableHead>
-              <TableHead className="text-right">Costo 23-24</TableHead>
-              <TableHead className="text-right">Costo 24-25</TableHead>
+              <TableHead>Ejercicio</TableHead>
+              <TableHead className="text-right">Costo total</TableHead>
               <TableHead className="w-24 text-right">Acciones</TableHead>
             </TableRow>
           </TableHeader>
@@ -136,8 +136,8 @@ export function AdminEventos({ eventos }: { eventos: Evento[] }) {
                       {s.label}
                     </span>
                   </TableCell>
-                  <TableCell className="text-right tabular-nums text-fyo-gray">
-                    {e.costo2324 > 0 ? formatARS(e.costo2324) : "—"}
+                  <TableCell className="text-fyo-gray tabular-nums">
+                    {e.costoTotal > 0 ? (e.ejercicioCostos || e.ejercicio) : "—"}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">
                     {e.costoTotal > 0 ? formatARS(e.costoTotal) : "—"}
