@@ -61,6 +61,12 @@ export function EventoModal({
   const meta = catMeta(evento.primaryCat)
   const est = estadoMeta(evento.estado)
 
+  // Disponibilidad de cada pestaña: sin info cargada, no se puede abrir.
+  const hasComunicacion = !!evento.spLink
+  const hasLeads = !!(evento.formsLink || evento.powerBiLink)
+  const hasCostos = evento.costoTotal > 0
+  const defaultTab = "evento"
+
   return (
     <Dialog open={!!evento} onOpenChange={(o) => !o && onClose()}>
       <DialogContent
@@ -105,14 +111,23 @@ export function EventoModal({
           </a>
         </div>
 
-        <Tabs defaultValue="evento" className="gap-0">
+        <Tabs defaultValue={defaultTab} className="gap-0">
           <div className="overflow-x-auto border-b border-border px-4 pt-3">
             <TabsList variant="line" className="w-max flex-nowrap whitespace-nowrap">
               <TabsTrigger value="evento">Evento</TabsTrigger>
               <TabsTrigger value="propuesta">Participación fyo</TabsTrigger>
-              <TabsTrigger value="comunicacion">Comunicación</TabsTrigger>
-              <TabsTrigger value="leads">Encuesta · Clientes · Leads</TabsTrigger>
-              <TabsTrigger value="costos">Costos</TabsTrigger>
+              <TabsTrigger value="comunicacion" disabled={!hasComunicacion}>
+                Comunicación
+                {!hasComunicacion && <Lock className="size-3" />}
+              </TabsTrigger>
+              <TabsTrigger value="leads" disabled={!hasLeads}>
+                Encuesta · Clientes · Leads
+                {!hasLeads && <Lock className="size-3" />}
+              </TabsTrigger>
+              <TabsTrigger value="costos" disabled={!hasCostos}>
+                Costos
+                {!hasCostos && <Lock className="size-3" />}
+              </TabsTrigger>
             </TabsList>
           </div>
 
@@ -175,10 +190,10 @@ export function EventoModal({
                     href={evento.web}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 text-sm font-medium text-fyo hover:underline"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-fyo px-3 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-fyo-dark"
                   >
                     <Globe className="size-4" />
-                    {evento.web.replace(/^https?:\/\//, "")}
+                    Acceder al sitio
                   </a>
                 ) : (
                   <span className="text-sm text-muted-foreground">
@@ -203,11 +218,46 @@ export function EventoModal({
               <Field titulo="Datos del evento">
                 <div className="grid grid-cols-2 gap-3">
                   <DatoItem icon={CalendarDays} label="Fecha" value={evento.fecha} />
-                  <DatoItem icon={Clock} label="Horario" value={evento.horario || "A confirmar"} />
+                  <DatoItem
+                    icon={Clock}
+                    label="Horario"
+                    value={
+                      evento.dias.length > 1
+                        ? "Ver cronograma"
+                        : evento.horario || "A confirmar"
+                    }
+                  />
                   <DatoItem icon={MapPin} label="Ubicación" value={evento.ubicacion || "—"} />
                   <DatoItem icon={CircleDot} label="Estado" value={est.label} />
                 </div>
               </Field>
+
+              {evento.dias.length > 1 && (
+                <Field titulo="Cronograma">
+                  <div className="divide-y divide-border rounded-lg border border-border">
+                    {evento.dias.map((d, i) => (
+                      <div
+                        key={i}
+                        className="flex items-center justify-between px-3 py-2 text-sm"
+                      >
+                        <span className="flex items-center gap-2 font-medium text-foreground">
+                          <span className="text-xs font-semibold text-fyo">
+                            {`Día ${i + 1}`}
+                          </span>
+                          {diaFecha(d.fecha)}
+                        </span>
+                        <span className="tabular-nums text-muted-foreground">
+                          {d.horaInicio && d.horaFin
+                            ? `${d.horaInicio} a ${d.horaFin} h`
+                            : d.horaInicio
+                              ? `Desde ${d.horaInicio} h`
+                              : "A confirmar"}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </Field>
+              )}
 
               <Field titulo="Tipo de participación">
                 <div className="flex flex-wrap gap-2">
@@ -345,6 +395,16 @@ function iniciales(nombre: string): string {
   return (parts[0][0] + (parts[1]?.[0] ?? "")).toUpperCase()
 }
 
+const MES_ES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"]
+
+// "2025-10-04" → "4 Oct 2025"
+function diaFecha(iso: string): string {
+  if (!iso) return "—"
+  const [y, m, d] = iso.split("-").map(Number)
+  if (!y || !m || !d) return iso
+  return `${d} ${MES_ES[m - 1]} ${y}`
+}
+
 function Field({
   titulo,
   children,
@@ -384,7 +444,7 @@ function DatoItem({
   )
 }
 
-function Locked({ mensaje, lines }: { mensaje: string; lines: number }) {
+function Locked({ lines }: { mensaje?: string; lines: number }) {
   return (
     <div className="relative">
       <div className="flex flex-col gap-1.5 blur-[3px]" aria-hidden="true">
@@ -396,9 +456,8 @@ function Locked({ mensaje, lines }: { mensaje: string; lines: number }) {
           />
         ))}
       </div>
-      <div className="absolute inset-0 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+      <div className="absolute inset-0 flex items-center text-muted-foreground">
         <Lock className="size-3.5" />
-        {mensaje}
       </div>
     </div>
   )
@@ -480,9 +539,8 @@ function RecursoBloque({
           {accion}
         </a>
       ) : (
-        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground">
+        <span className="inline-flex shrink-0 items-center justify-center rounded-lg border border-border px-3 py-1.5 text-muted-foreground">
           <Lock className="size-3.5" />
-          Pendiente
         </span>
       )}
     </div>

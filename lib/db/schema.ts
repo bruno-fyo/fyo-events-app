@@ -20,6 +20,13 @@ export interface CostoDetalle {
   indirectos: Record<string, number>
 }
 
+// Un día del evento: fecha + horario de inicio y fin de ESE día.
+export interface DiaEvento {
+  fecha: string // "YYYY-MM-DD"
+  horaInicio: string // "HH:MM"
+  horaFin: string // "HH:MM"
+}
+
 export interface Lead {
   nombre: string
   empresa?: string
@@ -33,8 +40,12 @@ export const eventos = pgTable("eventos", {
   fecha: text("fecha").notNull().default(""),
   fechaInicio: date("fecha_inicio"),
   fechaFin: date("fecha_fin"),
+  // Cronograma día por día (fuente de verdad de fechas/horarios).
+  dias: jsonb("dias").$type<DiaEvento[]>().notNull().default([]),
   mes: text("mes").notNull().default(""),
   ejercicio: text("ejercicio").notNull().default("25-26"),
+  // Ejercicio al que se imputan los costos del evento (24-25 / 25-26 / 26-27).
+  ejercicioCostos: text("ejercicio_costos").notNull().default(""),
   horario: text("horario").notNull().default(""),
   horaInicio: text("hora_inicio").notNull().default(""),
   horaFin: text("hora_fin").notNull().default(""),

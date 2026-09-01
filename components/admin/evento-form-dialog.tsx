@@ -16,8 +16,8 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { Check, ChevronDown } from "lucide-react"
-import type { Evento } from "@/lib/eventos-data"
+import { Check, ChevronDown, Plus, Trash2 } from "lucide-react"
+import type { Evento, DiaEvento } from "@/lib/eventos-data"
 import { createEvento, updateEvento } from "@/app/actions/eventos"
 import {
   CATEGORIAS,
@@ -28,6 +28,7 @@ import {
   HORARIOS,
   COSTOS_DIRECTOS,
   COSTOS_INDIRECTOS,
+  EJERCICIOS,
 } from "@/lib/constants"
 import { formatARS } from "@/lib/format"
 
@@ -49,6 +50,46 @@ export function EventoFormDialog({ mode, evento, trigger }: Props) {
     evento?.participacion ?? [],
   )
   const [partOpen, setPartOpen] = useState(false)
+
+  // Cronograma día por día (fecha + horario de inicio y fin de cada día)
+  const [dias, setDias] = useState<DiaEvento[]>(() => {
+    if (evento?.dias && evento.dias.length > 0) {
+      return evento.dias.map((d) => ({ ...d }))
+    }
+    if (evento?.fechaInicio) {
+      const base: DiaEvento[] = [
+        {
+          fecha: evento.fechaInicio,
+          horaInicio: evento.horaInicio ?? "",
+          horaFin: evento.horaFin ?? "",
+        },
+      ]
+      if (evento.fechaFin && evento.fechaFin !== evento.fechaInicio) {
+        base.push({
+          fecha: evento.fechaFin,
+          horaInicio: evento.horaInicio ?? "",
+          horaFin: evento.horaFin ?? "",
+        })
+      }
+      return base
+    }
+    return [{ fecha: "", horaInicio: "", horaFin: "" }]
+  })
+
+  function updateDia(i: number, patch: Partial<DiaEvento>) {
+    setDias((prev) => prev.map((d, idx) => (idx === i ? { ...d, ...patch } : d)))
+  }
+  function addDia() {
+    setDias((prev) => [...prev, { fecha: "", horaInicio: "", horaFin: "" }])
+  }
+  function removeDia(i: number) {
+    setDias((prev) => (prev.length > 1 ? prev.filter((_, idx) => idx !== i) : prev))
+  }
+
+  // Ejercicio al que se imputan los costos del evento
+  const [ejercicioCostos, setEjercicioCostos] = useState<string>(
+    evento?.ejercicioCostos || evento?.ejercicio || "25-26",
+  )
 
   // Contacto responsable (lista fija)
   const [contacto, setContacto] = useState({
@@ -84,14 +125,9 @@ export function EventoFormDialog({ mode, evento, trigger }: Props) {
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const formData = new FormData(e.currentTarget)
-    const inicio = String(formData.get("fechaInicio") ?? "")
-    const fin = String(formData.get("fechaFin") ?? "")
-    if (!inicio) {
-      toast.error("Ingresá la fecha de inicio: define el mes y el ejercicio.")
-      return
-    }
-    if (fin && fin < inicio) {
-      toast.error("La fecha de fin no puede ser anterior a la de inicio.")
+    const conFecha = dias.filter((d) => d.fecha)
+    if (conFecha.length === 0) {
+      toast.error("Ingresá al menos la fecha del primer día del evento.")
       return
     }
     startTransition(async () => {
@@ -126,11 +162,13 @@ export function EventoFormDialog({ mode, evento, trigger }: Props) {
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-5">
-          {/* Hidden inputs para multi-select y contacto */}
+          {/* Hidden inputs para multi-select, contacto y cronograma */}
           <input type="hidden" name="participacion" value={participacion.join(", ")} />
           <input type="hidden" name="contactoNombre" value={contacto.nombre} />
           <input type="hidden" name="contactoEmail" value={contacto.email} />
           <input type="hidden" name="contactoCargo" value={contacto.cargo} />
+          <input type="hidden" name="dias" value={JSON.stringify(dias)} />
+          <input type="hidden" name="ejercicioCostos" value={ejercicioCostos} />
           {/* Fallback: conserva el total previo si aún no se cargó el detalle */}
           <input type="hidden" name="costoTotalPrev" value={evento?.costoTotal ?? 0} />
 
@@ -151,76 +189,89 @@ export function EventoFormDialog({ mode, evento, trigger }: Props) {
               />
             </div>
 
+            {/* Cronograma: uno o varios días, cada uno con su horario */}
             <div className="flex flex-col gap-2">
-              <Label htmlFor="nombreCorto">Nombre corto (gráfico)</Label>
-              <Input
-                id="nombreCorto"
-                name="nombreCorto"
-                defaultValue={evento?.nombreCorto ?? ""}
-                placeholder="Opcional — se usa en la comparativa de costos"
-              />
-            </div>
-
-            {/* Fecha y hora de inicio / fin */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Label>Fechas y horarios *</Label>
               <div className="flex flex-col gap-2">
-                <Label htmlFor="fechaInicio">Fecha de inicio *</Label>
-                <div className="grid grid-cols-2 gap-2">
-                  <Input
-                    id="fechaInicio"
-                    name="fechaInicio"
-                    type="date"
-                    required
-                    defaultValue={evento?.fechaInicio ?? ""}
-                    className={fieldCls}
-                  />
-                  <select
-                    name="horaInicio"
-                    defaultValue={evento?.horaInicio ?? ""}
-                    className={fieldCls}
-                    aria-label="Hora de inicio"
+                {dias.map((dia, i) => (
+                  <div
+                    key={i}
+                    className="grid grid-cols-[1fr_auto] gap-2 rounded-lg border border-border p-2.5 sm:grid-cols-[auto_1fr_1fr_auto] sm:items-end"
                   >
-                    <option value="">Hora</option>
-                    {HORARIOS.map((h) => (
-                      <option key={h} value={h}>
-                        {h}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <span className="text-xs text-fyo-gray">
-                  Define el mes y el ejercicio automáticamente.
-                </span>
+                    <div className="flex flex-col gap-1 sm:col-auto">
+                      <span className="text-[11px] font-medium uppercase text-fyo-gray">
+                        {`Día ${i + 1}`}
+                      </span>
+                      <input
+                        type="date"
+                        value={dia.fecha}
+                        onChange={(e) => updateDia(i, { fecha: e.target.value })}
+                        className={fieldCls}
+                        aria-label={`Fecha del día ${i + 1}`}
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <span className="text-[11px] font-medium uppercase text-fyo-gray">
+                        Desde
+                      </span>
+                      <select
+                        value={dia.horaInicio}
+                        onChange={(e) =>
+                          updateDia(i, { horaInicio: e.target.value })
+                        }
+                        className={fieldCls}
+                        aria-label={`Hora de inicio del día ${i + 1}`}
+                      >
+                        <option value="">Hora</option>
+                        {HORARIOS.map((h) => (
+                          <option key={h} value={h}>
+                            {h}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <span className="text-[11px] font-medium uppercase text-fyo-gray">
+                        Hasta
+                      </span>
+                      <select
+                        value={dia.horaFin}
+                        onChange={(e) => updateDia(i, { horaFin: e.target.value })}
+                        className={fieldCls}
+                        aria-label={`Hora de fin del día ${i + 1}`}
+                      >
+                        <option value="">Hora</option>
+                        {HORARIOS.map((h) => (
+                          <option key={h} value={h}>
+                            {h}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => removeDia(i)}
+                      disabled={dias.length === 1}
+                      className="flex h-9 items-center justify-center rounded-lg border border-border px-2.5 text-fyo-gray transition-colors hover:border-rose-300 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-40"
+                      aria-label={`Quitar día ${i + 1}`}
+                    >
+                      <Trash2 className="size-4" />
+                    </button>
+                  </div>
+                ))}
               </div>
-
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="fechaFin">Fecha de fin</Label>
-                <div className="grid grid-cols-2 gap-2">
-                  <Input
-                    id="fechaFin"
-                    name="fechaFin"
-                    type="date"
-                    defaultValue={evento?.fechaFin ?? ""}
-                    className={fieldCls}
-                  />
-                  <select
-                    name="horaFin"
-                    defaultValue={evento?.horaFin ?? ""}
-                    className={fieldCls}
-                    aria-label="Hora de fin"
-                  >
-                    <option value="">Hora</option>
-                    {HORARIOS.map((h) => (
-                      <option key={h} value={h}>
-                        {h}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <span className="text-xs text-fyo-gray">
-                  Dejar vacía si el evento dura un solo día.
-                </span>
-              </div>
+              <button
+                type="button"
+                onClick={addDia}
+                className="inline-flex w-fit items-center gap-1.5 rounded-lg border border-dashed border-fyo/50 px-3 py-1.5 text-xs font-semibold text-fyo transition-colors hover:bg-fyo-light/50"
+              >
+                <Plus className="size-3.5" />
+                Agregar día
+              </button>
+              <span className="text-xs text-fyo-gray">
+                El primer día define el mes y el ejercicio. Sumá días para
+                eventos de más de una jornada.
+              </span>
             </div>
 
             <div className="flex flex-col gap-2">
@@ -348,8 +399,27 @@ export function EventoFormDialog({ mode, evento, trigger }: Props) {
           {/* ── Costos ── */}
           <fieldset className="flex flex-col gap-4">
             <legend className="mb-1 text-xs font-semibold uppercase tracking-wide text-fyo">
-              Costos del evento (temporada 24-25)
+              Costos del evento
             </legend>
+
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="ejercicioCostos">Ejercicio de los costos</Label>
+              <select
+                id="ejercicioCostos"
+                value={ejercicioCostos}
+                onChange={(e) => setEjercicioCostos(e.target.value)}
+                className={fieldCls}
+              >
+                {EJERCICIOS.map((ej) => (
+                  <option key={ej} value={ej}>
+                    {`Ejercicio ${ej}`}
+                  </option>
+                ))}
+              </select>
+              <span className="text-xs text-fyo-gray">
+                Ejercicio al que se imputa la inversión de este evento.
+              </span>
+            </div>
 
             {/* Costos Directos — línea por línea */}
             <div className="rounded-lg border border-border p-3">
@@ -423,40 +493,27 @@ export function EventoFormDialog({ mode, evento, trigger }: Props) {
               </div>
             </div>
 
-            {/* Total del evento (calculado) + presupuesto próxima temporada */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="flex items-center justify-between rounded-lg bg-fyo px-4 py-3 text-white">
-                <span className="text-sm font-semibold">Total del evento 24-25</span>
-                <span className="text-lg font-bold tabular-nums">
-                  {formatARS(totalEvento)}
-                </span>
-              </div>
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="costo2526">Presupuesto 25-26 ($)</Label>
-                <Input
-                  id="costo2526"
-                  name="costo2526"
-                  type="number"
-                  min="0"
-                  step="1"
-                  defaultValue={evento?.costo2526 ?? 0}
-                />
-              </div>
+            {/* Total del evento (calculado) */}
+            <div className="flex items-center justify-between rounded-lg bg-fyo px-4 py-3 text-white">
+              <span className="text-sm font-semibold">Total del evento</span>
+              <span className="text-lg font-bold tabular-nums">
+                {formatARS(totalEvento)}
+              </span>
             </div>
 
             <p className="text-xs text-fyo-gray">
-              Los costos van en pesos, sin puntos ni símbolos. El total 24-25 se
+              Los costos van en pesos, sin puntos ni símbolos. El total se
               calcula sumando las líneas de detalle.
             </p>
           </fieldset>
 
-          {/* ── Contenido del modal ── */}
+          {/* ── Contenido ── */}
           <fieldset className="flex flex-col gap-4">
             <legend className="mb-1 text-xs font-semibold uppercase tracking-wide text-fyo">
-              Contenido del modal
+              Contenido
             </legend>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="descripcion">Descripción</Label>
+              <Label htmlFor="descripcion">Descripción del evento</Label>
               <Textarea id="descripcion" name="descripcion" rows={2} defaultValue={evento?.descripcion ?? ""} />
             </div>
             <div className="flex flex-col gap-2">
@@ -521,10 +578,6 @@ export function EventoFormDialog({ mode, evento, trigger }: Props) {
               <div className="flex flex-col gap-2">
                 <Label htmlFor="outlookLink">Outlook</Label>
                 <Input id="outlookLink" name="outlookLink" type="url" defaultValue={evento?.outlookLink ?? ""} placeholder="https://outlook..." />
-              </div>
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="spLink">SharePoint</Label>
-                <Input id="spLink" name="spLink" type="url" defaultValue={evento?.spLink ?? ""} placeholder="https://sharepoint..." />
               </div>
               <div className="flex flex-col gap-2">
                 <Label htmlFor="powerBiLink">Power BI</Label>

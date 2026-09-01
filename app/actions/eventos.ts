@@ -1,7 +1,11 @@
 "use server"
 
 import { db } from "@/lib/db"
-import { eventos as eventosTable, type EventoRow } from "@/lib/db/schema"
+import {
+  eventos as eventosTable,
+  type EventoRow,
+  type DiaEvento,
+} from "@/lib/db/schema"
 import { asc, eq, sql } from "drizzle-orm"
 import { revalidatePath } from "next/cache"
 import type { Evento } from "@/lib/eventos-data"
@@ -24,8 +28,10 @@ function rowToEvento(row: EventoRow): Evento {
     fecha: row.fecha,
     fechaInicio: row.fechaInicio,
     fechaFin: row.fechaFin,
+    dias: row.dias ?? [],
     mes: row.mes,
     ejercicio: row.ejercicio,
+    ejercicioCostos: row.ejercicioCostos || row.ejercicio,
     horario: row.horario,
     horaInicio: row.horaInicio,
     horaFin: row.horaFin,
@@ -107,17 +113,39 @@ function horarioDisplay(ini: string, fin: string): string {
   return ""
 }
 
+function parseDias(raw: string): DiaEvento[] {
+  let arr: unknown[] = []
+  try {
+    const parsed = JSON.parse(raw || "[]")
+    if (Array.isArray(parsed)) arr = parsed
+  } catch {
+    arr = []
+  }
+  return arr
+    .map((d) => d as Record<string, unknown>)
+    .filter((d) => d && typeof d.fecha === "string" && d.fecha)
+    .map((d) => ({
+      fecha: String(d.fecha),
+      horaInicio: typeof d.horaInicio === "string" ? d.horaInicio : "",
+      horaFin: typeof d.horaFin === "string" ? d.horaFin : "",
+    }))
+    .sort((a, b) => a.fecha.localeCompare(b.fecha))
+}
+
 function parseForm(formData: FormData) {
   const get = (k: string) => String(formData.get(k) ?? "").trim()
   const num = (k: string) => Math.round(Number(formData.get(k) ?? 0)) || 0
-  const fechaInicio = get("fechaInicio")
-  const fechaFin = get("fechaFin")
-  const horaInicio = get("horaInicio")
-  const horaFin = get("horaFin")
-  const { mes, ejercicio } = derivarMesEjercicio(fechaInicio)
-  const nombreCorto = get("nombreCorto")
 
-  // Detalle de costos línea por línea → fuente de verdad del total 24-25.
+  // Cronograma día por día → fuente de verdad de fechas y horarios.
+  const dias = parseDias(get("dias"))
+  const fechaInicio = dias[0]?.fecha ?? ""
+  const fechaFin = dias.length > 1 ? dias[dias.length - 1].fecha : ""
+  const horaInicio = dias[0]?.horaInicio ?? ""
+  const horaFin = dias[0]?.horaFin ?? ""
+  const { mes, ejercicio } = derivarMesEjercicio(fechaInicio)
+  const ejercicioCostos = get("ejercicioCostos") || ejercicio
+
+  // Detalle de costos línea por línea → fuente de verdad del total del evento.
   const directos: Record<string, number> = {}
   const indirectos: Record<string, number> = {}
   for (const it of COSTOS_DIRECTOS) {
@@ -136,12 +164,14 @@ function parseForm(formData: FormData) {
 
   return {
     nombre: get("nombre"),
-    nombreCorto: nombreCorto === "" ? null : nombreCorto,
+    nombreCorto: null,
     fecha: fechaDisplay(fechaInicio, fechaFin),
     fechaInicio: fechaInicio === "" ? null : fechaInicio,
     fechaFin: fechaFin === "" ? null : fechaFin,
+    dias,
     mes,
     ejercicio,
+    ejercicioCostos,
     horario: horarioDisplay(horaInicio, horaFin),
     horaInicio,
     horaFin,
@@ -152,8 +182,6 @@ function parseForm(formData: FormData) {
     costoDirecto,
     costoIndirecto,
     costoDetalle: { directos, indirectos },
-    costo2324: num("costo2324"),
-    costo2526: num("costo2526"),
     web: get("web"),
     estado: get("estado") || "planned",
     cats: get("primaryCat") ? [get("primaryCat")] : [],

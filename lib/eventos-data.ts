@@ -4,9 +4,10 @@
 // ──────────────────────────────────────────────────────────────────────────
 
 import type { EstadoCode } from "@/lib/constants"
-import type { Contacto, CostoDetalle, Lead } from "@/lib/db/schema"
+import { EJERCICIOS } from "@/lib/constants"
+import type { Contacto, CostoDetalle, Lead, DiaEvento } from "@/lib/db/schema"
 
-export type { EstadoCode, Contacto, CostoDetalle, Lead }
+export type { EstadoCode, Contacto, CostoDetalle, Lead, DiaEvento }
 
 export interface Evento {
   id: number
@@ -15,15 +16,17 @@ export interface Evento {
   fecha: string // texto de visualización derivado, ej: "4 al 8 Oct 2025"
   fechaInicio: string | null // "YYYY-MM-DD" para calendario y agrupación
   fechaFin: string | null // "YYYY-MM-DD" para eventos de más de un día
+  dias: DiaEvento[] // cronograma día por día
   mes: string // "YYYY-MM"
-  ejercicio: string // "25-26"
+  ejercicio: string // "25-26" (derivado de la fecha)
+  ejercicioCostos: string // ejercicio al que se imputan los costos
   horario: string // texto derivado, ej: "09:00 a 18:00 h"
   horaInicio: string // "HH:MM"
   horaFin: string // "HH:MM"
   ubicacion: string
   tipoAccion: string
   participacion: string[]
-  costoTotal: number // temporada 24-25
+  costoTotal: number // total del evento imputado a ejercicioCostos
   costoDirecto: number
   costoIndirecto: number
   costo2324: number // histórico dormido
@@ -47,18 +50,30 @@ export interface Evento {
   orden: number
 }
 
-export interface ComparativoCosto {
-  categoria: string
-  temporada2425: number
-  temporada2526: number
+// Total invertido por ejercicio (uno por cada ejercicio de EJERCICIOS).
+export interface TotalPorEjercicio {
+  ejercicio: string // "24-25" | "25-26" | "26-27"
+  total: number
+  eventos: number
+}
+
+// Fila de detalle: un evento con costo y el ejercicio al que se imputa.
+export interface CostoEventoRow {
+  id: number
+  nombre: string
+  ejercicioCostos: string
+  total: number
 }
 
 export interface Metricas {
   totalEventos: number
-  inversion2526: number
-  inversion2425: number
+  inversionPorEjercicio: TotalPorEjercicio[]
   eventosConCosto: number
-  variacionPct: number
+}
+
+// Ejercicio de costos efectivo del evento (cae al ejercicio de la fecha si no se cargó).
+export function ejercicioDeCostos(e: Evento): string {
+  return e.ejercicioCostos || e.ejercicio
 }
 
 // Día del mes a partir de fechaInicio (para los chips del calendario)
@@ -73,30 +88,42 @@ export function eventosDeCategoria(eventos: Evento[], cat: string): Evento[] {
   return eventos.filter((e) => e.primaryCat === cat || e.cats.includes(cat))
 }
 
-// Comparativo de costos (eventos con costo en alguna temporada)
-export function deriveComparativo(eventos: Evento[]): ComparativoCosto[] {
+// Detalle de eventos con costo, imputados a su ejercicio.
+export function deriveCostoEventos(eventos: Evento[]): CostoEventoRow[] {
   return eventos
-    .filter((e) => e.costoTotal > 0 || e.costo2526 > 0)
+    .filter((e) => e.costoTotal > 0)
     .map((e) => ({
-      categoria: e.nombreCorto || e.nombre,
-      temporada2425: e.costoTotal,
-      temporada2526: e.costo2526,
+      id: e.id,
+      nombre: e.nombre,
+      ejercicioCostos: ejercicioDeCostos(e),
+      total: e.costoTotal,
     }))
+    .sort((a, b) => b.total - a.total)
 }
 
-// Métricas del ejercicio (24-25 → 25-26)
+// Total invertido por cada ejercicio (24-25 / 25-26 / 26-27).
+export function deriveTotalesPorEjercicio(eventos: Evento[]): TotalPorEjercicio[] {
+  return EJERCICIOS.map((ej) => {
+    const conCosto = eventos.filter(
+      (e) => ejercicioDeCostos(e) === ej && e.costoTotal > 0,
+    )
+    return {
+      ejercicio: ej,
+      total: conCosto.reduce((acc, e) => acc + e.costoTotal, 0),
+      eventos: conCosto.length,
+    }
+  })
+}
+
+// Métricas de la comparativa de costos.
 export function deriveMetricas(eventos: Evento[]): Metricas {
-  const totalEventos = eventos.length
-  const inversion2526 = eventos.reduce((acc, e) => acc + e.costo2526, 0)
-  const inversion2425 = eventos.reduce((acc, e) => acc + e.costoTotal, 0)
-  const eventosConCosto = eventos.filter(
-    (e) => e.costoTotal > 0 || e.costo2526 > 0,
-  ).length
-  const variacionPct =
-    inversion2425 > 0
-      ? Math.round(((inversion2526 - inversion2425) / inversion2425) * 100)
-      : 0
-  return { totalEventos, inversion2526, inversion2425, eventosConCosto, variacionPct }
+  const inversionPorEjercicio = deriveTotalesPorEjercicio(eventos)
+  const eventosConCosto = eventos.filter((e) => e.costoTotal > 0).length
+  return {
+    totalEventos: eventos.length,
+    inversionPorEjercicio,
+    eventosConCosto,
+  }
 }
 
 // Métricas del banner de Inicio

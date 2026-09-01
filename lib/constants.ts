@@ -170,16 +170,19 @@ export const COSTOS_DIRECTOS: CostoItem[] = [
   { key: "activacion", label: "Activación", desc: "Dinámicas, juegos o experiencias de marca dentro del stand o evento." },
   { key: "coberturaAv", label: "Cobertura AV", desc: "Fotografía, video y cobertura audiovisual del evento." },
   { key: "promotoras", label: "Promotoras", desc: "Contratación de personal promotor y de atención en el stand." },
+  { key: "otros", label: "Otros", desc: "Cualquier otro gasto directo del evento no contemplado en las categorías anteriores." },
 ]
 
 export const COSTOS_INDIRECTOS: CostoItem[] = [
   { key: "traslado", label: "Traslado", desc: "Pasajes, combustible y movilidad del equipo hacia y desde el evento." },
   { key: "hospedaje", label: "Hospedaje", desc: "Alojamiento del equipo durante los días del evento." },
   { key: "comida", label: "Comida", desc: "Viáticos y comidas del equipo durante el evento." },
+  { key: "otros", label: "Otros", desc: "Cualquier otro gasto indirecto del evento no contemplado en las categorías anteriores." },
 ]
 
 // ── Ejercicios y meses ─────────────────────────────────────────────────────
-export const EJERCICIOS = ["25-26", "26-27"] as const
+// Los tres ejercicios donde tenemos (o tendremos) información.
+export const EJERCICIOS = ["24-25", "25-26", "26-27"] as const
 export type Ejercicio = (typeof EJERCICIOS)[number]
 
 const MES_LABEL = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"]
