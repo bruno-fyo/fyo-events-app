@@ -13,6 +13,7 @@ import type { Evento } from "@/lib/eventos-data"
 import {
   EJERCICIOS,
   mesesDeEjercicio,
+  mesNombreLargo,
   catMeta,
   estadoMeta,
 } from "@/lib/constants"
@@ -47,13 +48,13 @@ export function AgendaModal({
   }
 
   function handleDownload() {
-    const label = mesActual?.label ?? "Mes"
-    const html = buildAgendaHtml(label, eventosDelMes)
+    const mesNombre = mesNombreLargo(mes)
+    const html = buildAgendaHtml(mesNombre, eventosDelMes)
     const blob = new Blob([html], { type: "text/html;charset=utf-8" })
     const url = URL.createObjectURL(blob)
     const a = document.createElement("a")
     a.href = url
-    a.download = `agenda-${(mesActual?.label ?? "mes").replace(/\s+/g, "-").toLowerCase()}.html`
+    a.download = `agenda-${mesNombre.replace(/\s+/g, "-").toLowerCase()}.html`
     document.body.appendChild(a)
     a.click()
     document.body.removeChild(a)

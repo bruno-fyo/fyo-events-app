@@ -38,12 +38,14 @@ interface Props {
   trigger: React.ReactNode
   // Categoría preseleccionada al crear desde un recuadro de categoría.
   defaultCat?: string
+  // Nombres de eventos ya cargados, para autocompletar y mantener consistencia.
+  nombresSugeridos?: string[]
 }
 
 const fieldCls =
   "h-9 w-full rounded-lg border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
 
-export function EventoFormDialog({ mode, evento, trigger, defaultCat }: Props) {
+export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSugeridos }: Props) {
   const [open, setOpen] = useState(false)
   const [isPending, startTransition] = useTransition()
 
@@ -187,8 +189,23 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat }: Props) {
                 name="nombre"
                 defaultValue={evento?.nombre ?? ""}
                 required
+                autoComplete="off"
+                list={nombresSugeridos?.length ? "nombres-eventos" : undefined}
                 placeholder="Ej: EXPOAGRO"
               />
+              {nombresSugeridos?.length ? (
+                <>
+                  <datalist id="nombres-eventos">
+                    {nombresSugeridos.map((n) => (
+                      <option key={n} value={n} />
+                    ))}
+                  </datalist>
+                  <span className="text-xs text-fyo-gray">
+                    Al escribir aparecen los nombres ya usados: reutilizá el
+                    mismo para que la comparativa coincida entre ejercicios.
+                  </span>
+                </>
+              ) : null}
             </div>
 
             {/* Cronograma: uno o varios días, cada uno con su horario */}

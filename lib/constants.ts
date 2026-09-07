@@ -187,6 +187,24 @@ export type Ejercicio = (typeof EJERCICIOS)[number]
 
 const MES_LABEL = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"]
 
+// Nombres de mes completos (sin abreviar) para exportaciones y textos formales.
+export const MES_LARGO = [
+  "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+  "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre",
+]
+
+// "2026-05" → "Mayo"
+export function mesNombreLargo(value: string): string {
+  const m = Number(value.split("-")[1])
+  return MES_LARGO[m - 1] ?? ""
+}
+
+// "2026-05" → "Mayo 2026"
+export function mesLabelLargo(value: string): string {
+  const [y, m] = value.split("-").map(Number)
+  return `${MES_LARGO[m - 1] ?? ""} ${y}`
+}
+
 export interface MesOpcion {
   value: string // "YYYY-MM"
   label: string // "Oct 25"

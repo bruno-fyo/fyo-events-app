@@ -1,7 +1,11 @@
 import type { Evento } from "@/lib/eventos-data"
-import { BRAND } from "@/lib/constants"
+import { BRAND, MES_LARGO } from "@/lib/constants"
 
 const GRAD = `linear-gradient(135deg, ${BRAND.dark} 0%, ${BRAND.main} 100%)`
+
+// Logo fyo blanco sin fondo (URL pública para que se vea al abrir/compartir el HTML).
+const LOGO_BLANCO =
+  "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/LOGO%20fyo%20Blanco%20sin%20fondo-DlOvvyDNtr2UoyxF45m7FBFHaKrkxd.png"
 
 function esc(s: string): string {
   return (s || "")
@@ -11,10 +15,21 @@ function esc(s: string): string {
     .replace(/"/g, "&quot;")
 }
 
+// Fecha con nombre de mes completo. "10 al 12 de Marzo de 2026".
+function fechaLarga(e: Evento): string {
+  const inicio = e.fechaInicio
+  if (!inicio) return e.fecha
+  const [y1, m1, d1] = inicio.split("-").map(Number)
+  const ini = `${d1} de ${MES_LARGO[m1 - 1]} de ${y1}`
+  const fin = e.fechaFin
+  if (!fin || fin === inicio) return ini
+  const [y2, m2, d2] = fin.split("-").map(Number)
+  if (y1 === y2 && m1 === m2) return `${d1} al ${d2} de ${MES_LARGO[m1 - 1]} de ${y1}`
+  if (y1 === y2) return `${d1} de ${MES_LARGO[m1 - 1]} al ${d2} de ${MES_LARGO[m2 - 1]} de ${y1}`
+  return `${d1} de ${MES_LARGO[m1 - 1]} de ${y1} al ${d2} de ${MES_LARGO[m2 - 1]} de ${y2}`
+}
+
 function eventoCard(e: Evento): string {
-  const tieneForm = Boolean(e.formsLink)
-  const primaryHref = tieneForm ? e.formsLink : e.web || "#"
-  const primaryLabel = tieneForm ? "Inscribirse al evento" : "Ver sitio del evento"
   const participacion = e.participacion?.length ? e.participacion.join(" · ") : ""
 
   const rows: string[] = []
@@ -27,18 +42,25 @@ function eventoCard(e: Evento): string {
       </tr>`,
     )
   }
-  addRow("Fecha", e.fecha)
+  addRow("Fecha", fechaLarga(e))
   addRow("Horario", e.horario)
   addRow("Ubicación", e.ubicacion)
   addRow("Participación", participacion)
-  addRow("Propuesta", e.propuesta)
+  addRow("Participación fyo", e.propuesta)
   if (e.contacto?.nombre) {
     addRow("Contacto", `${e.contacto.nombre}${e.contacto.email ? ` (${e.contacto.email})` : ""}`)
   }
 
   const outlookBtn = e.outlookLink
-    ? `<a href="${esc(e.outlookLink)}" style="display:inline-block;margin-left:8px;padding:9px 16px;border-radius:6px;border:1px solid ${BRAND.main};color:${BRAND.main};text-decoration:none;font-size:13px;font-weight:600;">Agendar en Outlook</a>`
+    ? `<a href="${esc(e.outlookLink)}" style="display:inline-block;padding:9px 16px;border-radius:6px;background:${BRAND.main};color:#ffffff;text-decoration:none;font-size:13px;font-weight:600;">Agendar en Outlook</a>`
     : ""
+  const inscribirseBtn = e.formsLink
+    ? `<a href="${esc(e.formsLink)}" style="display:inline-block;margin-left:8px;padding:9px 16px;border-radius:6px;border:1px solid ${BRAND.main};color:${BRAND.main};text-decoration:none;font-size:13px;font-weight:600;">Inscribirse al evento</a>`
+    : ""
+  const acciones =
+    outlookBtn || inscribirseBtn
+      ? `<div style="margin-top:14px;">${outlookBtn}${inscribirseBtn}</div>`
+      : ""
 
   return `
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;border:1px solid #E0F4F8;border-radius:10px;overflow:hidden;">
@@ -46,35 +68,33 @@ function eventoCard(e: Evento): string {
       <td style="padding:18px 20px;">
         <h3 style="margin:0 0 10px;font-size:17px;color:${BRAND.dark};font-family:'Poppins',Arial,sans-serif;">${esc(e.nombre)}</h3>
         <table role="presentation" cellpadding="0" cellspacing="0">${rows.join("")}</table>
-        <div style="margin-top:14px;">
-          <a href="${esc(primaryHref)}" style="display:inline-block;padding:9px 16px;border-radius:6px;background:${BRAND.main};color:#ffffff;text-decoration:none;font-size:13px;font-weight:600;">${primaryLabel}</a>
-          ${outlookBtn}
-        </div>
+        ${acciones}
       </td>
     </tr>
   </table>`
 }
 
-export function buildAgendaHtml(mesLabel: string, eventos: Evento[]): string {
+// mesNombre: nombre de mes completo, ej. "Mayo".
+export function buildAgendaHtml(mesNombre: string, eventos: Evento[]): string {
   const cards = eventos.map(eventoCard).join("")
-  const mesUpper = mesLabel.toUpperCase()
+  const mesUpper = mesNombre.toUpperCase()
   return `<!DOCTYPE html>
 <html lang="es">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agenda ${esc(mesLabel)} · fyo</title></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agenda ${esc(mesNombre)} · fyo</title></head>
 <body style="margin:0;padding:0;background:#f5f7f8;font-family:'Poppins',Arial,sans-serif;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f7f8;padding:24px 0;">
     <tr><td align="center">
       <table role="presentation" width="640" cellpadding="0" cellspacing="0" style="max-width:640px;background:#ffffff;border-radius:14px;overflow:hidden;">
         <tr>
           <td style="background:${GRAD};padding:28px 32px;">
-            <div style="font-size:26px;font-weight:700;color:#ffffff;letter-spacing:-0.5px;">fyo</div>
-            <div style="display:inline-block;margin-top:8px;padding:4px 12px;border-radius:999px;background:rgba(255,255,255,0.18);color:#ffffff;font-size:12px;font-weight:600;letter-spacing:0.5px;">EVENTOS · ${esc(mesUpper)}</div>
+            <img src="${LOGO_BLANCO}" alt="fyo" height="34" style="display:block;height:34px;width:auto;border:0;">
+            <div style="display:inline-block;margin-top:12px;padding:4px 12px;border-radius:999px;background:rgba(255,255,255,0.18);color:#ffffff;font-size:12px;font-weight:600;letter-spacing:0.5px;">EVENTOS · ${esc(mesUpper)}</div>
           </td>
         </tr>
         <tr>
           <td style="padding:28px 32px 8px;">
-            <p style="margin:0 0 16px;font-size:15px;color:#1A2B35;line-height:1.6;">¡Hola! Te acercamos el cronograma de eventos de ${esc(mesLabel)} para que no te pierdas ninguna de nuestras propuestas.</p>
-            <div style="display:inline-block;margin-bottom:20px;padding:6px 14px;border-radius:999px;background:${BRAND.light};color:${BRAND.dark};font-size:13px;font-weight:600;">Agenda ${esc(mesLabel)}</div>
+            <p style="margin:0 0 12px;font-size:15px;color:#1A2B35;line-height:1.6;">¡Hola!</p>
+            <p style="margin:0 0 16px;font-size:15px;color:#1A2B35;line-height:1.6;">Te acercamos el cronograma de eventos de ${esc(mesNombre)} para que puedas agendarlos y/o hacerlos extensivos a tus clientes en los casos en que sean abiertos.</p>
           </td>
         </tr>
         <tr>
@@ -88,8 +108,8 @@ export function buildAgendaHtml(mesLabel: string, eventos: Evento[]): string {
           </td>
         </tr>
         <tr>
-          <td style="background:${GRAD};padding:20px 32px;text-align:center;">
-            <div style="font-size:20px;font-weight:700;color:#ffffff;">fyo</div>
+          <td style="background:${GRAD};padding:22px 32px;text-align:center;">
+            <img src="${LOGO_BLANCO}" alt="fyo" height="26" style="display:inline-block;height:26px;width:auto;border:0;">
           </td>
         </tr>
       </table>

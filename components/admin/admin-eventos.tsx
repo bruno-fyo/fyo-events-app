@@ -71,7 +71,13 @@ function DeleteButton({ evento }: { evento: Evento }) {
 }
 
 // Fila de un evento dentro del recuadro de su categoría.
-function EventoRow({ evento }: { evento: Evento }) {
+function EventoRow({
+  evento,
+  nombresSugeridos,
+}: {
+  evento: Evento
+  nombresSugeridos: string[]
+}) {
   const s = estadoMeta(evento.estado)
   return (
     <div className="flex flex-wrap items-center gap-3 px-4 py-2.5">
@@ -92,6 +98,7 @@ function EventoRow({ evento }: { evento: Evento }) {
         <EventoFormDialog
           mode="edit"
           evento={evento}
+          nombresSugeridos={nombresSugeridos}
           trigger={
             <Button
               variant="ghost"
@@ -115,11 +122,13 @@ function CategoriaCard({
   label,
   color,
   eventos,
+  nombresSugeridos,
 }: {
   catKey: string
   label: string
   color: string
   eventos: Evento[]
+  nombresSugeridos: string[]
 }) {
   return (
     <section className="overflow-hidden rounded-xl border border-border/60 bg-card">
@@ -143,6 +152,7 @@ function CategoriaCard({
         <EventoFormDialog
           mode="create"
           defaultCat={catKey || undefined}
+          nombresSugeridos={nombresSugeridos}
           trigger={
             <Button
               size="sm"
@@ -158,7 +168,7 @@ function CategoriaCard({
       {eventos.length > 0 ? (
         <div className="divide-y divide-border/60">
           {eventos.map((e) => (
-            <EventoRow key={e.id} evento={e} />
+            <EventoRow key={e.id} evento={e} nombresSugeridos={nombresSugeridos} />
           ))}
         </div>
       ) : (
@@ -184,6 +194,11 @@ export function AdminEventos({ eventos }: { eventos: Evento[] }) {
   const catKeysConEventos = Object.keys(CATEGORIAS).filter((k) => grupos.has(k))
   const sinCat = grupos.get("__sin__") ?? []
 
+  // Nombres ya usados (sin repetir), para autocompletar al crear/editar.
+  const nombresSugeridos = Array.from(
+    new Set(eventos.map((e) => e.nombre).filter(Boolean)),
+  ).sort((a, b) => a.localeCompare(b))
+
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -198,6 +213,7 @@ export function AdminEventos({ eventos }: { eventos: Evento[] }) {
         </div>
         <EventoFormDialog
           mode="create"
+          nombresSugeridos={nombresSugeridos}
           trigger={
             <Button className="bg-fyo text-white hover:bg-fyo-dark">
               <Plus className="size-4" />
@@ -217,6 +233,7 @@ export function AdminEventos({ eventos }: { eventos: Evento[] }) {
               label={meta.label}
               color={meta.main}
               eventos={grupos.get(k) ?? []}
+              nombresSugeridos={nombresSugeridos}
             />
           )
         })}
@@ -226,6 +243,7 @@ export function AdminEventos({ eventos }: { eventos: Evento[] }) {
             label="Sin categoría"
             color={catMeta(null).main}
             eventos={sinCat}
+            nombresSugeridos={nombresSugeridos}
           />
         )}
       </div>

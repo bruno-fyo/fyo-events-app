@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo } from "react"
+import { useMemo, useState } from "react"
 import {
   Bar,
   BarChart,
@@ -11,9 +11,10 @@ import {
   XAxis,
   YAxis,
 } from "recharts"
-import { DollarSign } from "lucide-react"
+import { Search } from "lucide-react"
 import type { Evento } from "@/lib/eventos-data"
 import { deriveMetricas, deriveCostoEventos } from "@/lib/eventos-data"
+import { EJERCICIOS } from "@/lib/constants"
 import { formatARS, formatARSCompact } from "@/lib/format"
 
 // Un color por ejercicio.
@@ -23,9 +24,19 @@ const COLOR_EJERCICIO: Record<string, string> = {
   "26-27": "#004A54",
 }
 
+type Orden = "inv-desc" | "inv-asc" | "nombre"
+
+const selectCls =
+  "h-9 rounded-lg border border-border bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-fyo"
+
 export function CostosView({ eventos }: { eventos: Evento[] }) {
   const metricas = useMemo(() => deriveMetricas(eventos), [eventos])
   const detalle = useMemo(() => deriveCostoEventos(eventos), [eventos])
+
+  // Filtros del detalle.
+  const [query, setQuery] = useState("")
+  const [ejFiltro, setEjFiltro] = useState<string>("todos")
+  const [orden, setOrden] = useState<Orden>("inv-desc")
 
   const chartData = useMemo(
     () =>
@@ -34,6 +45,35 @@ export function CostosView({ eventos }: { eventos: Evento[] }) {
         total: t.total,
       })),
     [metricas],
+  )
+
+  // Detalle filtrado + ordenado.
+  const detalleFiltrado = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    let rows = detalle
+    if (q) rows = rows.filter((r) => r.nombre.toLowerCase().includes(q))
+    if (ejFiltro !== "todos") rows = rows.filter((r) => r.ejercicioCostos === ejFiltro)
+    return [...rows].sort((a, b) => {
+      if (orden === "nombre") return a.nombre.localeCompare(b.nombre)
+      if (orden === "inv-asc") return a.total - b.total
+      return b.total - a.total
+    })
+  }, [detalle, query, ejFiltro, orden])
+
+  // Agrupado por ejercicio para que no se mezclen en un único listado.
+  const grupos = useMemo(
+    () =>
+      EJERCICIOS.filter((ej) => ejFiltro === "todos" || ejFiltro === ej)
+        .map((ej) => {
+          const rows = detalleFiltrado.filter((r) => r.ejercicioCostos === ej)
+          return {
+            ejercicio: ej,
+            rows,
+            subtotal: rows.reduce((a, r) => a + r.total, 0),
+          }
+        })
+        .filter((g) => g.rows.length > 0),
+    [detalleFiltrado, ejFiltro],
   )
 
   return (
@@ -116,76 +156,112 @@ export function CostosView({ eventos }: { eventos: Evento[] }) {
         </div>
       </div>
 
-      {/* Detalle: eventos con costo y su ejercicio */}
-      <div className="overflow-hidden rounded-xl border border-border bg-card">
-        <div className="border-b border-border px-5 py-4">
+      {/* Detalle: eventos con costo, agrupados por ejercicio */}
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <h2 className="font-heading text-base font-semibold text-foreground">
             Detalle de eventos con costo
           </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-fyo-gray"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Buscar evento…"
+                aria-label="Buscar evento"
+                className={`${selectCls} w-48 pl-8`}
+              />
+            </div>
+            <select
+              value={ejFiltro}
+              onChange={(e) => setEjFiltro(e.target.value)}
+              aria-label="Filtrar por ejercicio"
+              className={selectCls}
+            >
+              <option value="todos">Todos los ejercicios</option>
+              {EJERCICIOS.map((ej) => (
+                <option key={ej} value={ej}>
+                  {`Ejercicio ${ej}`}
+                </option>
+              ))}
+            </select>
+            <select
+              value={orden}
+              onChange={(e) => setOrden(e.target.value as Orden)}
+              aria-label="Ordenar por"
+              className={selectCls}
+            >
+              <option value="inv-desc">Mayor inversión</option>
+              <option value="inv-asc">Menor inversión</option>
+              <option value="nombre">Nombre (A-Z)</option>
+            </select>
+          </div>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-fyo-gray">
-                <th className="px-5 py-3 font-medium">Evento</th>
-                <th className="px-5 py-3 font-medium">Ejercicio</th>
-                <th className="px-5 py-3 text-right font-medium">Inversión</th>
-              </tr>
-            </thead>
-            <tbody>
-              {detalle.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={3}
-                    className="px-5 py-8 text-center text-sm text-fyo-gray"
-                  >
-                    Todavía no hay eventos con costos cargados.
-                  </td>
-                </tr>
-              ) : (
-                detalle.map((d) => (
-                  <tr
-                    key={d.id}
-                    className="border-b border-border/60 last:border-0"
-                  >
-                    <td className="px-5 py-3 font-medium text-foreground">
-                      {d.nombre}
-                    </td>
-                    <td className="px-5 py-3">
-                      <span
-                        className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium"
-                        style={{
-                          backgroundColor: `${COLOR_EJERCICIO[d.ejercicioCostos] ?? "#97999B"}1A`,
-                          color: COLOR_EJERCICIO[d.ejercicioCostos] ?? "#97999B",
-                        }}
+
+        {grupos.length === 0 ? (
+          <div className="rounded-xl border border-border bg-card px-5 py-8 text-center text-sm text-fyo-gray">
+            No hay eventos que coincidan con los filtros.
+          </div>
+        ) : (
+          grupos.map((g) => (
+            <div
+              key={g.ejercicio}
+              className="overflow-hidden rounded-xl border border-border bg-card"
+            >
+              <div
+                className="flex items-center justify-between border-b border-border px-5 py-3"
+                style={{ borderLeft: `4px solid ${COLOR_EJERCICIO[g.ejercicio] ?? "#97999B"}` }}
+              >
+                <div className="flex items-center gap-2">
+                  <span
+                    className="size-3 rounded-sm"
+                    style={{ backgroundColor: COLOR_EJERCICIO[g.ejercicio] }}
+                    aria-hidden="true"
+                  />
+                  <h3 className="font-heading text-sm font-semibold text-foreground">
+                    {`Ejercicio ${g.ejercicio}`}
+                  </h3>
+                  <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-fyo-gray">
+                    {g.rows.length}
+                  </span>
+                </div>
+                <span className="text-sm font-semibold tabular-nums text-foreground">
+                  {formatARS(g.subtotal)}
+                </span>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-fyo-gray">
+                      <th className="px-5 py-3 font-medium">Evento</th>
+                      <th className="px-5 py-3 text-right font-medium">Inversión</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {g.rows.map((d) => (
+                      <tr
+                        key={d.id}
+                        className="border-b border-border/60 last:border-0"
                       >
-                        {d.ejercicioCostos}
-                      </span>
-                    </td>
-                    <td className="px-5 py-3 text-right tabular-nums text-foreground">
-                      {formatARS(d.total)}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-            <tfoot>
-              <tr className="bg-fyo-light/40 font-semibold">
-                <td className="px-5 py-3 text-foreground" colSpan={2}>
-                  Total general
-                </td>
-                <td className="px-5 py-3 text-right tabular-nums text-foreground">
-                  {formatARS(
-                    metricas.inversionPorEjercicio.reduce(
-                      (a, t) => a + t.total,
-                      0,
-                    ),
-                  )}
-                </td>
-              </tr>
-            </tfoot>
-          </table>
-        </div>
+                        <td className="px-5 py-3 font-medium text-foreground">
+                          {d.nombre}
+                        </td>
+                        <td className="px-5 py-3 text-right tabular-nums text-foreground">
+                          {formatARS(d.total)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ))
+        )}
       </div>
     </div>
   )
