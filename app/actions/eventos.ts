@@ -6,7 +6,7 @@ import {
   type EventoRow,
   type DiaEvento,
 } from "@/lib/db/schema"
-import { asc, eq, sql } from "drizzle-orm"
+import { asc, eq } from "drizzle-orm"
 import { revalidatePath } from "next/cache"
 import type { Evento } from "@/lib/eventos-data"
 import {
@@ -67,7 +67,8 @@ export async function getEventos(): Promise<Evento[]> {
   const rows = await db
     .select()
     .from(eventosTable)
-    .orderBy(asc(eventosTable.orden), asc(eventosTable.id))
+    // Orden cronológico automático: por fecha de inicio (los sin fecha, al final).
+    .orderBy(asc(eventosTable.fechaInicio), asc(eventosTable.id))
   return rows.map(rowToEvento)
 }
 
@@ -199,7 +200,6 @@ function parseForm(formData: FormData) {
     formsLink: get("formsLink"),
     spLink: get("spLink"),
     powerBiLink: get("powerBiLink"),
-    orden: num("orden"),
   }
 }
 
@@ -208,13 +208,6 @@ export async function createEvento(formData: FormData) {
   if (!data.nombre) return { ok: false, error: "El nombre es obligatorio." }
 
   if (!data.primaryCat && data.cats.length > 0) data.primaryCat = data.cats[0]
-
-  if (data.orden === 0) {
-    const [{ max }] = await db
-      .select({ max: sql<number>`coalesce(max(${eventosTable.orden}), 0)` })
-      .from(eventosTable)
-    data.orden = Number(max) + 1
-  }
 
   await db.insert(eventosTable).values(data)
   revalidatePath("/")

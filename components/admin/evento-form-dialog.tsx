@@ -36,12 +36,14 @@ interface Props {
   mode: "create" | "edit"
   evento?: Evento
   trigger: React.ReactNode
+  // Categoría preseleccionada al crear desde un recuadro de categoría.
+  defaultCat?: string
 }
 
 const fieldCls =
   "h-9 w-full rounded-lg border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
 
-export function EventoFormDialog({ mode, evento, trigger }: Props) {
+export function EventoFormDialog({ mode, evento, trigger, defaultCat }: Props) {
   const [open, setOpen] = useState(false)
   const [isPending, startTransition] = useTransition()
 
@@ -383,7 +385,7 @@ export function EventoFormDialog({ mode, evento, trigger }: Props) {
               <select
                 id="primaryCat"
                 name="primaryCat"
-                defaultValue={evento?.primaryCat ?? ""}
+                defaultValue={evento?.primaryCat ?? defaultCat ?? ""}
                 className={fieldCls}
               >
                 <option value="">— Sin categoría —</option>
@@ -582,10 +584,6 @@ export function EventoFormDialog({ mode, evento, trigger }: Props) {
               <div className="flex flex-col gap-2">
                 <Label htmlFor="powerBiLink">Power BI</Label>
                 <Input id="powerBiLink" name="powerBiLink" type="url" defaultValue={evento?.powerBiLink ?? ""} placeholder="https://app.powerbi..." />
-              </div>
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="orden">Orden</Label>
-                <Input id="orden" name="orden" type="number" min="0" step="1" defaultValue={evento?.orden ?? 0} placeholder="0 = al final" />
               </div>
             </div>
           </fieldset>

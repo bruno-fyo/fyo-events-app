@@ -5,14 +5,6 @@ import { toast } from "sonner"
 import { Plus, Pencil, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
-import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -25,7 +17,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import { EventoFormDialog } from "@/components/admin/evento-form-dialog"
 import { type Evento } from "@/lib/eventos-data"
-import { estadoMeta } from "@/lib/constants"
+import { estadoMeta, CATEGORIAS, catMeta } from "@/lib/constants"
 import { formatARS } from "@/lib/format"
 import { deleteEvento } from "@/app/actions/eventos"
 
@@ -78,7 +70,120 @@ function DeleteButton({ evento }: { evento: Evento }) {
   )
 }
 
+// Fila de un evento dentro del recuadro de su categoría.
+function EventoRow({ evento }: { evento: Evento }) {
+  const s = estadoMeta(evento.estado)
+  return (
+    <div className="flex flex-wrap items-center gap-3 px-4 py-2.5">
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-medium text-foreground">{evento.nombre}</p>
+        <p className="text-xs text-fyo-gray">{evento.fecha || "Sin fecha"}</p>
+      </div>
+      <span
+        className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium ${s.bg} ${s.text}`}
+      >
+        <span className={`size-1.5 rounded-full ${s.dot}`} aria-hidden="true" />
+        {s.label}
+      </span>
+      <span className="w-28 text-right text-sm tabular-nums text-foreground">
+        {evento.costoTotal > 0 ? formatARS(evento.costoTotal) : "—"}
+      </span>
+      <div className="flex items-center gap-1">
+        <EventoFormDialog
+          mode="edit"
+          evento={evento}
+          trigger={
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={`Editar ${evento.nombre}`}
+              className="text-fyo hover:bg-fyo-light hover:text-fyo-dark"
+            >
+              <Pencil className="size-4" />
+            </Button>
+          }
+        />
+        <DeleteButton evento={evento} />
+      </div>
+    </div>
+  )
+}
+
+// Recuadro de una categoría con su botón de "agregar evento".
+function CategoriaCard({
+  catKey,
+  label,
+  color,
+  eventos,
+}: {
+  catKey: string
+  label: string
+  color: string
+  eventos: Evento[]
+}) {
+  return (
+    <section className="overflow-hidden rounded-xl border border-border/60 bg-card">
+      <header
+        className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 px-4 py-3"
+        style={{ borderLeft: `4px solid ${color}` }}
+      >
+        <div className="flex items-center gap-2.5">
+          <span
+            className="size-2.5 rounded-full"
+            style={{ backgroundColor: color }}
+            aria-hidden="true"
+          />
+          <h3 className="font-heading text-sm font-semibold text-foreground">
+            {label}
+          </h3>
+          <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-fyo-gray">
+            {eventos.length}
+          </span>
+        </div>
+        <EventoFormDialog
+          mode="create"
+          defaultCat={catKey || undefined}
+          trigger={
+            <Button
+              size="sm"
+              variant="outline"
+              className="border-fyo/40 text-fyo hover:bg-fyo-light hover:text-fyo-dark"
+            >
+              <Plus className="size-4" />
+              Agregar evento
+            </Button>
+          }
+        />
+      </header>
+      {eventos.length > 0 ? (
+        <div className="divide-y divide-border/60">
+          {eventos.map((e) => (
+            <EventoRow key={e.id} evento={e} />
+          ))}
+        </div>
+      ) : (
+        <p className="px-4 py-4 text-sm text-fyo-gray">
+          Sin eventos en esta categoría todavía.
+        </p>
+      )}
+    </section>
+  )
+}
+
 export function AdminEventos({ eventos }: { eventos: Evento[] }) {
+  // Agrupamos por categoría principal, respetando el orden de CATEGORIAS.
+  const grupos = new Map<string, Evento[]>()
+  for (const e of eventos) {
+    const key = e.primaryCat || "__sin__"
+    const arr = grupos.get(key) ?? []
+    arr.push(e)
+    grupos.set(key, arr)
+  }
+
+  // Orden: categorías conocidas primero (según CATEGORIAS), luego "Sin categoría".
+  const catKeysConEventos = Object.keys(CATEGORIAS).filter((k) => grupos.has(k))
+  const sinCat = grupos.get("__sin__") ?? []
+
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -87,8 +192,8 @@ export function AdminEventos({ eventos }: { eventos: Evento[] }) {
             Eventos ({eventos.length})
           </h2>
           <p className="text-sm text-fyo-gray">
-            Agregá, editá o eliminá eventos. Los cambios se reflejan al instante
-            en el tablero.
+            Segmentados por categoría. Cada recuadro tiene su botón para agregar
+            un evento; se ordenan solos por fecha.
           </p>
         </div>
         <EventoFormDialog
@@ -102,70 +207,27 @@ export function AdminEventos({ eventos }: { eventos: Evento[] }) {
         />
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-border/60">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-12">#</TableHead>
-              <TableHead>Nombre</TableHead>
-              <TableHead>Fecha</TableHead>
-              <TableHead>Estado</TableHead>
-              <TableHead>Ejercicio</TableHead>
-              <TableHead className="text-right">Costo total</TableHead>
-              <TableHead className="w-24 text-right">Acciones</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {eventos.map((e) => {
-              const s = estadoMeta(e.estado)
-              return (
-                <TableRow key={e.id}>
-                  <TableCell className="text-fyo-gray tabular-nums">
-                    {e.orden}
-                  </TableCell>
-                  <TableCell className="font-medium">{e.nombre}</TableCell>
-                  <TableCell className="text-fyo-gray">{e.fecha}</TableCell>
-                  <TableCell>
-                    <span
-                      className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium ${s.bg} ${s.text}`}
-                    >
-                      <span
-                        className={`size-1.5 rounded-full ${s.dot}`}
-                        aria-hidden="true"
-                      />
-                      {s.label}
-                    </span>
-                  </TableCell>
-                  <TableCell className="text-fyo-gray tabular-nums">
-                    {e.costoTotal > 0 ? (e.ejercicioCostos || e.ejercicio) : "—"}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {e.costoTotal > 0 ? formatARS(e.costoTotal) : "—"}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center justify-end gap-1">
-                      <EventoFormDialog
-                        mode="edit"
-                        evento={e}
-                        trigger={
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={`Editar ${e.nombre}`}
-                            className="text-fyo hover:bg-fyo-light hover:text-fyo-dark"
-                          >
-                            <Pencil className="size-4" />
-                          </Button>
-                        }
-                      />
-                      <DeleteButton evento={e} />
-                    </div>
-                  </TableCell>
-                </TableRow>
-              )
-            })}
-          </TableBody>
-        </Table>
+      <div className="flex flex-col gap-4">
+        {catKeysConEventos.map((k) => {
+          const meta = catMeta(k)
+          return (
+            <CategoriaCard
+              key={k}
+              catKey={k}
+              label={meta.label}
+              color={meta.main}
+              eventos={grupos.get(k) ?? []}
+            />
+          )
+        })}
+        {sinCat.length > 0 && (
+          <CategoriaCard
+            catKey=""
+            label="Sin categoría"
+            color={catMeta(null).main}
+            eventos={sinCat}
+          />
+        )}
       </div>
     </div>
   )

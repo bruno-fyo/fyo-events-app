@@ -387,7 +387,7 @@ export function EventoModal({
   )
 }
 
-// ── Subcomponentes ─────────────────────────────────────────────────────────
+// ── Subcomponentes ──────────────────────────────────────────��──────────────
 
 function iniciales(nombre: string): string {
   const parts = nombre.trim().split(/\s+/).filter(Boolean)
@@ -556,13 +556,16 @@ function CostoSeccion({
   items: CostoItem[]
   valores: Record<string, number>
 }) {
+  // Solo mostramos las líneas con un costo asignado (> 0).
+  const conCosto = items.filter((it) => (valores[it.key] ?? 0) > 0)
+  if (conCosto.length === 0) return null
   return (
     <div>
       <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
         {titulo}
       </p>
       <div className="divide-y divide-border rounded-lg border border-border">
-        {items.map((it) => (
+        {conCosto.map((it) => (
           <div
             key={it.key}
             className="group relative flex items-center justify-between px-3 py-2 text-sm"
