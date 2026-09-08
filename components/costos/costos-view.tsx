@@ -14,7 +14,7 @@ import {
 import { Search } from "lucide-react"
 import type { Evento } from "@/lib/eventos-data"
 import { deriveMetricas, deriveCostoEventos } from "@/lib/eventos-data"
-import { EJERCICIOS } from "@/lib/constants"
+import { EJERCICIOS, CATEGORIAS } from "@/lib/constants"
 import { formatARS, formatARSCompact } from "@/lib/format"
 
 // Un color por ejercicio.
@@ -30,8 +30,29 @@ const selectCls =
   "h-9 rounded-lg border border-border bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-fyo"
 
 export function CostosView({ eventos }: { eventos: Evento[] }) {
-  const metricas = useMemo(() => deriveMetricas(eventos), [eventos])
-  const detalle = useMemo(() => deriveCostoEventos(eventos), [eventos])
+  // Comparativa según categoría: toda la estructura (KPIs, gráfico y detalle)
+  // se recalcula para la categoría elegida.
+  const [catFiltro, setCatFiltro] = useState<string>("todos")
+
+  // Categorías que tienen al menos un evento con costo (para el desplegable).
+  const catsConCosto = useMemo(() => {
+    const set = new Set<string>()
+    for (const e of eventos) {
+      if (e.costoTotal > 0 && e.primaryCat) set.add(e.primaryCat)
+    }
+    return Object.keys(CATEGORIAS).filter((k) => set.has(k))
+  }, [eventos])
+
+  const eventosFiltrados = useMemo(
+    () =>
+      catFiltro === "todos"
+        ? eventos
+        : eventos.filter((e) => e.primaryCat === catFiltro),
+    [eventos, catFiltro],
+  )
+
+  const metricas = useMemo(() => deriveMetricas(eventosFiltrados), [eventosFiltrados])
+  const detalle = useMemo(() => deriveCostoEventos(eventosFiltrados), [eventosFiltrados])
 
   // Filtros del detalle.
   const [query, setQuery] = useState("")
@@ -78,13 +99,29 @@ export function CostosView({ eventos }: { eventos: Evento[] }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <header>
+      <header className="flex flex-col gap-3">
         <h1 className="font-heading text-2xl font-semibold text-foreground">
           Comparativa de costos
         </h1>
-        <p className="mt-1 text-sm text-fyo-gray">
-          Inversión total por ejercicio — 24-25, 25-26 y 26-27
-        </p>
+        <div className="flex items-center gap-2">
+          <label htmlFor="cat-filtro" className="text-sm text-fyo-gray">
+            Categoría:
+          </label>
+          <select
+            id="cat-filtro"
+            value={catFiltro}
+            onChange={(e) => setCatFiltro(e.target.value)}
+            aria-label="Filtrar comparativa por categoría"
+            className={selectCls}
+          >
+            <option value="todos">Todas las categorías</option>
+            {catsConCosto.map((k) => (
+              <option key={k} value={k}>
+                {CATEGORIAS[k].label}
+              </option>
+            ))}
+          </select>
+        </div>
       </header>
 
       {/* KPIs: un total por ejercicio */}
