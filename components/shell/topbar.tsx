@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { Search, Bell, RotateCw, Sun, Moon } from "lucide-react"
+import { Search, CheckCircle2, Sun, Moon } from "lucide-react"
 import { BRAND } from "@/lib/constants"
 
 type Tema = "light" | "dark"
@@ -61,12 +61,20 @@ export function Topbar({
         />
       </div>
 
-      <div className="hidden items-center gap-1.5 text-xs text-muted-foreground md:flex">
-        <RotateCw className="size-3.5" aria-hidden="true" />
-        Última actualización: {ultimaActualizacion}
-      </div>
-
       <div className="ml-auto flex items-center gap-3">
+        {/* Estado de actualización — igual que en el diseño de referencia */}
+        <div
+          className="hidden items-center gap-1.5 rounded-full border border-border bg-muted/50 px-3 py-1.5 text-xs font-medium text-foreground md:flex"
+        >
+          <CheckCircle2
+            className="size-4"
+            style={{ color: BRAND.main }}
+            aria-hidden="true"
+          />
+          Actualizado: {ultimaActualizacion}
+        </div>
+
+        {/* Cambiar fondo claro / oscuro */}
         <button
           type="button"
           onClick={toggleTema}
@@ -85,32 +93,20 @@ export function Topbar({
           )}
         </button>
 
-        <button
-          type="button"
-          className="relative rounded-full p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-          aria-label="Notificaciones"
-        >
-          <Bell className="size-5" aria-hidden="true" />
-          <span
-            className="absolute right-1.5 top-1.5 size-2 rounded-full ring-2 ring-card"
-            style={{ backgroundColor: BRAND.main }}
-            aria-hidden="true"
-          />
-        </button>
-
+        {/* Usuario */}
         <div className="flex items-center gap-2.5">
+          <div className="hidden text-right leading-tight sm:block">
+            <p className="text-sm font-semibold text-foreground">
+              Joaquin Montechiano
+            </p>
+            <p className="text-xs text-muted-foreground">Colaborador</p>
+          </div>
           <div
             className="flex size-9 items-center justify-center rounded-full text-sm font-semibold text-white"
             style={{ backgroundColor: BRAND.main }}
             aria-hidden="true"
           >
-            MK
-          </div>
-          <div className="hidden leading-tight sm:block">
-            <p className="text-sm font-semibold text-foreground">
-              Marketing fyo
-            </p>
-            <p className="text-xs text-muted-foreground">Equipo interno</p>
+            JM
           </div>
         </div>
       </div>

@@ -6,8 +6,8 @@ export const dynamic = "force-dynamic"
 export default async function Page() {
   const eventos = await getEventos()
   const ultimaActualizacion = new Date().toLocaleDateString("es-AR", {
-    day: "2-digit",
-    month: "short",
+    day: "numeric",
+    month: "long",
     year: "numeric",
   })
 

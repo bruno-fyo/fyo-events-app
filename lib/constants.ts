@@ -52,7 +52,7 @@ export function catMeta(key: string | null | undefined): CategoriaMeta {
 }
 
 // ── Estados (códigos) ──────────────────────────────────────────────────────
-export type EstadoCode = "done" | "process" | "planned" | "no"
+export type EstadoCode = "done" | "planned" | "no"
 
 export interface EstadoMeta {
   code: EstadoCode
@@ -64,12 +64,11 @@ export interface EstadoMeta {
 
 export const ESTADO_META: Record<EstadoCode, EstadoMeta> = {
   done: { code: "done", label: "Realizado", bg: "bg-emerald-100", text: "text-emerald-800", dot: "bg-emerald-500" },
-  process: { code: "process", label: "En proceso", bg: "bg-sky-100", text: "text-sky-800", dot: "bg-sky-500" },
   planned: { code: "planned", label: "Planificado", bg: "bg-amber-100", text: "text-amber-800", dot: "bg-amber-500" },
   no: { code: "no", label: "No participamos", bg: "bg-rose-100", text: "text-rose-800", dot: "bg-rose-500" },
 }
 
-export const ESTADO_CODES: EstadoCode[] = ["planned", "process", "done", "no"]
+export const ESTADO_CODES: EstadoCode[] = ["planned", "done", "no"]
 
 export function estadoMeta(code: string): EstadoMeta {
   return ESTADO_META[(code as EstadoCode) in ESTADO_META ? (code as EstadoCode) : "planned"]

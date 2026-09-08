@@ -80,11 +80,18 @@ export function InicioView({
     () =>
       delEjercicio.filter(
         (e) =>
+          // En el Inicio ocultamos los "No participamos": si no vamos, no es relevante.
+          !(showBanner && e.estado === "no") &&
           (mes === "all" || e.mes === mes) &&
           (estado === "all" || e.estado === estado),
       ),
-    [delEjercicio, mes, estado],
+    [delEjercicio, mes, estado, showBanner],
   )
+
+  // En el Inicio no ofrecemos filtrar por "No participamos" (nunca se muestran).
+  const estadoOpciones = showBanner
+    ? ESTADO_CODES.filter((c) => c !== "no")
+    : ESTADO_CODES
 
   // Agrupar por mes (ordenado; sin mes va al final)
   const grupos = useMemo(() => {
@@ -184,7 +191,7 @@ export function InicioView({
 
         <FiltroSelect label="Estado" value={estado} onChange={setEstado}>
           <option value="all">Todos</option>
-          {ESTADO_CODES.map((c) => (
+          {estadoOpciones.map((c) => (
             <option key={c} value={c}>
               {estadoMeta(c).label}
             </option>
@@ -220,7 +227,7 @@ export function InicioView({
                         background: `linear-gradient(90deg, ${meta.dark} 0%, ${meta.main} 100%)`,
                       }}
                     >
-                      <span className="flex min-w-14 items-center justify-center py-3 text-2xl font-extrabold">
+                      <span className="flex min-w-14 items-center justify-center px-2 text-center text-2xl font-extrabold leading-none">
                         {diaDeEvento(e)}
                       </span>
                       <span

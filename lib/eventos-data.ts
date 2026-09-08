@@ -130,8 +130,6 @@ export function deriveMetricas(eventos: Evento[]): Metricas {
 export function deriveInicioStats(eventos: Evento[]) {
   const planificados = eventos.filter((e) => e.estado !== "no").length
   const realizados = eventos.filter((e) => e.estado === "done").length
-  const proximos = eventos.filter(
-    (e) => e.estado === "planned" || e.estado === "process",
-  ).length
+  const proximos = eventos.filter((e) => e.estado === "planned").length
   return { planificados, realizados, proximos }
 }
