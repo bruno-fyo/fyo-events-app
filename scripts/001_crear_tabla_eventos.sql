@@ -79,10 +79,36 @@ create trigger eventos_set_updated_at
   execute function public.set_updated_at();
 
 -- ----------------------------------------------------------------------------
--- Row Level Security
--- La app se conecta por connection string directa (rol con privilegios), que
--- IGNORA RLS: la app sigue funcionando. Activamos RLS SIN políticas para que
--- la API pública (PostgREST con anon/authenticated) quede cerrada por defecto.
--- Si más adelante querés exponer datos vía la API de Supabase, agregá políticas.
+-- Row Level Security (RLS)
+--
+-- Modelo de acceso de esta app:
+--   • El backend se conecta por CONNECTION STRING directa con el rol `postgres`
+--     (rol administrador de Supabase, tiene BYPASSRLS) → la app sigue
+--     funcionando con normalidad, RLS no la afecta.
+--   • La API pública de Supabase (PostgREST) usa los roles `anon` y
+--     `authenticated`. Para esos roles dejamos la tabla TOTALMENTE CERRADA.
+--
+-- Hardening (doble barrera):
+--   1. RLS habilitado + FORCE → ninguna fila es accesible sin una política que
+--      la permita, incluso para el owner de la tabla.
+--   2. Sin políticas para anon/authenticated → deny-all por defecto.
+--   3. REVOKE explícito de privilegios sobre la tabla a anon/authenticated →
+--      la API pública ni siquiera puede intentar la consulta.
 -- ----------------------------------------------------------------------------
 alter table public.eventos enable row level security;
+alter table public.eventos force  row level security;
+
+-- Quitamos cualquier privilegio directo de los roles de la API pública.
+revoke all on public.eventos from anon;
+revoke all on public.eventos from authenticated;
+
+-- No definimos políticas: con RLS activo y sin políticas, todo acceso que NO
+-- provenga de un rol con BYPASSRLS queda denegado.
+--
+-- Si en el futuro querés exponer los eventos vía la API de Supabase, agregá
+-- políticas explícitas. Ejemplo (dejar comentado hasta que se necesite):
+--
+--   grant select on public.eventos to authenticated;
+--   create policy "eventos_lectura_autenticados"
+--     on public.eventos for select to authenticated
+--     using (true);
