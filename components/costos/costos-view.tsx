@@ -294,7 +294,7 @@ export function CostosView({ eventos }: { eventos: Evento[] }) {
                           {formatARS(d.directo)}
                         </td>
                         <td className="px-5 py-3 text-right tabular-nums text-fyo-gray">
-                          {formatARS(d.indirecto)}
+                          {d.indirecto > 0 ? formatARS(d.indirecto) : "-"}
                         </td>
                         <td className="px-5 py-3 text-right font-semibold tabular-nums text-foreground">
                           {formatARS(d.total)}

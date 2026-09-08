@@ -370,6 +370,20 @@ export function EventoModal({
                 titulo="Costos Indirectos"
                 valores={evento.costoDetalle.indirectos}
               />
+              <div className="grid gap-2 sm:grid-cols-2">
+                <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
+                  <span className="text-sm text-muted-foreground">Total directo</span>
+                  <span className="text-sm font-semibold text-foreground">
+                    {formatARS(evento.costoDirecto)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
+                  <span className="text-sm text-muted-foreground">Total indirecto</span>
+                  <span className="text-sm font-semibold text-foreground">
+                    {evento.costoIndirecto > 0 ? formatARS(evento.costoIndirecto) : "-"}
+                  </span>
+                </div>
+              </div>
               <div className="flex items-center justify-between rounded-lg bg-fyo px-4 py-3 text-white">
                 <span className="text-sm font-semibold">Total del evento</span>
                 <span className="text-lg font-bold">
