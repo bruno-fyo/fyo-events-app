@@ -276,7 +276,9 @@ export function CostosView({ eventos }: { eventos: Evento[] }) {
                   <thead>
                     <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-fyo-gray">
                       <th className="px-5 py-3 font-medium">Evento</th>
-                      <th className="px-5 py-3 text-right font-medium">Inversión</th>
+                      <th className="px-5 py-3 text-right font-medium">Inversión directa</th>
+                      <th className="px-5 py-3 text-right font-medium">Inversión indirecta</th>
+                      <th className="px-5 py-3 text-right font-medium">Inversión total</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -288,7 +290,13 @@ export function CostosView({ eventos }: { eventos: Evento[] }) {
                         <td className="px-5 py-3 font-medium text-foreground">
                           {d.nombre}
                         </td>
-                        <td className="px-5 py-3 text-right tabular-nums text-foreground">
+                        <td className="px-5 py-3 text-right tabular-nums text-fyo-gray">
+                          {formatARS(d.directo)}
+                        </td>
+                        <td className="px-5 py-3 text-right tabular-nums text-fyo-gray">
+                          {formatARS(d.indirecto)}
+                        </td>
+                        <td className="px-5 py-3 text-right font-semibold tabular-nums text-foreground">
                           {formatARS(d.total)}
                         </td>
                       </tr>

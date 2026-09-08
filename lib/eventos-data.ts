@@ -62,6 +62,8 @@ export interface CostoEventoRow {
   id: number
   nombre: string
   ejercicioCostos: string
+  directo: number
+  indirecto: number
   total: number
 }
 
@@ -96,6 +98,8 @@ export function deriveCostoEventos(eventos: Evento[]): CostoEventoRow[] {
       id: e.id,
       nombre: e.nombre,
       ejercicioCostos: ejercicioDeCostos(e),
+      directo: e.costoDirecto,
+      indirecto: e.costoIndirecto,
       total: e.costoTotal,
     }))
     .sort((a, b) => b.total - a.total)
