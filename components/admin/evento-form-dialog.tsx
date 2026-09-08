@@ -26,8 +26,7 @@ import {
   PARTICIPACION_OPCIONES,
   CONTACTOS_FIJOS,
   HORARIOS,
-  COSTOS_DIRECTOS,
-  COSTOS_INDIRECTOS,
+  costScheme,
   EJERCICIOS,
 } from "@/lib/constants"
 import { formatARS } from "@/lib/format"
@@ -43,7 +42,11 @@ interface Props {
 }
 
 const fieldCls =
-  "h-9 w-full rounded-lg border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+  "h-9 w-full rounded-lg border border-input bg-background text-foreground px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+
+// Igual que fieldCls pero forzando el color de las opciones del desplegable
+// para que se lean en modo oscuro y claro (evita blanco sobre blanco).
+const selectCls = `${fieldCls} [&>option]:bg-popover [&>option]:text-popover-foreground`
 
 export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSugeridos }: Props) {
   const [open, setOpen] = useState(false)
@@ -95,6 +98,12 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
     evento?.ejercicioCostos || evento?.ejercicio || "25-26",
   )
 
+  // Categoría principal (controla qué líneas de costo se muestran)
+  const [primaryCat, setPrimaryCat] = useState<string>(
+    evento?.primaryCat ?? defaultCat ?? "",
+  )
+  const scheme = costScheme(primaryCat)
+
   // Contacto responsable (lista fija)
   const [contacto, setContacto] = useState({
     nombre: evento?.contacto?.nombre ?? "",
@@ -110,11 +119,12 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
   const [indirectos, setIndirectos] = useState<Record<string, number>>(
     () => ({ ...(evento?.costoDetalle?.indirectos ?? {}) }),
   )
-  const totalDirectos = COSTOS_DIRECTOS.reduce(
+  // Los totales suman solo las líneas visibles del esquema de la categoría.
+  const totalDirectos = scheme.directos.reduce(
     (a, it) => a + (directos[it.key] || 0),
     0,
   )
-  const totalIndirectos = COSTOS_INDIRECTOS.reduce(
+  const totalIndirectos = scheme.indirectos.reduce(
     (a, it) => a + (indirectos[it.key] || 0),
     0,
   )
@@ -238,7 +248,7 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
                         onChange={(e) =>
                           updateDia(i, { horaInicio: e.target.value })
                         }
-                        className={fieldCls}
+                        className={selectCls}
                         aria-label={`Hora de inicio del día ${i + 1}`}
                       >
                         <option value="">Hora</option>
@@ -256,7 +266,7 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
                       <select
                         value={dia.horaFin}
                         onChange={(e) => updateDia(i, { horaFin: e.target.value })}
-                        className={fieldCls}
+                        className={selectCls}
                         aria-label={`Hora de fin del día ${i + 1}`}
                       >
                         <option value="">Hora</option>
@@ -380,7 +390,7 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
                   id="estado"
                   name="estado"
                   defaultValue={evento?.estado ?? "planned"}
-                  className={fieldCls}
+                  className={selectCls}
                 >
                   {ESTADO_CODES.map((code) => (
                     <option key={code} value={code}>
@@ -402,8 +412,9 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
               <select
                 id="primaryCat"
                 name="primaryCat"
-                defaultValue={evento?.primaryCat ?? defaultCat ?? ""}
-                className={fieldCls}
+                value={primaryCat}
+                onChange={(e) => setPrimaryCat(e.target.value)}
+                className={selectCls}
               >
                 <option value="">— Sin categoría —</option>
                 {catKeys.map((k) => (
@@ -427,7 +438,7 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
                 id="ejercicioCostos"
                 value={ejercicioCostos}
                 onChange={(e) => setEjercicioCostos(e.target.value)}
-                className={fieldCls}
+                className={selectCls}
               >
                 {EJERCICIOS.map((ej) => (
                   <option key={ej} value={ej}>
@@ -440,18 +451,18 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
               </span>
             </div>
 
-            {/* Costos Directos — línea por línea */}
+            {/* Costos Directos — línea por línea (según categoría) */}
             <div className="rounded-lg border border-border p-3">
               <div className="mb-2 flex items-center justify-between">
                 <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  Costos Directos
+                  {scheme.indirectos.length > 0 ? "Costos Directos" : "Detalle de costos"}
                 </p>
                 <span className="text-xs font-semibold text-foreground tabular-nums">
                   {formatARS(totalDirectos)}
                 </span>
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {COSTOS_DIRECTOS.map((it) => (
+                {scheme.directos.map((it) => (
                   <div key={it.key} className="flex flex-col gap-1.5">
                     <Label htmlFor={`dir_${it.key}`} className="text-xs">
                       {it.label}
@@ -476,7 +487,8 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
               </div>
             </div>
 
-            {/* Costos Indirectos — línea por línea */}
+            {/* Costos Indirectos — solo para esquemas que los usan */}
+            {scheme.indirectos.length > 0 && (
             <div className="rounded-lg border border-border p-3">
               <div className="mb-2 flex items-center justify-between">
                 <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -487,7 +499,7 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
                 </span>
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {COSTOS_INDIRECTOS.map((it) => (
+                {scheme.indirectos.map((it) => (
                   <div key={it.key} className="flex flex-col gap-1.5">
                     <Label htmlFor={`ind_${it.key}`} className="text-xs">
                       {it.label}
@@ -511,6 +523,7 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
                 ))}
               </div>
             </div>
+            )}
 
             {/* Total del evento (calculado) */}
             <div className="flex items-center justify-between rounded-lg bg-fyo px-4 py-3 text-white">
@@ -562,7 +575,7 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
                   if (c) setContacto({ nombre: c.nombre, email: c.email, cargo: c.cargo })
                   else setContacto({ nombre: "", email: "", cargo: "" })
                 }}
-                className={fieldCls}
+                className={selectCls}
               >
                 <option value="">— Seleccionar responsable —</option>
                 {CONTACTOS_FIJOS.map((c, i) => (

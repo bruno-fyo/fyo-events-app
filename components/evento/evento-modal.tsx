@@ -7,9 +7,8 @@ import {
   catMeta,
   estadoMeta,
   PARTICIPACION_OPCIONES,
-  COSTOS_DIRECTOS,
-  COSTOS_INDIRECTOS,
-  type CostoItem,
+  costoLabel,
+  costoDesc,
 } from "@/lib/constants"
 import { formatARS } from "@/lib/format"
 import {
@@ -365,12 +364,10 @@ export function EventoModal({
             <TabsContent value="costos" className="flex flex-col gap-5">
               <CostoSeccion
                 titulo="Costos Directos"
-                items={COSTOS_DIRECTOS}
                 valores={evento.costoDetalle.directos}
               />
               <CostoSeccion
                 titulo="Costos Indirectos"
-                items={COSTOS_INDIRECTOS}
                 valores={evento.costoDetalle.indirectos}
               />
               <div className="flex items-center justify-between rounded-lg bg-fyo px-4 py-3 text-white">
@@ -387,7 +384,7 @@ export function EventoModal({
   )
 }
 
-// ── Subcomponentes ──────────────────────────────────────────��──────────────
+// ── Subcomponentes ──────────────────────────────────────────���──────────────
 
 function iniciales(nombre: string): string {
   const parts = nombre.trim().split(/\s+/).filter(Boolean)
@@ -549,15 +546,14 @@ function RecursoBloque({
 
 function CostoSeccion({
   titulo,
-  items,
   valores,
 }: {
   titulo: string
-  items: CostoItem[]
   valores: Record<string, number>
 }) {
-  // Solo mostramos las líneas con un costo asignado (> 0).
-  const conCosto = items.filter((it) => (valores[it.key] ?? 0) > 0)
+  // Solo mostramos las líneas con un costo asignado (> 0). El label se busca
+  // en el diccionario maestro para soportar cualquier esquema de categoría.
+  const conCosto = Object.entries(valores).filter(([, v]) => (v ?? 0) > 0)
   if (conCosto.length === 0) return null
   return (
     <div>
@@ -565,27 +561,27 @@ function CostoSeccion({
         {titulo}
       </p>
       <div className="divide-y divide-border rounded-lg border border-border">
-        {conCosto.map((it) => (
+        {conCosto.map(([key, valor]) => (
           <div
-            key={it.key}
+            key={key}
             className="group relative flex items-center justify-between px-3 py-2 text-sm"
           >
             <span className="flex items-center gap-1.5 text-foreground">
-              {it.label}
+              {costoLabel(key)}
               <span
                 className="cursor-help text-muted-foreground"
                 tabIndex={0}
-                aria-label={it.desc}
+                aria-label={costoDesc(key)}
               >
                 <CircleDot className="size-3.5" />
               </span>
               {/* Tooltip */}
               <span className="pointer-events-none absolute bottom-full left-3 z-10 mb-1 hidden w-56 rounded-md bg-foreground px-2.5 py-1.5 text-xs leading-snug text-background group-hover:block group-focus-within:block">
-                {it.desc}
+                {costoDesc(key)}
               </span>
             </span>
             <span className="font-medium text-foreground">
-              {formatARS(valores[it.key] ?? 0)}
+              {formatARS(valor)}
             </span>
           </div>
         ))}

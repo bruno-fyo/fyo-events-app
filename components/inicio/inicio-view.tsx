@@ -9,7 +9,6 @@ import {
   mesesDeEjercicio,
   EJERCICIOS,
   ESTADO_CODES,
-  BRAND,
 } from "@/lib/constants"
 
 function mesLabel(mes: string): string {
@@ -157,52 +156,40 @@ export function InicioView({
         </p>
       </div>
 
-      {/* Filtros encadenados */}
-      <div className="flex flex-col gap-3">
-        <FilterRow label="Ejercicio">
+      {/* Filtros (desplegables para no recargar la vista) */}
+      <div className="flex flex-wrap items-end gap-3">
+        <FiltroSelect
+          label="Ejercicio"
+          value={ejercicio}
+          onChange={(v) => {
+            setEjercicio(v)
+            setMes("all")
+          }}
+        >
           {EJERCICIOS.map((ej) => (
-            <Chip
-              key={ej}
-              active={ejercicio === ej}
-              onClick={() => {
-                setEjercicio(ej)
-                setMes("all")
-              }}
-            >
+            <option key={ej} value={ej}>
               {ej}
-            </Chip>
+            </option>
           ))}
-        </FilterRow>
+        </FiltroSelect>
 
-        <FilterRow label="Mes">
-          <Chip active={mes === "all"} onClick={() => setMes("all")}>
-            Todos
-          </Chip>
+        <FiltroSelect label="Mes" value={mes} onChange={setMes}>
+          <option value="all">Todos</option>
           {meses.map((m) => (
-            <Chip
-              key={m.value}
-              active={mes === m.value}
-              onClick={() => setMes(m.value)}
-            >
+            <option key={m.value} value={m.value}>
               {m.label}
-            </Chip>
+            </option>
           ))}
-        </FilterRow>
+        </FiltroSelect>
 
-        <FilterRow label="Estado">
-          <Chip active={estado === "all"} onClick={() => setEstado("all")}>
-            Todos
-          </Chip>
+        <FiltroSelect label="Estado" value={estado} onChange={setEstado}>
+          <option value="all">Todos</option>
           {ESTADO_CODES.map((c) => (
-            <Chip
-              key={c}
-              active={estado === c}
-              onClick={() => setEstado(c)}
-            >
+            <option key={c} value={c}>
               {estadoMeta(c).label}
-            </Chip>
+            </option>
           ))}
-        </FilterRow>
+        </FiltroSelect>
       </div>
 
       {/* Calendario */}
@@ -212,6 +199,9 @@ export function InicioView({
         </p>
       ) : (
         <div className="flex flex-col gap-6">
+          <p className="text-xs italic text-muted-foreground">
+            Fecha sujeta a modificaciones
+          </p>
           {grupos.map(([key, items]) => (
             <div key={key || "sin-fecha"}>
               <h3 className="mb-2.5 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
@@ -261,44 +251,29 @@ export function InicioView({
   )
 }
 
-function FilterRow({
+function FiltroSelect({
   label,
+  value,
+  onChange,
   children,
 }: {
   label: string
+  value: string
+  onChange: (v: string) => void
   children: React.ReactNode
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <span className="w-20 shrink-0 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+    <label className="flex flex-col gap-1">
+      <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
         {label}
       </span>
-      {children}
-    </div>
-  )
-}
-
-function Chip({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean
-  onClick: () => void
-  children: React.ReactNode
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
-        active
-          ? "text-white"
-          : "border border-border bg-card text-muted-foreground hover:bg-muted"
-      }`}
-      style={active ? { backgroundColor: BRAND.main } : undefined}
-    >
-      {children}
-    </button>
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="h-9 min-w-36 rounded-lg border border-border bg-card px-3 text-sm text-foreground outline-none transition-colors focus:border-fyo focus:ring-2 focus:ring-fyo/20 [&>option]:bg-popover [&>option]:text-popover-foreground"
+      >
+        {children}
+      </select>
+    </label>
   )
 }

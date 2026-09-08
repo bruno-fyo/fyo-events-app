@@ -9,12 +9,7 @@ import {
 import { asc, eq } from "drizzle-orm"
 import { revalidatePath } from "next/cache"
 import type { Evento } from "@/lib/eventos-data"
-import {
-  ESTADO_META,
-  type EstadoCode,
-  COSTOS_DIRECTOS,
-  COSTOS_INDIRECTOS,
-} from "@/lib/constants"
+import { ESTADO_META, type EstadoCode } from "@/lib/constants"
 
 function rowToEvento(row: EventoRow): Evento {
   const estado: EstadoCode =
@@ -147,15 +142,19 @@ function parseForm(formData: FormData) {
   const ejercicioCostos = get("ejercicioCostos") || ejercicio
 
   // Detalle de costos línea por línea → fuente de verdad del total del evento.
+  // Recorremos todos los campos dir_*/ind_* presentes, sin depender de un
+  // esquema fijo: cada categoría envía su propio set de líneas de costo.
   const directos: Record<string, number> = {}
   const indirectos: Record<string, number> = {}
-  for (const it of COSTOS_DIRECTOS) {
-    const v = num(`dir_${it.key}`)
-    if (v > 0) directos[it.key] = v
-  }
-  for (const it of COSTOS_INDIRECTOS) {
-    const v = num(`ind_${it.key}`)
-    if (v > 0) indirectos[it.key] = v
+  for (const [k, raw] of formData.entries()) {
+    if (typeof k !== "string") continue
+    if (k.startsWith("dir_")) {
+      const v = Math.round(Number(raw) || 0)
+      if (v > 0) directos[k.slice(4)] = v
+    } else if (k.startsWith("ind_")) {
+      const v = Math.round(Number(raw) || 0)
+      if (v > 0) indirectos[k.slice(4)] = v
+    }
   }
   const costoDirecto = Object.values(directos).reduce((a, b) => a + b, 0)
   const costoIndirecto = Object.values(indirectos).reduce((a, b) => a + b, 0)

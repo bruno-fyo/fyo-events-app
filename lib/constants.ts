@@ -28,6 +28,7 @@ export const CATEGORIAS: Record<string, CategoriaMeta> = {
   jsenior: { label: "Jornadas Senior", main: "#7B68B8", dark: "#5E4EA0", light: "#EAE8F5" },
   charlas: { label: "Charlas en el marco del congreso", main: "#6B8FA3", dark: "#4A6E82", light: "#E8F0F5" },
   internos: { label: "Eventos Internos", main: "#D4845A", dark: "#B8663E", light: "#FAE8DE" },
+  institucionales: { label: "Eventos Institucionales", main: "#A66A8E", dark: "#844F70", light: "#F2E6EE" },
   webinars: { label: "Webinars", main: "#9B7EC4", dark: "#7A5DA8", light: "#EDE8F7" },
   "webinars-mercado": { label: "Webinars Análisis de Mercado", main: "#9B7EC4", dark: "#7A5DA8", light: "#EDE8F7" },
   "webinars-capital": { label: "Webinars fyoCapital", main: "#4A7FAA", dark: "#2F618E", light: "#DDE9F5" },
@@ -110,6 +111,7 @@ export const NAV: NavGroup[] = [
       { id: "jjunior", label: "Jornadas Junior", cat: "jjunior", kind: "category" },
       { id: "jsenior", label: "Jornadas Senior", cat: "jsenior", kind: "category" },
       { id: "internos", label: "Eventos Internos", cat: "internos", kind: "category" },
+      { id: "institucionales", label: "Eventos Institucionales", cat: "institucionales", kind: "category" },
       { id: "webinars-mercado", label: "Webinars Análisis de Mercado", cat: "webinars-mercado", kind: "category" },
       { id: "webinars-capital", label: "Webinars fyoCapital", cat: "webinars-capital", kind: "category" },
       { id: "webinars-foods", label: "Webinars fyoFoods", cat: "webinars-foods", kind: "category" },
@@ -163,22 +165,127 @@ export interface CostoItem {
   desc: string
 }
 
-export const COSTOS_DIRECTOS: CostoItem[] = [
-  { key: "sponsoreo", label: "Sponsoreo", desc: "Costo del paquete de sponsoreo o auspicio contratado con la organización del evento." },
-  { key: "cocktail", label: "Cocktail", desc: "Catering, bebidas y servicio para el cocktail o agasajo a clientes." },
-  { key: "merchandising", label: "Merchandising", desc: "Producción de material promocional: folletería, regalería y artículos de marca." },
-  { key: "activacion", label: "Activación", desc: "Dinámicas, juegos o experiencias de marca dentro del stand o evento." },
-  { key: "coberturaAv", label: "Cobertura AV", desc: "Fotografía, video y cobertura audiovisual del evento." },
-  { key: "promotoras", label: "Promotoras", desc: "Contratación de personal promotor y de atención en el stand." },
-  { key: "otros", label: "Otros", desc: "Cualquier otro gasto directo del evento no contemplado en las categorías anteriores." },
-]
+// Diccionario maestro de ítems de costo (todas las categorías), por key.
+// Permite buscar el label/desc de cualquier costo guardado sin depender del
+// esquema activo (útil para el modal de detalle).
+export const COSTO_ITEMS: Record<string, CostoItem> = {
+  // — Genéricos (esquema por defecto) —
+  sponsoreo: { key: "sponsoreo", label: "Sponsoreo", desc: "Costo del paquete de sponsoreo o auspicio contratado con la organización del evento." },
+  cocktail: { key: "cocktail", label: "Cocktail", desc: "Catering, bebidas y servicio para el cocktail o agasajo a clientes." },
+  merchandising: { key: "merchandising", label: "Merchandising", desc: "Producción de material promocional: folletería, regalería y artículos de marca." },
+  activacion: { key: "activacion", label: "Activación", desc: "Dinámicas, juegos o experiencias de marca dentro del stand o evento." },
+  coberturaAv: { key: "coberturaAv", label: "Cobertura AV", desc: "Fotografía, video y cobertura audiovisual del evento." },
+  promotoras: { key: "promotoras", label: "Promotoras", desc: "Contratación de personal promotor y de atención en el stand." },
+  traslado: { key: "traslado", label: "Traslado", desc: "Pasajes, combustible y movilidad del equipo hacia y desde el evento." },
+  hospedaje: { key: "hospedaje", label: "Hospedaje", desc: "Alojamiento del equipo durante los días del evento." },
+  comida: { key: "comida", label: "Comida", desc: "Viáticos y comidas del equipo durante el evento." },
+  otros: { key: "otros", label: "Otros", desc: "Cualquier otro gasto del evento no contemplado en las categorías anteriores." },
+  // — Eventos internos / institucionales —
+  salon: { key: "salon", label: "Salón", desc: "Alquiler del salón o espacio del evento." },
+  catering: { key: "catering", label: "Catering", desc: "Servicio de comida y catering del evento." },
+  bebidas: { key: "bebidas", label: "Bebidas", desc: "Bebidas del evento." },
+  recepcionistas: { key: "recepcionistas", label: "Recepcionistas", desc: "Personal de recepción y atención." },
+  ambientacion: { key: "ambientacion", label: "Ambientación", desc: "Decoración y ambientación del espacio." },
+  bandaDj: { key: "bandaDj", label: "Banda en vivo / DJ", desc: "Música en vivo o DJ para el evento." },
+  servicioTecnico: { key: "servicioTecnico", label: "Servicio técnico", desc: "Sonido, iluminación y servicio técnico." },
+  segurosSeguridad: { key: "segurosSeguridad", label: "Seguros/seguridad", desc: "Seguros y personal de seguridad." },
+  impuestosSadaic: { key: "impuestosSadaic", label: "Impuestos Sadaic y Aadicapif", desc: "Cargas de Sadaic y Aadicapif por música." },
+  cotillon: { key: "cotillon", label: "Cotillón", desc: "Cotillón y artículos de fiesta." },
+  sorteos: { key: "sorteos", label: "Sorteos", desc: "Premios y artículos para sorteos." },
+  traslados: { key: "traslados", label: "Traslados", desc: "Traslados vinculados al evento." },
+  fotografo: { key: "fotografo", label: "Fotógrafo", desc: "Cobertura fotográfica del evento." },
+  impresiones: { key: "impresiones", label: "Impresiones", desc: "Impresiones, cartelería y gráfica." },
+  extras: { key: "extras", label: "Extras", desc: "Gastos extra no contemplados." },
+  regalos: { key: "regalos", label: "Regalos", desc: "Regalos para invitados o clientes." },
+  // — Talleres —
+  tecnica: { key: "tecnica", label: "Técnica", desc: "Equipamiento técnico del taller." },
+  coffee: { key: "coffee", label: "Coffee", desc: "Coffee break del taller." },
+  disertanteExterno: { key: "disertanteExterno", label: "Disertante externo", desc: "Honorarios del disertante o expositor externo." },
+  // — Jornadas Junior / Senior —
+  desayunoCoffee: { key: "desayunoCoffee", label: "Desayuno + coffee", desc: "Desayuno y coffee break de la jornada." },
+  almuerzoBcr: { key: "almuerzoBcr", label: "Almuerzo en BCR", desc: "Almuerzo en la Bolsa de Comercio de Rosario." },
+  almuerzoFyo: { key: "almuerzoFyo", label: "Almuerzo en fyo", desc: "Almuerzo en fyo." },
+  cocktailFyo: { key: "cocktailFyo", label: "Cocktail en fyo", desc: "Cocktail en fyo." },
+  carne: { key: "carne", label: "Carne", desc: "Carne para el asado / comida." },
+  picadas: { key: "picadas", label: "Picadas", desc: "Picadas y entradas." },
+  chopp: { key: "chopp", label: "Chopp", desc: "Chopp y cerveza." },
+  otrasCompras: { key: "otrasCompras", label: "Otras compras", desc: "Otras compras de la jornada." },
+  trasladoBcr: { key: "trasladoBcr", label: "Traslado a la BCR", desc: "Traslado hacia la Bolsa de Comercio de Rosario." },
+  trasladoPuerto: { key: "trasladoPuerto", label: "Traslado al puerto", desc: "Traslado hacia el puerto." },
+  segurosClientes: { key: "segurosClientes", label: "Seguros clientes", desc: "Seguros de los clientes participantes." },
+  coberturaAudiovisual: { key: "coberturaAudiovisual", label: "Cobertura audiovisual", desc: "Fotografía y video de la jornada." },
+}
 
-export const COSTOS_INDIRECTOS: CostoItem[] = [
-  { key: "traslado", label: "Traslado", desc: "Pasajes, combustible y movilidad del equipo hacia y desde el evento." },
-  { key: "hospedaje", label: "Hospedaje", desc: "Alojamiento del equipo durante los días del evento." },
-  { key: "comida", label: "Comida", desc: "Viáticos y comidas del equipo durante el evento." },
-  { key: "otros", label: "Otros", desc: "Cualquier otro gasto indirecto del evento no contemplado en las categorías anteriores." },
-]
+// Devuelve un CostoItem a partir de una lista de keys (en orden).
+function itemsDe(keys: string[]): CostoItem[] {
+  return keys.map((k) => COSTO_ITEMS[k])
+}
+
+export function costoLabel(key: string): string {
+  return COSTO_ITEMS[key]?.label ?? key
+}
+
+export function costoDesc(key: string): string {
+  return COSTO_ITEMS[key]?.desc ?? ""
+}
+
+// Esquema por defecto (eventos de terceros, sector, etc.)
+export const COSTOS_DIRECTOS: CostoItem[] = itemsDe([
+  "sponsoreo", "cocktail", "merchandising", "activacion", "coberturaAv", "promotoras", "otros",
+])
+export const COSTOS_INDIRECTOS: CostoItem[] = itemsDe([
+  "traslado", "hospedaje", "comida", "otros",
+])
+
+export interface CostoScheme {
+  directos: CostoItem[]
+  indirectos: CostoItem[]
+}
+
+// Esquema de detalle de costos según la categoría principal del evento.
+// Los costos no son los mismos en todos los eventos.
+export function costScheme(catKey: string | null | undefined): CostoScheme {
+  switch (catKey) {
+    case "internos":
+    case "institucionales":
+      return {
+        directos: itemsDe([
+          "salon", "catering", "bebidas", "recepcionistas", "ambientacion",
+          "bandaDj", "servicioTecnico", "segurosSeguridad", "impuestosSadaic",
+          "cotillon", "sorteos", "traslados", "fotografo", "impresiones",
+          "extras", "regalos",
+        ]),
+        indirectos: [],
+      }
+    case "talleres":
+      return {
+        directos: itemsDe([
+          "salon", "tecnica", "coffee", "cocktail", "ambientacion", "disertanteExterno",
+        ]),
+        indirectos: [],
+      }
+    case "jjunior":
+    case "jsenior":
+      return {
+        directos: itemsDe([
+          "desayunoCoffee", "almuerzoBcr", "almuerzoFyo", "cocktailFyo", "carne",
+          "picadas", "chopp", "bebidas", "otrasCompras", "trasladoBcr",
+          "trasladoPuerto", "segurosClientes", "coberturaAudiovisual",
+        ]),
+        indirectos: [],
+      }
+    case "webinars":
+    case "webinars-mercado":
+    case "webinars-capital":
+    case "webinars-foods":
+      return {
+        directos: itemsDe(["disertanteExterno"]),
+        indirectos: [],
+      }
+    default:
+      return { directos: COSTOS_DIRECTOS, indirectos: COSTOS_INDIRECTOS }
+  }
+}
 
 // ── Ejercicios y meses ─────────────────────────────────────────────────────
 // Los tres ejercicios donde tenemos (o tendremos) información.
