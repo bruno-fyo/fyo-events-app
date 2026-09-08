@@ -6,6 +6,12 @@ import {
   type EventoRow,
   type DiaEvento,
 } from "@/lib/db/schema"
+import {
+  supabaseAdmin,
+  usaSupabaseRest,
+  toSnakeRow,
+  toCamelRow,
+} from "@/lib/db/supabase"
 import { asc, eq } from "drizzle-orm"
 import { revalidatePath } from "next/cache"
 import type { Evento } from "@/lib/eventos-data"
@@ -59,6 +65,21 @@ function rowToEvento(row: EventoRow): Evento {
 }
 
 export async function getEventos(): Promise<Evento[]> {
+  // Vía API REST de Supabase (base corporativa).
+  if (usaSupabaseRest && supabaseAdmin) {
+    const { data, error } = await supabaseAdmin
+      .from("eventos")
+      .select("*")
+      // Orden cronológico: por fecha de inicio (los sin fecha, al final).
+      .order("fecha_inicio", { ascending: true, nullsFirst: false })
+      .order("id", { ascending: true })
+    if (error) throw new Error(`Supabase getEventos: ${error.message}`)
+    return (data ?? []).map((r) =>
+      rowToEvento(toCamelRow(r) as unknown as EventoRow),
+    )
+  }
+
+  // Respaldo: Drizzle/Neon (base del preview de v0).
   const rows = await db
     .select()
     .from(eventosTable)
@@ -208,7 +229,14 @@ export async function createEvento(formData: FormData) {
 
   if (!data.primaryCat && data.cats.length > 0) data.primaryCat = data.cats[0]
 
-  await db.insert(eventosTable).values(data)
+  if (usaSupabaseRest && supabaseAdmin) {
+    const { error } = await supabaseAdmin
+      .from("eventos")
+      .insert(toSnakeRow(data))
+    if (error) return { ok: false, error: error.message }
+  } else {
+    await db.insert(eventosTable).values(data)
+  }
   revalidatePath("/")
   revalidatePath("/admin")
   return { ok: true }
@@ -219,17 +247,30 @@ export async function updateEvento(id: number, formData: FormData) {
   if (!data.nombre) return { ok: false, error: "El nombre es obligatorio." }
   if (!data.primaryCat && data.cats.length > 0) data.primaryCat = data.cats[0]
 
-  await db
-    .update(eventosTable)
-    .set({ ...data, updatedAt: new Date() })
-    .where(eq(eventosTable.id, id))
+  if (usaSupabaseRest && supabaseAdmin) {
+    const { error } = await supabaseAdmin
+      .from("eventos")
+      .update(toSnakeRow({ ...data, updatedAt: new Date().toISOString() }))
+      .eq("id", id)
+    if (error) return { ok: false, error: error.message }
+  } else {
+    await db
+      .update(eventosTable)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(eventosTable.id, id))
+  }
   revalidatePath("/")
   revalidatePath("/admin")
   return { ok: true }
 }
 
 export async function deleteEvento(id: number) {
-  await db.delete(eventosTable).where(eq(eventosTable.id, id))
+  if (usaSupabaseRest && supabaseAdmin) {
+    const { error } = await supabaseAdmin.from("eventos").delete().eq("id", id)
+    if (error) return { ok: false, error: error.message }
+  } else {
+    await db.delete(eventosTable).where(eq(eventosTable.id, id))
+  }
   revalidatePath("/")
   revalidatePath("/admin")
   return { ok: true }
