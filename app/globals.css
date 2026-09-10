@@ -12,6 +12,13 @@
   --color-fyo-dark: var(--fyo-dark);
   --color-fyo-light: var(--fyo-light);
   --color-fyo-gray: var(--fyo-gray);
+  --color-fyo-hover: var(--fyo-hover);
+  --color-fyo-active: var(--fyo-active);
+  --color-fyo-tint: var(--fyo-tint);
+  --color-fyo-darkbg: var(--fyo-darkbg);
+  --color-fyo-muted: var(--fyo-muted);
+  --color-fyo-error: var(--fyo-error);
+  --color-fyo-error-bg: var(--fyo-error-bg);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -58,6 +65,14 @@
   --fyo-dark: #006880;
   --fyo-light: #e0f4f8;
   --fyo-gray: #97999b;
+  /* Tokens de marca fyo para el login SSO (fijos, no dependen del tema) */
+  --fyo-hover: #00738c;
+  --fyo-active: #005f70;
+  --fyo-tint: #e6f4f7;
+  --fyo-darkbg: #0f1117;
+  --fyo-muted: #6b7280;
+  --fyo-error: #dc2626;
+  --fyo-error-bg: #fef2f2;
   --background: #f5f7f8;
   --foreground: oklch(0.205 0 0);
   --card: oklch(1 0 0);
