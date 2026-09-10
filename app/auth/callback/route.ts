@@ -9,8 +9,15 @@ export async function GET(request: NextRequest) {
 
   if (code) {
     const supabase = await createClient()
-    const { error } = await supabase.auth.exchangeCodeForSession(code)
+    const { data, error } = await supabase.auth.exchangeCodeForSession(code)
     if (!error) {
+      // Solo cuentas @fyo.com: si el dominio no coincide, cerramos la sesión
+      // recién creada y volvemos al login con el aviso.
+      const email = data.user?.email?.toLowerCase() ?? ""
+      if (!email.endsWith("@fyo.com")) {
+        await supabase.auth.signOut()
+        return NextResponse.redirect(`${origin}/login?error=dominio`)
+      }
       return NextResponse.redirect(`${origin}${next}`)
     }
   }

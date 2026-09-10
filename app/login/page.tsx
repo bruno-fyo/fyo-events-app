@@ -6,9 +6,19 @@ import { AlertCircle } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { MicrosoftButton } from "@/components/login/microsoft-button"
 
+const MENSAJE_DOMINIO =
+  "Esa cuenta no pertenece a fyo. Ingresá con tu cuenta corporativa @fyo.com."
+
 export default function LoginPage() {
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  // Si el proxy nos devolvió al login por dominio no permitido, mostramos el
+  // aviso desde el arranque (lectura client-only del query param).
+  const [error, setError] = useState<string | null>(() => {
+    if (typeof window === "undefined") return null
+    return new URLSearchParams(window.location.search).get("error") === "dominio"
+      ? MENSAJE_DOMINIO
+      : null
+  })
 
   async function handleLogin() {
     setError(null)
