@@ -99,6 +99,7 @@ export function AppShell({
               eventos={eventosVista}
               showBanner={current === "inicio"}
               titulo={current === "inicio" ? "Inicio" : labelDe(current)}
+              nombreUsuario={usuario.nombre}
               onOpenEvento={setEvento}
             />
           )}

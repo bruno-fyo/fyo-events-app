@@ -59,11 +59,13 @@ export async function getUsuarioActual(): Promise<UsuarioActual | null> {
   }
 
   if (DEV_AUTH_BYPASS) {
-    const nombre = "Usuario de desarrollo"
+    // En preview no hay sesión de Microsoft: simulamos un usuario con nombre
+    // real para ver el saludo y el menú tal como en producción.
+    const nombre = process.env.AUTH_DEV_NAME?.trim() || "Joaquin Montechiano"
     return {
       nombre,
-      email: "dev@fyo.com",
-      iniciales: "DV",
+      email: process.env.AUTH_DEV_EMAIL?.trim() || "jmontechiano@fyo.com",
+      iniciales: inicialesDe(nombre),
       esDesarrollo: true,
     }
   }

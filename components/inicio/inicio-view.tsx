@@ -1,6 +1,7 @@
 "use client"
 
 import { useMemo, useState } from "react"
+import { LifeBuoy, Mail } from "lucide-react"
 import type { Evento } from "@/lib/eventos-data"
 import { deriveInicioStats, diaDeEvento } from "@/lib/eventos-data"
 import {
@@ -42,17 +43,51 @@ function EstadoBadge({ code }: { code: string }) {
   )
 }
 
+function AyudaCard() {
+  return (
+    <section
+      aria-labelledby="ayuda-titulo"
+      className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-6 sm:flex-row sm:items-center sm:justify-between"
+    >
+      <div className="flex items-start gap-4">
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-fyo/10 text-fyo">
+          <LifeBuoy className="size-5" aria-hidden="true" />
+        </span>
+        <div>
+          <h2 id="ayuda-titulo" className="text-base font-semibold text-foreground">
+            ¿Necesitás ayuda?
+          </h2>
+          <p className="mt-1 text-pretty text-sm leading-relaxed text-muted-foreground">
+            ¿Tenés alguna duda o necesitás información de un evento que no
+            encontrás? Escribinos y te ayudamos.
+          </p>
+        </div>
+      </div>
+      <a
+        href="mailto:marketing@fyo.com"
+        className="inline-flex shrink-0 items-center justify-center gap-2 self-start rounded-lg bg-fyo px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-fyo-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fyo focus-visible:ring-offset-2 sm:self-auto"
+      >
+        <Mail className="size-4" aria-hidden="true" />
+        marketing@fyo.com
+      </a>
+    </section>
+  )
+}
+
 export function InicioView({
   eventos,
   showBanner,
   titulo,
+  nombreUsuario,
   onOpenEvento,
 }: {
   eventos: Evento[]
   showBanner: boolean
   titulo: string
+  nombreUsuario: string
   onOpenEvento: (e: Evento) => void
 }) {
+  const primerNombre = nombreUsuario.split(/\s+/).filter(Boolean)[0] ?? ""
   // En la pantalla de Inicio arrancamos en el ejercicio y el mes en curso;
   // en las vistas por categoría mostramos todo para no ocultar eventos.
   const ejInicial = EJERCICIOS.includes(ejercicioActual() as never)
@@ -131,7 +166,7 @@ export function InicioView({
                 Sitio de Eventos
               </p>
               <h1 className="mt-1 text-pretty text-3xl font-bold text-white">
-                Bienvenido, Marketing fyo
+                {primerNombre ? `Hola, ${primerNombre}` : "Hola"}
               </h1>
             </div>
             <div className="flex gap-3">
@@ -254,6 +289,8 @@ export function InicioView({
           ))}
         </div>
       )}
+
+      {showBanner && <AyudaCard />}
     </div>
   )
 }

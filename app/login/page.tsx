@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import Image from "next/image"
-import { AlertCircle } from "lucide-react"
+import { AlertCircle, CircleCheck, ShieldCheck } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { MicrosoftButton } from "@/components/login/microsoft-button"
 
@@ -55,38 +55,82 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-svh items-center justify-center bg-fyo-darkbg px-4 py-10">
-      <div className="w-full max-w-[420px] rounded-3xl bg-white p-6 shadow-[0_20px_60px_rgba(0,0,0,0.15)] sm:p-12">
-        <div className="flex flex-col items-center">
-          <Image
-            src="/fyo-logo-color.png"
-            alt="Logo fyo"
-            width={120}
-            height={64}
-            priority
-            className="mb-6 h-auto w-24 sm:w-[120px]"
-          />
-          <p className="mb-8 text-center font-sans text-[15px] font-medium text-fyo-muted">
-            Ingresá con tu cuenta para continuar
+    <main className="flex min-h-svh flex-col bg-[#F6F9FA] font-sans lg:flex-row">
+      <section
+        className="relative flex flex-col justify-between gap-12 px-8 py-10 text-white sm:px-12 lg:w-[55%] lg:px-16 lg:py-14"
+        style={{
+          background:
+            "radial-gradient(ellipse at 60% 45%, rgba(38,132,150,0.9) 0%, rgba(14,90,104,0.85) 35%, rgba(12,38,46,1) 80%), #0C262E",
+        }}
+      >
+        <Image
+          src="/fyo-logo-white.png"
+          alt="fyo"
+          width={140}
+          height={64}
+          priority
+          className="h-auto w-24 lg:w-28"
+        />
+
+        <div className="max-w-md">
+          <h1 className="text-balance text-3xl font-bold tracking-tight lg:text-4xl">
+            Sitio de Eventos
+          </h1>
+          <p className="mt-4 text-pretty text-base leading-relaxed text-white/85">
+            Accedé a todos los eventos de FYO, siempre actualizados y listos
+            para agendarlos.
           </p>
+          <ul className="mt-6 flex flex-col gap-3 text-sm text-white/95 lg:text-base">
+            {[
+              "Información del evento",
+              "Participación de fyo",
+              "Comunicaciones, flyers y material audiovisual",
+            ].map((item) => (
+              <li key={item} className="flex items-center gap-2.5">
+                <CircleCheck className="size-4 shrink-0" aria-hidden="true" />
+                {item}
+              </li>
+            ))}
+          </ul>
         </div>
 
-        <MicrosoftButton onClick={handleLogin} loading={loading} />
-
-        <p className="mt-3 text-center font-sans text-[13px] font-normal text-fyo-muted">
-          Usá tu cuenta corporativa @fyo.com
+        <p className="text-xs text-white/60">
+          © {new Date().getFullYear()} FYO. Todos los derechos reservados.
         </p>
+      </section>
 
-        {error && (
-          <div
-            role="alert"
-            className="mt-5 flex items-start gap-2 rounded-lg bg-fyo-error-bg p-3 text-[13px] text-fyo-error"
-          >
-            <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            <span>{error}</span>
+      <section className="flex flex-1 items-center justify-center px-6 py-12 sm:px-12">
+        <div className="w-full max-w-sm">
+          <h2 className="text-2xl font-bold text-fyo-darkbg lg:text-3xl">
+            Bienvenido de nuevo
+          </h2>
+          <p className="mt-2 text-pretty text-sm leading-relaxed text-fyo-muted lg:text-base">
+            Iniciá sesión con tu cuenta corporativa para acceder.
+          </p>
+
+          <div className="mt-8">
+            <MicrosoftButton onClick={handleLogin} loading={loading} />
           </div>
-        )}
-      </div>
+
+          {error && (
+            <div
+              role="alert"
+              className="mt-5 flex items-start gap-2 rounded-lg bg-fyo-error-bg p-3 text-[13px] text-fyo-error"
+            >
+              <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <div className="mt-8 flex items-center gap-3 rounded-xl border border-[#E2E8EC] bg-white/60 px-5 py-4 text-sm leading-relaxed text-fyo-muted">
+            <ShieldCheck className="size-5 shrink-0 text-fyo" aria-hidden="true" />
+            <p>
+              Acceso seguro con tu cuenta corporativa{" "}
+              <span className="font-semibold text-fyo-darkbg">@fyo.com</span>
+            </p>
+          </div>
+        </div>
+      </section>
     </main>
   )
 }
