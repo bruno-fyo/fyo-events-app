@@ -1,6 +1,8 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
+import { toast } from "sonner"
+import type { UsuarioActual } from "@/lib/auth/current-user"
 import { Sidebar } from "@/components/shell/sidebar"
 import { Topbar } from "@/components/shell/topbar"
 import { InicioView } from "@/components/inicio/inicio-view"
@@ -22,10 +24,27 @@ function labelDe(id: string): string {
 export function AppShell({
   eventos,
   ultimaActualizacion,
+  usuario,
 }: {
   eventos: Evento[]
   ultimaActualizacion: string
+  usuario: UsuarioActual
 }) {
+  // Saludo de bienvenida una sola vez por sesión del navegador.
+  useEffect(() => {
+    const clave = `bienvenida:${usuario.email}`
+    if (sessionStorage.getItem(clave)) return
+    // El <Toaster> del layout se suscribe después que este efecto; diferimos
+    // un tick para que el aviso no se pierda.
+    const id = setTimeout(() => {
+      sessionStorage.setItem(clave, "1")
+      toast.success(`Hola, ${usuario.nombre}`, {
+        description: "Te damos la bienvenida al Centro de Eventos de fyo.",
+      })
+    }, 0)
+    return () => clearTimeout(id)
+  }, [usuario.email, usuario.nombre])
+
   const [current, setCurrent] = useState<string>("inicio")
   const [query, setQuery] = useState("")
   const [evento, setEvento] = useState<Evento | null>(null)
@@ -69,6 +88,7 @@ export function AppShell({
           query={query}
           onQuery={setQuery}
           ultimaActualizacion={ultimaActualizacion}
+          usuario={usuario}
         />
 
         <main className="flex-1 overflow-y-auto p-6">
