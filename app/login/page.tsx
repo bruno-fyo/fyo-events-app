@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/client"
 import { MicrosoftButton } from "@/components/login/microsoft-button"
 
 const MENSAJE_DOMINIO =
-  "Esa cuenta no pertenece a fyo. Ingresá con tu cuenta corporativa @fyo.com."
+  "Esa cuenta no está habilitada. Ingresá con tu cuenta corporativa @fyo.com o @amauta.ag."
 
 export default function LoginPage() {
   const [loading, setLoading] = useState(false)
@@ -126,7 +126,8 @@ export default function LoginPage() {
             <ShieldCheck className="size-5 shrink-0 text-fyo" aria-hidden="true" />
             <p>
               Acceso seguro con tu cuenta corporativa{" "}
-              <span className="font-semibold text-fyo-darkbg">@fyo.com</span>
+              <span className="font-semibold text-fyo-darkbg">@fyo.com</span> o{" "}
+              <span className="font-semibold text-fyo-darkbg">@amauta.ag</span>
             </p>
           </div>
         </div>

@@ -1,12 +1,10 @@
 import { createServerClient } from "@supabase/ssr"
 import { NextResponse, type NextRequest } from "next/server"
 import { DEV_AUTH_BYPASS } from "@/lib/auth/dev-bypass"
-
-// Solo el personal de fyo puede entrar.
-const DOMINIO_PERMITIDO = "@fyo.com"
+import { esEmailPermitido } from "@/lib/auth/dominios"
 
 // Rutas públicas: login y el flujo de auth (callback/error). Todo lo demás
-// exige sesión válida con dominio @fyo.com.
+// exige sesión válida con dominio @fyo.com o @amauta.ag.
 const RUTAS_PUBLICAS = ["/login", "/auth"]
 
 function esRutaPublica(pathname: string) {
@@ -48,8 +46,7 @@ export async function updateSession(request: NextRequest) {
   } = await supabase.auth.getUser()
 
   const { pathname } = request.nextUrl
-  const email = user?.email?.toLowerCase() ?? ""
-  const esFyo = email.endsWith(DOMINIO_PERMITIDO)
+  const esFyo = esEmailPermitido(user?.email)
 
   // Sesión válida pero de un dominio no permitido: cerrar sesión y mandar al
   // login con el aviso de dominio. Se evalúa en cualquier ruta.
