@@ -3,7 +3,6 @@
 import Link from "next/link"
 import { NAV, catMeta, BRAND, type NavItem } from "@/lib/constants"
 import { BarChart3, Mail, LogOut, HelpCircle, Home, Settings } from "lucide-react"
-import { toast } from "sonner"
 
 export function Sidebar({
   current,
@@ -115,16 +114,15 @@ export function Sidebar({
             marketing@fyo.com
           </a>
         </div>
-        <button
-          type="button"
-          onClick={() =>
-            toast.info("El inicio de sesión se configurará más adelante.")
-          }
-          className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-[13px] font-medium text-white/60 transition-colors hover:bg-white/5 hover:text-white"
-        >
-          <LogOut className="size-4" aria-hidden="true" />
-          Cerrar sesión
-        </button>
+        <form action="/auth/signout" method="post">
+          <button
+            type="submit"
+            className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-[13px] font-medium text-white/60 transition-colors hover:bg-white/5 hover:text-white"
+          >
+            <LogOut className="size-4" aria-hidden="true" />
+            Cerrar sesión
+          </button>
+        </form>
       </div>
     </aside>
   )

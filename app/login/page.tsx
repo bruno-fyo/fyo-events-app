@@ -29,6 +29,9 @@ export default function LoginPage() {
         provider: "azure",
         options: {
           scopes: "email openid profile",
+          // Tras cerrar sesión, Microsoft vuelve a pedir la cuenta en vez de
+          // reingresar en silencio con la última usada.
+          queryParams: { prompt: "select_account" },
           // Ruteamos el callback por el proxy de v0 en preview; en producción
           // cae al /auth/callback del propio dominio, que intercambia el code.
           redirectTo:

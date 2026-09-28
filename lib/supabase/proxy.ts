@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr"
 import { NextResponse, type NextRequest } from "next/server"
+import { DEV_AUTH_BYPASS } from "@/lib/auth/dev-bypass"
 
 // Solo el personal de fyo puede entrar.
 const DOMINIO_PERMITIDO = "@fyo.com"
@@ -72,7 +73,8 @@ export async function updateSession(request: NextRequest) {
   }
 
   // Ruta protegida sin sesión válida: al login, recordando a dónde iba.
-  if (!user) {
+  // En desarrollo (preview de v0) se deja pasar para poder seguir trabajando.
+  if (!user && !DEV_AUTH_BYPASS) {
     const url = request.nextUrl.clone()
     url.pathname = "/login"
     url.search = pathname !== "/" ? `?next=${encodeURIComponent(pathname)}` : ""

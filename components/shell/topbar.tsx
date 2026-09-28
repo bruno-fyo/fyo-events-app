@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 import { Search, CheckCircle2, Sun, Moon } from "lucide-react"
 import { BRAND } from "@/lib/constants"
+import type { UsuarioActual } from "@/lib/auth/current-user"
 
 type Tema = "light" | "dark"
 
@@ -16,10 +17,12 @@ export function Topbar({
   query,
   onQuery,
   ultimaActualizacion,
+  usuario,
 }: {
   query: string
   onQuery: (v: string) => void
   ultimaActualizacion: string
+  usuario: UsuarioActual
 }) {
   // Cada persona elige fondo claro u oscuro; se recuerda en el navegador.
   const [tema, setTema] = useState<Tema>("light")
@@ -97,16 +100,19 @@ export function Topbar({
         <div className="flex items-center gap-2.5">
           <div className="hidden text-right leading-tight sm:block">
             <p className="text-sm font-semibold text-foreground">
-              Joaquin Montechiano
+              Hola, {usuario.nombre}
             </p>
-            <p className="text-xs text-muted-foreground">Colaborador</p>
+            <p className="text-xs text-muted-foreground">
+              {usuario.esDesarrollo ? "Modo desarrollo" : usuario.email}
+            </p>
           </div>
           <div
             className="flex size-9 items-center justify-center rounded-full text-sm font-semibold text-white"
             style={{ backgroundColor: BRAND.main }}
-            aria-hidden="true"
+            title={usuario.nombre}
           >
-            JM
+            <span aria-hidden="true">{usuario.iniciales}</span>
+            <span className="sr-only">{usuario.nombre}</span>
           </div>
         </div>
       </div>
