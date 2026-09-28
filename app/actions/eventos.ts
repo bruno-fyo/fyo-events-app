@@ -16,6 +16,27 @@ import { asc, eq } from "drizzle-orm"
 import { revalidatePath } from "next/cache"
 import type { Evento } from "@/lib/eventos-data"
 import { ESTADO_META, type EstadoCode } from "@/lib/constants"
+import { getSesionConPermisos } from "@/lib/auth/permisos"
+
+const SIN_PERMISO = { ok: false, error: "No tenés permiso para modificar eventos." }
+
+async function puedeAdministrar() {
+  const sesion = await getSesionConPermisos()
+  return Boolean(sesion?.permisos.administrar)
+}
+
+// Los costos no deben llegar al navegador de quien no tiene acceso a verlos.
+function sinCostos(e: Evento): Evento {
+  return {
+    ...e,
+    costoTotal: 0,
+    costoDirecto: 0,
+    costoIndirecto: 0,
+    costo2324: 0,
+    costo2526: 0,
+    costoDetalle: { directos: {}, indirectos: {} },
+  }
+}
 
 function rowToEvento(row: EventoRow): Evento {
   const estado: EstadoCode =
@@ -65,6 +86,13 @@ function rowToEvento(row: EventoRow): Evento {
 }
 
 export async function getEventos(): Promise<Evento[]> {
+  const sesion = await getSesionConPermisos()
+  if (!sesion) return []
+  const eventos = await leerEventos()
+  return sesion.permisos.verCostos ? eventos : eventos.map(sinCostos)
+}
+
+async function leerEventos(): Promise<Evento[]> {
   // Vía API REST de Supabase (base corporativa).
   if (usaSupabaseRest && supabaseAdmin) {
     const { data, error } = await supabaseAdmin
@@ -223,7 +251,10 @@ function parseForm(formData: FormData) {
   }
 }
 
-export async function createEvento(formData: FormData) {
+type ResultadoAccion = { ok: boolean; error?: string }
+
+export async function createEvento(formData: FormData): Promise<ResultadoAccion> {
+  if (!(await puedeAdministrar())) return SIN_PERMISO
   const data = parseForm(formData)
   if (!data.nombre) return { ok: false, error: "El nombre es obligatorio." }
 
@@ -242,7 +273,11 @@ export async function createEvento(formData: FormData) {
   return { ok: true }
 }
 
-export async function updateEvento(id: number, formData: FormData) {
+export async function updateEvento(
+  id: number,
+  formData: FormData,
+): Promise<ResultadoAccion> {
+  if (!(await puedeAdministrar())) return SIN_PERMISO
   const data = parseForm(formData)
   if (!data.nombre) return { ok: false, error: "El nombre es obligatorio." }
   if (!data.primaryCat && data.cats.length > 0) data.primaryCat = data.cats[0]
@@ -264,7 +299,8 @@ export async function updateEvento(id: number, formData: FormData) {
   return { ok: true }
 }
 
-export async function deleteEvento(id: number) {
+export async function deleteEvento(id: number): Promise<ResultadoAccion> {
+  if (!(await puedeAdministrar())) return SIN_PERMISO
   if (usaSupabaseRest && supabaseAdmin) {
     const { error } = await supabaseAdmin.from("eventos").delete().eq("id", id)
     if (error) return { ok: false, error: error.message }

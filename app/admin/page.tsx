@@ -1,14 +1,27 @@
 import Link from "next/link"
+import { redirect } from "next/navigation"
 import { ArrowLeft } from "lucide-react"
 import { getEventos } from "@/app/actions/eventos"
+import { listarAccesos } from "@/app/actions/accesos"
+import { getSesionConPermisos, ADMIN_PRINCIPAL_EMAIL } from "@/lib/auth/permisos"
 import { AdminEventos } from "@/components/admin/admin-eventos"
+import { AccesosPanel } from "@/components/admin/accesos-panel"
+
+export const dynamic = "force-dynamic"
 
 export const metadata = {
   title: "Administrar datos · fyo Eventos",
 }
 
 export default async function AdminPage() {
-  const eventos = await getEventos()
+  const sesion = await getSesionConPermisos()
+  if (!sesion) redirect("/login")
+  if (!sesion.permisos.administrar) redirect("/")
+
+  const [eventos, accesos] = await Promise.all([
+    getEventos(),
+    sesion.permisos.gestionarAccesos ? listarAccesos() : Promise.resolve(null),
+  ])
 
   return (
     <main className="min-h-screen bg-background">
@@ -39,6 +52,14 @@ export default async function AdminPage() {
           <ArrowLeft className="size-4" aria-hidden="true" />
           Volver al tablero
         </Link>
+
+        {accesos && (
+          <AccesosPanel
+            adminEmail={ADMIN_PRINCIPAL_EMAIL}
+            accesos={accesos.ok ? accesos.accesos : []}
+            error={accesos.ok ? null : accesos.error}
+          />
+        )}
 
         <AdminEventos eventos={eventos} />
       </div>
