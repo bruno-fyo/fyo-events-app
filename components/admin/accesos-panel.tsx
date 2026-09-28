@@ -142,7 +142,7 @@ function GrupoAcceso({
         <Input
           id={inputId}
           type="email"
-          placeholder="nombre@fyo.com"
+          placeholder="nombre@fyo.com o nombre@amauta.ag"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           disabled={deshabilitado || isPending}

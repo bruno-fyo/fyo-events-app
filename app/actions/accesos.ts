@@ -9,6 +9,7 @@ import {
   normalizarEmail,
   type NivelAsignable,
 } from "@/lib/auth/permisos"
+import { esEmailCorporativoValido } from "@/lib/auth/dominios"
 
 export type AccesoUsuario = {
   email: string
@@ -18,8 +19,6 @@ export type AccesoUsuario = {
 }
 
 type Resultado = { ok: true } | { ok: false; error: string }
-
-const EMAIL_FYO = /^[a-z0-9._%+-]+@fyo\.com$/
 
 async function requireGestor() {
   const sesion = await getSesionConPermisos()
@@ -68,8 +67,11 @@ export async function agregarAcceso(
   }
 
   const email = normalizarEmail(emailCrudo)
-  if (!EMAIL_FYO.test(email)) {
-    return { ok: false, error: "Ingresá un email corporativo @fyo.com válido." }
+  if (!esEmailCorporativoValido(email)) {
+    return {
+      ok: false,
+      error: "Ingresá un email corporativo @fyo.com o @amauta.ag válido.",
+    }
   }
   if (email === ADMIN_PRINCIPAL_EMAIL) {
     return { ok: false, error: "Esa cuenta ya es el administrador principal." }
