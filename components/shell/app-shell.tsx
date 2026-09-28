@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 import type { UsuarioActual } from "@/lib/auth/current-user"
+import type { Permisos } from "@/lib/auth/permisos"
 import { Sidebar } from "@/components/shell/sidebar"
 import { Topbar } from "@/components/shell/topbar"
 import { InicioView } from "@/components/inicio/inicio-view"
@@ -25,10 +26,12 @@ export function AppShell({
   eventos,
   ultimaActualizacion,
   usuario,
+  permisos,
 }: {
   eventos: Evento[]
   ultimaActualizacion: string
   usuario: UsuarioActual
+  permisos: Permisos
 }) {
   // Saludo de bienvenida una sola vez por sesión del navegador.
   useEffect(() => {
@@ -52,9 +55,10 @@ export function AppShell({
 
   function handleSelect(item: NavItem) {
     if (item.id === "agenda") {
-      setAgendaOpen(true)
+      if (permisos.generarAgenda) setAgendaOpen(true)
       return
     }
+    if (item.id === "costos" && !permisos.verCostos) return
     setCurrent(item.id)
   }
 
@@ -81,7 +85,7 @@ export function AppShell({
 
   return (
     <div className="flex h-dvh overflow-hidden bg-background">
-      <Sidebar current={current} onSelect={handleSelect} />
+      <Sidebar current={current} onSelect={handleSelect} permisos={permisos} />
 
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar
@@ -92,7 +96,7 @@ export function AppShell({
         />
 
         <main className="flex-1 overflow-y-auto p-6">
-          {current === "costos" ? (
+          {current === "costos" && permisos.verCostos ? (
             <CostosView eventos={eventos} />
           ) : (
             <InicioView
@@ -106,12 +110,18 @@ export function AppShell({
         </main>
       </div>
 
-      <EventoModal evento={evento} onClose={() => setEvento(null)} />
-      <AgendaModal
-        open={agendaOpen}
-        onOpenChange={setAgendaOpen}
-        eventos={eventos}
+      <EventoModal
+        evento={evento}
+        onClose={() => setEvento(null)}
+        puedeVerCostos={permisos.verCostos}
       />
+      {permisos.generarAgenda && (
+        <AgendaModal
+          open={agendaOpen}
+          onOpenChange={setAgendaOpen}
+          eventos={eventos}
+        />
+      )}
     </div>
   )
 }

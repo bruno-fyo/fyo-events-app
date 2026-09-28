@@ -2,14 +2,26 @@ import { convertToModelMessages, streamText, type UIMessage } from "ai"
 import { createAnthropic } from "@ai-sdk/anthropic"
 import { getEventos } from "@/app/actions/eventos"
 import { deriveMetricas, deriveCostoEventos } from "@/lib/eventos-data"
+import { getSesionConPermisos } from "@/lib/auth/permisos"
 
 const anthropic = createAnthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
 
 export const maxDuration = 30
 
 // Contexto de datos (leído en vivo desde la base) que el modelo puede usar.
-async function buildContext() {
+async function buildContext(verCostos: boolean) {
   const eventos = await getEventos()
+
+  if (!verCostos) {
+    const resumen = eventos
+      .map(
+        (e) =>
+          `- ${e.nombre} | ${e.fecha} | ${e.ubicacion} | ${e.tipoAccion} | estado: ${e.estado}`,
+      )
+      .join("\n")
+    return `EVENTOS DE TERCEROS (ejercicio 2025·2026):\n${resumen}\n\nIMPORTANTE: este usuario NO tiene acceso a costos ni inversión. Si pregunta por montos, costos o comparativas de costos, respondé que esa información está restringida y que debe pedir acceso al equipo de Marketing.`
+  }
+
   const detalleCostos = deriveCostoEventos(eventos)
   const m = deriveMetricas(eventos)
 
@@ -36,8 +48,11 @@ async function buildContext() {
 }
 
 export async function POST(req: Request) {
+  const sesion = await getSesionConPermisos()
+  if (!sesion) return new Response("No autorizado", { status: 401 })
+
   const { messages }: { messages: UIMessage[] } = await req.json()
-  const context = await buildContext()
+  const context = await buildContext(sesion.permisos.verCostos)
 
   const result = streamText({
     model: anthropic("claude-sonnet-4-6"),

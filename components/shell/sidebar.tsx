@@ -3,14 +3,27 @@
 import Link from "next/link"
 import { NAV, catMeta, BRAND, type NavItem } from "@/lib/constants"
 import { BarChart3, Mail, Home, Settings } from "lucide-react"
+import type { Permisos } from "@/lib/auth/permisos"
 
 export function Sidebar({
   current,
   onSelect,
+  permisos,
 }: {
   current: string
   onSelect: (item: NavItem) => void
+  permisos: Permisos
 }) {
+  const puedeVer = (item: NavItem) =>
+    item.id === "costos"
+      ? permisos.verCostos
+      : item.id === "agenda"
+        ? permisos.generarAgenda
+        : true
+  const grupos = NAV.map((g) => ({ ...g, items: g.items.filter(puedeVer) })).filter(
+    (g) => g.items.length > 0,
+  )
+
   return (
     <aside
       className="flex h-full w-64 shrink-0 flex-col text-white/80"
@@ -27,7 +40,7 @@ export function Sidebar({
 
       {/* Navegación */}
       <nav className="flex-1 overflow-y-auto px-3 pb-4">
-        {NAV.map((group) => (
+        {grupos.map((group) => (
           <div key={group.title} className="mb-5">
             <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-white/40">
               {group.title}
@@ -88,16 +101,18 @@ export function Sidebar({
       </nav>
 
       {/* Administración */}
-      <div className="border-t border-white/10 p-3">
-        <Link
-          href="/admin"
-          className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-[13px] font-semibold text-white transition-colors hover:opacity-90"
-          style={{ backgroundColor: BRAND.main }}
-        >
-          <Settings className="size-4 shrink-0" aria-hidden="true" />
-          Administrar datos
-        </Link>
-      </div>
+      {permisos.administrar && (
+        <div className="border-t border-white/10 p-3">
+          <Link
+            href="/admin"
+            className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-[13px] font-semibold text-white transition-colors hover:opacity-90"
+            style={{ backgroundColor: BRAND.main }}
+          >
+            <Settings className="size-4 shrink-0" aria-hidden="true" />
+            Administrar datos
+          </Link>
+        </div>
+      )}
     </aside>
   )
 }

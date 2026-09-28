@@ -52,9 +52,11 @@ function outlookUrl(e: Evento): string {
 export function EventoModal({
   evento,
   onClose,
+  puedeVerCostos,
 }: {
   evento: Evento | null
   onClose: () => void
+  puedeVerCostos: boolean
 }) {
   if (!evento) return null
   const meta = catMeta(evento.primaryCat)
@@ -123,10 +125,12 @@ export function EventoModal({
                 Encuesta · Clientes · Leads
                 {!hasLeads && <Lock className="size-3" />}
               </TabsTrigger>
-              <TabsTrigger value="costos" disabled={!hasCostos}>
-                Costos
-                {!hasCostos && <Lock className="size-3" />}
-              </TabsTrigger>
+              {puedeVerCostos && (
+                <TabsTrigger value="costos" disabled={!hasCostos}>
+                  Costos
+                  {!hasCostos && <Lock className="size-3" />}
+                </TabsTrigger>
+              )}
             </TabsList>
           </div>
 
