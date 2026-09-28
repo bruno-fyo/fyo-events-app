@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { NAV, catMeta, BRAND, type NavItem } from "@/lib/constants"
-import { BarChart3, Mail, LogOut, HelpCircle, Home, Settings } from "lucide-react"
+import { BarChart3, Mail, Home, Settings } from "lucide-react"
 
 export function Sidebar({
   current,
@@ -87,42 +87,16 @@ export function Sidebar({
         ))}
       </nav>
 
-      {/* Administración + ayuda + logout */}
+      {/* Administración */}
       <div className="border-t border-white/10 p-3">
         <Link
           href="/admin"
-          className="mb-3 flex w-full items-center gap-2 rounded-md px-3 py-2 text-[13px] font-semibold text-white transition-colors hover:opacity-90"
+          className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-[13px] font-semibold text-white transition-colors hover:opacity-90"
           style={{ backgroundColor: BRAND.main }}
         >
           <Settings className="size-4 shrink-0" aria-hidden="true" />
           Administrar datos
         </Link>
-        <div className="mb-3 rounded-lg bg-white/5 p-3">
-          <div className="mb-1 flex items-center gap-1.5 text-sm font-semibold text-white">
-            <HelpCircle className="size-4" aria-hidden="true" />
-            ¿Necesitás ayuda?
-          </div>
-          <p className="mb-2 text-xs text-white/60">
-            Escribinos y te ayudamos con la carga o el uso del centro.
-          </p>
-          <a
-            href="mailto:marketing@fyo.com"
-            className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold text-white"
-            style={{ backgroundColor: BRAND.main }}
-          >
-            <Mail className="size-3.5" aria-hidden="true" />
-            marketing@fyo.com
-          </a>
-        </div>
-        <form action="/auth/signout" method="post">
-          <button
-            type="submit"
-            className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-[13px] font-medium text-white/60 transition-colors hover:bg-white/5 hover:text-white"
-          >
-            <LogOut className="size-4" aria-hidden="true" />
-            Cerrar sesión
-          </button>
-        </form>
       </div>
     </aside>
   )

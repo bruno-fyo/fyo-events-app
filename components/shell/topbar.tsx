@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import { Search, CheckCircle2, Sun, Moon } from "lucide-react"
 import { BRAND } from "@/lib/constants"
 import type { UsuarioActual } from "@/lib/auth/current-user"
+import { UserMenu } from "@/components/shell/user-menu"
 
 type Tema = "light" | "dark"
 
@@ -96,25 +97,7 @@ export function Topbar({
           )}
         </button>
 
-        {/* Usuario */}
-        <div className="flex items-center gap-2.5">
-          <div className="hidden text-right leading-tight sm:block">
-            <p className="text-sm font-semibold text-foreground">
-              Hola, {usuario.nombre}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {usuario.esDesarrollo ? "Modo desarrollo" : usuario.email}
-            </p>
-          </div>
-          <div
-            className="flex size-9 items-center justify-center rounded-full text-sm font-semibold text-white"
-            style={{ backgroundColor: BRAND.main }}
-            title={usuario.nombre}
-          >
-            <span aria-hidden="true">{usuario.iniciales}</span>
-            <span className="sr-only">{usuario.nombre}</span>
-          </div>
-        </div>
+        <UserMenu usuario={usuario} />
       </div>
     </header>
   )
