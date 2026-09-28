@@ -69,46 +69,46 @@ export default function LoginPage() {
           width={140}
           height={64}
           priority
-          className="h-auto w-28 lg:w-36"
+          className="h-auto w-24 lg:w-28"
         />
 
-        <div className="max-w-xl">
-          <h1 className="text-balance text-4xl font-bold tracking-tight sm:text-5xl lg:text-6xl">
+        <div className="max-w-md">
+          <h1 className="text-balance text-3xl font-bold tracking-tight lg:text-4xl">
             Sitio de Eventos
           </h1>
-          <p className="mt-6 text-pretty text-lg leading-relaxed text-white/85">
+          <p className="mt-4 text-pretty text-base leading-relaxed text-white/85">
             Accedé a todos los eventos de FYO, siempre actualizados y listos
             para agendarlos.
           </p>
-          <ul className="mt-8 flex flex-col gap-4 text-base text-white/95 sm:text-lg">
+          <ul className="mt-6 flex flex-col gap-3 text-sm text-white/95 lg:text-base">
             {[
               "Información del evento",
               "Participación de fyo",
               "Comunicaciones, flyers y material audiovisual",
             ].map((item) => (
-              <li key={item} className="flex items-center gap-3">
-                <CircleCheck className="size-5 shrink-0" aria-hidden="true" />
+              <li key={item} className="flex items-center gap-2.5">
+                <CircleCheck className="size-4 shrink-0" aria-hidden="true" />
                 {item}
               </li>
             ))}
           </ul>
         </div>
 
-        <p className="text-sm text-white/60">
+        <p className="text-xs text-white/60">
           © {new Date().getFullYear()} FYO. Todos los derechos reservados.
         </p>
       </section>
 
       <section className="flex flex-1 items-center justify-center px-6 py-12 sm:px-12">
-        <div className="w-full max-w-[480px]">
-          <h2 className="text-3xl font-bold text-fyo-darkbg sm:text-4xl">
+        <div className="w-full max-w-sm">
+          <h2 className="text-2xl font-bold text-fyo-darkbg lg:text-3xl">
             Bienvenido de nuevo
           </h2>
-          <p className="mt-3 text-pretty text-lg leading-relaxed text-fyo-muted">
+          <p className="mt-2 text-pretty text-sm leading-relaxed text-fyo-muted lg:text-base">
             Iniciá sesión con tu cuenta corporativa para acceder.
           </p>
 
-          <div className="mt-10">
+          <div className="mt-8">
             <MicrosoftButton onClick={handleLogin} loading={loading} />
           </div>
 
