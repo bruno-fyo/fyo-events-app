@@ -115,18 +115,15 @@ export function InicioView({
     () =>
       delEjercicio.filter(
         (e) =>
-          // En el Inicio ocultamos los "No participamos": si no vamos, no es relevante.
-          !(showBanner && e.estado === "no") &&
+          // En el Inicio, "Todos" oculta los "No participamos"; se ven solo si se filtran explícitamente.
+          !(showBanner && estado === "all" && e.estado === "no") &&
           (mes === "all" || e.mes === mes) &&
           (estado === "all" || e.estado === estado),
       ),
     [delEjercicio, mes, estado, showBanner],
   )
 
-  // En el Inicio no ofrecemos filtrar por "No participamos" (nunca se muestran).
-  const estadoOpciones = showBanner
-    ? ESTADO_CODES.filter((c) => c !== "no")
-    : ESTADO_CODES
+  const estadoOpciones = ESTADO_CODES
 
   // Agrupar por mes (ordenado; sin mes va al final)
   const grupos = useMemo(() => {
