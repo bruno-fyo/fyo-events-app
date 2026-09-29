@@ -552,16 +552,11 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
               <Label htmlFor="propuesta">Participación fyo</Label>
               <Textarea id="propuesta" name="propuesta" rows={2} defaultValue={evento?.propuesta ?? ""} />
             </div>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="perfilAsistentes">Perfil de asistentes</Label>
-                <Textarea id="perfilAsistentes" name="perfilAsistentes" rows={2} defaultValue={evento?.perfilAsistentes ?? ""} />
-              </div>
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="auspiciantes">Auspiciantes</Label>
-                <Textarea id="auspiciantes" name="auspiciantes" rows={2} defaultValue={evento?.auspiciantes ?? ""} />
-              </div>
-            </div>
+<input type="hidden" name="perfilAsistentes" value={evento?.perfilAsistentes ?? ""} />
+<div className="flex flex-col gap-2">
+<Label htmlFor="auspiciantes">Sponsors confirmados</Label>
+<Textarea id="auspiciantes" name="auspiciantes" rows={2} defaultValue={evento?.auspiciantes ?? ""} />
+</div>
 
             {/* Contacto responsable (lista fija) */}
             <div className="flex flex-col gap-2">
