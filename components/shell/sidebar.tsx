@@ -4,15 +4,18 @@ import Link from "next/link"
 import { NAV, catMeta, BRAND, type NavItem } from "@/lib/constants"
 import { BarChart3, Mail, Home, Settings } from "lucide-react"
 import type { Permisos } from "@/lib/auth/permisos"
+import type { Marca } from "@/lib/auth/dominios"
 
 export function Sidebar({
   current,
   onSelect,
   permisos,
+  marca = "fyo",
 }: {
   current: string
   onSelect: (item: NavItem) => void
   permisos: Permisos
+  marca?: Marca
 }) {
   const puedeVer = (item: NavItem) =>
     item.id === "costos"
@@ -26,25 +29,35 @@ export function Sidebar({
 
   return (
     <aside
-      className="flex h-full w-64 shrink-0 flex-col text-white/80"
+      className="flex h-full w-72 shrink-0 flex-col text-white/80"
       style={{ backgroundColor: BRAND.sidebar }}
     >
       {/* Logo */}
       <div className="flex items-center px-6 py-6">
-        <img
-          src="/images/logo-fyo-blanco.png"
-          alt="fyo — Centro de Recursos"
-          className="h-9 w-auto"
-        />
+        {marca === "amauta" ? (
+          <img
+            src="/images/amauta-logo-blanco.png"
+            alt="Amauta — Centro de Recursos"
+            className="h-6 w-auto"
+          />
+        ) : (
+          <img
+            src="/images/logo-fyo-blanco.png"
+            alt="fyo — Centro de Recursos"
+            className="h-9 w-auto"
+          />
+        )}
       </div>
 
       {/* Navegación */}
       <nav className="flex-1 overflow-y-auto px-3 pb-4">
         {grupos.map((group) => (
-          <div key={group.title} className="mb-5">
-            <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-white/40">
-              {group.title}
-            </p>
+          <div key={group.title || "inicio"} className="mb-5">
+            {group.title && (
+              <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-white/40">
+                {group.title}
+              </p>
+            )}
             <ul className="flex flex-col gap-0.5">
               {group.items.map((item) => {
                 const active = current === item.id

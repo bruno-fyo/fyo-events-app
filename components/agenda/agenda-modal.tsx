@@ -1,7 +1,8 @@
 "use client"
 
-import { useMemo, useState } from "react"
-import { Download, CalendarRange } from "lucide-react"
+import { useMemo, useState, useTransition } from "react"
+import { Download, CalendarRange, Mail, Loader2 } from "lucide-react"
+import { enviarAgendaPorMail } from "@/app/actions/agenda"
 import {
   Dialog,
   DialogContent,
@@ -41,15 +42,31 @@ export function AgendaModal({
     [eventos, mes],
   )
 
+  const [enviando, startEnvio] = useTransition()
+  const [envio, setEnvio] = useState<{ ok: boolean; mensaje: string } | null>(null)
+
   function handleEjercicioChange(v: string) {
     setEjercicio(v)
     const nuevosMeses = mesesDeEjercicio(v)
     setMes(nuevosMeses[0]?.value ?? "")
+    setEnvio(null)
+  }
+
+  function handleEnviarMail() {
+    setEnvio(null)
+    startEnvio(async () => {
+      const res = await enviarAgendaPorMail(mes)
+      setEnvio(
+        res.ok
+          ? { ok: true, mensaje: `Listo, te lo enviamos a ${res.destinatario}.` }
+          : { ok: false, mensaje: res.error },
+      )
+    })
   }
 
   function handleDownload() {
     const mesNombre = mesNombreLargo(mes)
-    const html = buildAgendaHtml(mesNombre, eventosDelMes)
+    const html = buildAgendaHtml(mesNombre, mes.slice(0, 4), eventosDelMes)
     const blob = new Blob([html], { type: "text/html;charset=utf-8" })
     const url = URL.createObjectURL(blob)
     const a = document.createElement("a")
@@ -91,7 +108,10 @@ export function AgendaModal({
               <span className="font-medium text-foreground">Mes</span>
               <select
                 value={mes}
-                onChange={(e) => setMes(e.target.value)}
+                onChange={(e) => {
+                  setMes(e.target.value)
+                  setEnvio(null)
+                }}
                 className="h-10 rounded-lg border border-border bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-fyo"
               >
                 {meses.map((m) => (
@@ -154,13 +174,37 @@ export function AgendaModal({
             )}
           </div>
 
-          <div className="flex justify-end gap-2">
+          {envio && (
+            <p
+              role="status"
+              className={`rounded-lg px-3 py-2 text-sm ${
+                envio.ok ? "bg-fyo/10 text-fyo" : "bg-destructive/10 text-destructive"
+              }`}
+            >
+              {envio.mensaje}
+            </p>
+          )}
+
+          <div className="flex flex-wrap justify-end gap-2">
             <Button
               variant="outline"
               onClick={() => onOpenChange(false)}
               className="rounded-lg"
             >
               Cerrar
+            </Button>
+            <Button
+              variant="outline"
+              onClick={handleEnviarMail}
+              disabled={eventosDelMes.length === 0 || enviando}
+              className="gap-2 rounded-lg border-fyo text-fyo hover:bg-fyo/10"
+            >
+              {enviando ? (
+                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Mail className="size-4" aria-hidden="true" />
+              )}
+              {enviando ? "Enviando…" : "Enviar a mi mail"}
             </Button>
             <Button
               onClick={handleDownload}

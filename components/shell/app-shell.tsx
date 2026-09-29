@@ -1,5 +1,6 @@
 "use client"
 
+import { marcaDeEmail } from "@/lib/auth/dominios"
 import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 import type { UsuarioActual } from "@/lib/auth/current-user"
@@ -85,7 +86,12 @@ export function AppShell({
 
   return (
     <div className="flex h-dvh overflow-hidden bg-background">
-      <Sidebar current={current} onSelect={handleSelect} permisos={permisos} />
+      <Sidebar
+        current={current}
+        onSelect={handleSelect}
+        permisos={permisos}
+        marca={marcaDeEmail(usuario.email)}
+      />
 
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar

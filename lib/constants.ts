@@ -4,10 +4,11 @@
 // ──────────────────────────────────────────────────────────────────────────
 
 export const BRAND = {
-  main: "#008EAA",
+  // CSS vars so the Amauta theme (html[data-marca="amauta"]) can swap them.
+  main: "var(--marca-main)",
   dark: "#006880",
   light: "#E0F4F8",
-  sidebar: "#1A2B35",
+  sidebar: "var(--marca-sidebar)",
   loginGradient:
     "linear-gradient(135deg, #006880 0%, #008EAA 40%, #00C1D4 70%, #6CC24A 100%)",
 }
@@ -90,16 +91,16 @@ export interface NavGroup {
 
 export const NAV: NavGroup[] = [
   {
-    title: "Recursos",
+    title: "",
     items: [{ id: "inicio", label: "Inicio", kind: "home" }],
   },
   {
     title: "Eventos del Sector",
     items: [
       { id: "sector", label: "Eventos del sector fyo", cat: "sector", kind: "category" },
+      { id: "amauta", label: "Eventos del sector Amauta", cat: "amauta", kind: "category" },
       { id: "fyofoods", label: "Eventos del sector fyoFoods", cat: "fyofoods", kind: "category" },
       { id: "fyocapital", label: "Eventos del sector fyoCapital", cat: "fyocapital", kind: "category" },
-      { id: "amauta", label: "Eventos del sector Amauta", cat: "amauta", kind: "category" },
       { id: "charlas", label: "Charlas en el marco del congreso", cat: "charlas", kind: "category" },
     ],
   },
