@@ -90,16 +90,16 @@ export interface NavGroup {
 
 export const NAV: NavGroup[] = [
   {
-    title: "Recursos",
+    title: "",
     items: [{ id: "inicio", label: "Inicio", kind: "home" }],
   },
   {
     title: "Eventos del Sector",
     items: [
       { id: "sector", label: "Eventos del sector fyo", cat: "sector", kind: "category" },
+      { id: "amauta", label: "Eventos del sector Amauta", cat: "amauta", kind: "category" },
       { id: "fyofoods", label: "Eventos del sector fyoFoods", cat: "fyofoods", kind: "category" },
       { id: "fyocapital", label: "Eventos del sector fyoCapital", cat: "fyocapital", kind: "category" },
-      { id: "amauta", label: "Eventos del sector Amauta", cat: "amauta", kind: "category" },
       { id: "charlas", label: "Charlas en el marco del congreso", cat: "charlas", kind: "category" },
     ],
   },

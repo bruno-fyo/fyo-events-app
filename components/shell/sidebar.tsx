@@ -26,7 +26,7 @@ export function Sidebar({
 
   return (
     <aside
-      className="flex h-full w-64 shrink-0 flex-col text-white/80"
+      className="flex h-full w-72 shrink-0 flex-col text-white/80"
       style={{ backgroundColor: BRAND.sidebar }}
     >
       {/* Logo */}
@@ -41,10 +41,12 @@ export function Sidebar({
       {/* Navegación */}
       <nav className="flex-1 overflow-y-auto px-3 pb-4">
         {grupos.map((group) => (
-          <div key={group.title} className="mb-5">
-            <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-white/40">
-              {group.title}
-            </p>
+          <div key={group.title || "inicio"} className="mb-5">
+            {group.title && (
+              <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-white/40">
+                {group.title}
+              </p>
+            )}
             <ul className="flex flex-col gap-0.5">
               {group.items.map((item) => {
                 const active = current === item.id
