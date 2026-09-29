@@ -19,6 +19,8 @@ export interface CategoriaMeta {
   main: string
   dark: string
   light: string
+  /** Imagen de fondo del encabezado del detalle del evento (reemplaza el degradé). */
+  imagen?: string
 }
 
 export const CATEGORIAS: Record<string, CategoriaMeta> = {
@@ -34,7 +36,13 @@ export const CATEGORIAS: Record<string, CategoriaMeta> = {
   "webinars-mercado": { label: "Webinars Análisis de Mercado", main: "#9B7EC4", dark: "#7A5DA8", light: "#EDE8F7" },
   "webinars-capital": { label: "Webinars fyoCapital", main: "#4A7FAA", dark: "#2F618E", light: "#DDE9F5" },
   "webinars-foods": { label: "Webinars fyoFoods", main: "#6BAF7E", dark: "#4D9062", light: "#E2F3E8" },
-  fyofoods: { label: "Sector fyoFoods", main: "#6BAF7E", dark: "#4D9062", light: "#E2F3E8" },
+  fyofoods: {
+    label: "Sector fyoFoods",
+    main: "#6BAF7E",
+    dark: "#4D9062",
+    light: "#E2F3E8",
+    imagen: "/images/categorias/fyofoods.jpg",
+  },
   fyocapital: { label: "Sector fyoCapital", main: "#4A7FAA", dark: "#2F618E", light: "#DDE9F5" },
   capacitaciones: { label: "Capacitaciones especiales", main: "#D4845A", dark: "#B8663E", light: "#FAE8DE" },
   "charlas-clientes": { label: "Charlas a clientes", main: "#5B8FD4", dark: "#3D70B8", light: "#E0EBFA" },

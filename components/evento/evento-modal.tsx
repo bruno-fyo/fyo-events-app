@@ -1,5 +1,6 @@
 "use client"
 
+import Image from "next/image"
 import { Dialog, DialogContent, DialogClose } from "@/components/ui/dialog"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import type { Evento } from "@/lib/eventos-data"
@@ -75,11 +76,30 @@ export function EventoModal({
       >
         {/* Header con gradiente de la categoría */}
         <div
-          className="relative p-6 text-white"
-          style={{
-            background: `linear-gradient(120deg, ${meta.dark} 0%, ${meta.main} 100%)`,
-          }}
+          className="relative isolate overflow-hidden p-6 text-white"
+          style={
+            meta.imagen
+              ? { backgroundColor: meta.dark }
+              : { background: `linear-gradient(120deg, ${meta.dark} 0%, ${meta.main} 100%)` }
+          }
         >
+          {meta.imagen && (
+            <>
+              <Image
+                src={meta.imagen}
+                alt=""
+                fill
+                sizes="(max-width: 768px) 100vw, 768px"
+                className="-z-20 object-cover object-center"
+                priority
+              />
+              {/* Velo para que el texto blanco se lea sobre cualquier foto */}
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 -z-10 bg-gradient-to-r from-black/75 via-black/45 to-black/20"
+              />
+            </>
+          )}
           <DialogClose
             className="absolute right-4 top-4 rounded-full p-1.5 text-white/80 transition-colors hover:bg-white/20 hover:text-white"
             aria-label="Cerrar"
