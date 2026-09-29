@@ -21,12 +21,14 @@ export interface CategoriaMeta {
   light: string
   /** Imagen de fondo del encabezado del detalle del evento (reemplaza el degradé). */
   imagen?: string
+  /** object-position CSS de la imagen (default "center"). */
+  imagenPos?: string
 }
 
 export const CATEGORIAS: Record<string, CategoriaMeta> = {
   sector: { label: "Sector fyo", main: "#3B9AB8", dark: "#2A7A96", light: "#DCF0F7", imagen: "/images/categorias/sector.jpg" },
   amauta: { label: "Amauta", main: "#8B6E5A", dark: "#6B5144", light: "#F0E8E3", imagen: "/images/categorias/amauta.jpg" },
-  talleres: { label: "Talleres", main: "#C4A84F", dark: "#A08A35", light: "#FBF5DC", imagen: "/images/categorias/talleres.jpg" },
+  talleres: { label: "Talleres", main: "#C4A84F", dark: "#A08A35", light: "#FBF5DC", imagen: "/images/categorias/talleres.jpg", imagenPos: "center 15%" },
   jjunior: { label: "Jornadas Junior", main: "#5B8FD4", dark: "#3D70B8", light: "#E0EBFA", imagen: "/images/categorias/jjunior.jpg" },
   jsenior: { label: "Jornadas Senior", main: "#7B68B8", dark: "#5E4EA0", light: "#EAE8F5", imagen: "/images/categorias/jsenior.jpg" },
   charlas: { label: "Charlas en el marco del congreso", main: "#6B8FA3", dark: "#4A6E82", light: "#E8F0F5", imagen: "/images/categorias/charlas.jpg" },
@@ -34,8 +36,8 @@ export const CATEGORIAS: Record<string, CategoriaMeta> = {
   institucionales: { label: "Eventos Institucionales", main: "#A66A8E", dark: "#844F70", light: "#F2E6EE", imagen: "/images/categorias/institucionales.jpg" },
   webinars: { label: "Webinars", main: "#9B7EC4", dark: "#7A5DA8", light: "#EDE8F7" },
   "webinars-mercado": { label: "Webinars Análisis de Mercado", main: "#9B7EC4", dark: "#7A5DA8", light: "#EDE8F7", imagen: "/images/categorias/webinars-mercado.jpg" },
-  "webinars-capital": { label: "Webinars fyoCapital", main: "#4A7FAA", dark: "#2F618E", light: "#DDE9F5", imagen: "/images/categorias/fyocapital.jpg" },
-  "webinars-foods": { label: "Webinars fyoFoods", main: "#6BAF7E", dark: "#4D9062", light: "#E2F3E8" },
+  "webinars-capital": { label: "Webinars fyoCapital", main: "#4A7FAA", dark: "#2F618E", light: "#DDE9F5", imagen: "/images/categorias/webinars-capital.jpg" },
+  "webinars-foods": { label: "Webinars fyoFoods", main: "#6BAF7E", dark: "#4D9062", light: "#E2F3E8", imagen: "/images/categorias/webinars-foods.jpg" },
   fyofoods: {
     label: "Sector fyoFoods",
     main: "#6BAF7E",

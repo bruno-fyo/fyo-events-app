@@ -160,7 +160,8 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
     })
   }
 
-  const catKeys = Object.keys(CATEGORIAS)
+  // "webinars" genérico no está en la barra lateral: se oculta del desplegable.
+  const catKeys = Object.keys(CATEGORIAS).filter((k) => k !== "webinars")
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
