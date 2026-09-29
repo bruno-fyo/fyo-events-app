@@ -31,7 +31,7 @@ export function Sidebar({
 
   return (
     <aside
-      className="flex h-full w-72 shrink-0 flex-col text-white/80"
+      className="flex h-full w-80 shrink-0 flex-col text-white/80"
       style={{ backgroundColor: BRAND.sidebar }}
     >
       {/* Logo */}
@@ -105,7 +105,7 @@ export function Sidebar({
                           aria-hidden="true"
                         />
                       )}
-                      <span className="truncate">{item.label}</span>
+                      <span className="text-pretty leading-snug">{item.label}</span>
                     </button>
                   </li>
                 )
