@@ -13,7 +13,13 @@ import { EventoModal } from "@/components/evento/evento-modal"
 import { AgendaModal } from "@/components/agenda/agenda-modal"
 import type { Evento } from "@/lib/eventos-data"
 import { eventosDeCategoria } from "@/lib/eventos-data"
-import { NAV, catMeta, CATEGORIAS_AMAUTA, type NavItem } from "@/lib/constants"
+import {
+  NAV,
+  catMeta,
+  CATEGORIAS_AMAUTA,
+  SECTOR_AJENO_EN_INICIO,
+  type NavItem,
+} from "@/lib/constants"
 
 function labelDe(id: string): string {
   for (const g of NAV) {
@@ -96,10 +102,18 @@ export function AppShell({
   const esCategoria = current !== "inicio" && current !== "costos"
 
   const eventosVista = useMemo(() => {
-    if (current === "inicio") return buscados
+    if (current === "inicio") {
+      const ajeno = SECTOR_AJENO_EN_INICIO[esAmauta ? "amauta" : "fyo"]
+      return buscados.filter((e) => {
+        const cats = new Set([e.primaryCat, ...e.cats])
+        if (!cats.has(ajeno)) return true
+        if (!esAmauta) return false
+        return [...cats].some((c) => c !== ajeno && CATEGORIAS_AMAUTA.has(c))
+      })
+    }
     if (esCategoria) return eventosDeCategoria(buscados, current)
     return buscados
-  }, [buscados, current, esCategoria])
+  }, [buscados, current, esCategoria, esAmauta])
 
   return (
     <div className="flex h-dvh overflow-hidden bg-background">

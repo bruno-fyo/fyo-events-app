@@ -89,7 +89,13 @@ export interface NavGroup {
   items: NavItem[]
 }
 
-export const CATEGORIAS_AMAUTA = new Set(["amauta", "internos", "institucionales"])
+export const CATEGORIAS_AMAUTA = new Set(["sector", "amauta", "internos", "institucionales"])
+
+// Sector de la otra marca: visible desde la barra lateral pero oculto en Inicio.
+export const SECTOR_AJENO_EN_INICIO: Record<"fyo" | "amauta", string> = {
+  fyo: "amauta",
+  amauta: "sector",
+}
 
 export const NAV: NavGroup[] = [
   {
