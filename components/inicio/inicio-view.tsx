@@ -156,7 +156,7 @@ export function InicioView({
             className="absolute inset-0"
             style={{
               background:
-                "linear-gradient(90deg, rgba(0,74,84,0.94) 0%, rgba(0,104,128,0.85) 45%, rgba(0,142,170,0.55) 100%)",
+                "var(--marca-hero)",
             }}
             aria-hidden="true"
           />

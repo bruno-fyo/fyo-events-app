@@ -1,7 +1,9 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
-import { Poppins, Geist_Mono } from 'next/font/google'
+import { Poppins, Titillium_Web, Geist_Mono } from 'next/font/google'
 import { Toaster } from '@/components/ui/sonner'
+import { getUsuarioActual } from '@/lib/auth/current-user'
+import { marcaDeEmail } from '@/lib/auth/dominios'
 import './globals.css'
 
 const poppins = Poppins({
@@ -9,6 +11,20 @@ const poppins = Poppins({
   subsets: ['latin'],
   weight: ['300', '400', '500', '600', '700'],
 })
+const titillium = Titillium_Web({
+  variable: '--font-titillium',
+  subsets: ['latin'],
+  weight: ['300', '400', '600', '700'],
+})
+
+async function marcaActual() {
+  try {
+    const usuario = await getUsuarioActual()
+    return marcaDeEmail(usuario?.email)
+  } catch {
+    return 'fyo' as const
+  }
+}
 const geistMono = Geist_Mono({
   variable: '--font-geist-mono',
   subsets: ['latin'],
@@ -43,16 +59,18 @@ export const viewport: Viewport = {
   themeColor: '#008EAA',
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode
 }>) {
+  const marca = await marcaActual()
   return (
     <html
       lang="es"
       suppressHydrationWarning
-      className={`${poppins.variable} ${geistMono.variable} bg-background`}
+      data-marca={marca}
+      className={`${poppins.variable} ${titillium.variable} ${geistMono.variable} bg-background`}
     >
       <head>
         <script

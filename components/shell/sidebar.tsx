@@ -4,15 +4,18 @@ import Link from "next/link"
 import { NAV, catMeta, BRAND, type NavItem } from "@/lib/constants"
 import { BarChart3, Mail, Home, Settings } from "lucide-react"
 import type { Permisos } from "@/lib/auth/permisos"
+import type { Marca } from "@/lib/auth/dominios"
 
 export function Sidebar({
   current,
   onSelect,
   permisos,
+  marca = "fyo",
 }: {
   current: string
   onSelect: (item: NavItem) => void
   permisos: Permisos
+  marca?: Marca
 }) {
   const puedeVer = (item: NavItem) =>
     item.id === "costos"
@@ -31,11 +34,19 @@ export function Sidebar({
     >
       {/* Logo */}
       <div className="flex items-center px-6 py-6">
-        <img
-          src="/images/logo-fyo-blanco.png"
-          alt="fyo — Centro de Recursos"
-          className="h-9 w-auto"
-        />
+        {marca === "amauta" ? (
+          <img
+            src="/images/amauta-logo-blanco.png"
+            alt="Amauta — Centro de Recursos"
+            className="h-6 w-auto"
+          />
+        ) : (
+          <img
+            src="/images/logo-fyo-blanco.png"
+            alt="fyo — Centro de Recursos"
+            className="h-9 w-auto"
+          />
+        )}
       </div>
 
       {/* Navegación */}

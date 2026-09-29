@@ -4,10 +4,11 @@
 // ──────────────────────────────────────────────────────────────────────────
 
 export const BRAND = {
-  main: "#008EAA",
+  // CSS vars so the Amauta theme (html[data-marca="amauta"]) can swap them.
+  main: "var(--marca-main)",
   dark: "#006880",
   light: "#E0F4F8",
-  sidebar: "#1A2B35",
+  sidebar: "var(--marca-sidebar)",
   loginGradient:
     "linear-gradient(135deg, #006880 0%, #008EAA 40%, #00C1D4 70%, #6CC24A 100%)",
 }

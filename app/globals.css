@@ -179,6 +179,40 @@
   }
 }
 
+/* Tokens de marca intercambiables (fyo por defecto). */
+:root {
+  --marca-main: #008eaa;
+  --marca-sidebar: #1a2b35;
+  --marca-hero: linear-gradient(90deg, rgba(0, 74, 84, 0.94) 0%, rgba(0, 104, 128, 0.85) 45%, rgba(0, 142, 170, 0.55) 100%);
+}
+
+/* Tema Amauta: se activa desde el layout cuando el usuario ingresa con @amauta.ag.
+   html[...] gana en especificidad sobre :root, .dark y la clase de next/font. */
+html[data-marca='amauta'] {
+  --font-poppins: var(--font-titillium);
+  --marca-main: #623b2a;
+  --marca-sidebar: #1d1b16;
+  --marca-acento: #cedc00;
+  --marca-hero: linear-gradient(90deg, rgba(29, 27, 22, 0.94) 0%, rgba(74, 44, 31, 0.88) 45%, rgba(98, 59, 42, 0.6) 100%);
+  --fyo: #623b2a;
+  --fyo-dark: #4a2c1f;
+  --fyo-hover: #4f2f22;
+  --fyo-active: #3f2519;
+  --fyo-light: #f3ece7;
+  --fyo-tint: #f3ece7;
+  --chart-1: #4a2c1f;
+  --chart-2: #623b2a;
+  --chart-3: #a0785f;
+  --chart-4: #97999b;
+  --chart-5: #cedc00;
+}
+
+html[data-marca='amauta']:not(.dark) {
+  --background: #fcf9f6;
+  --primary: #623b2a;
+  --ring: #623b2a;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
