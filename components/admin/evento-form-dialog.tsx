@@ -426,6 +426,34 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
             </div>
           </fieldset>
 
+          {/* ── Contenido ── */}
+          <fieldset className="flex flex-col gap-4">
+            <legend className="mb-1 text-xs font-semibold uppercase tracking-wide text-fyo">
+              Contenido
+            </legend>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="descripcion">Descripción del evento</Label>
+              <Textarea id="descripcion" name="descripcion" rows={2} defaultValue={evento?.descripcion ?? ""} />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="propuesta">Participación fyo</Label>
+              <Textarea id="propuesta" name="propuesta" rows={2} defaultValue={evento?.propuesta ?? ""} />
+            </div>
+            <input type="hidden" name="perfilAsistentes" value={evento?.perfilAsistentes ?? ""} />
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="auspiciantes">Sponsors confirmados</Label>
+              <Textarea id="auspiciantes" name="auspiciantes" rows={2} defaultValue={evento?.auspiciantes ?? ""} />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="web">Link del sitio web del evento</Label>
+              <Input id="web" name="web" type="url" defaultValue={evento?.web ?? ""} placeholder="https://..." />
+            </div>
+            {/* Se conservan los links ya cargados para no borrarlos al guardar. */}
+            <input type="hidden" name="formsLink" value={evento?.formsLink ?? ""} />
+            <input type="hidden" name="outlookLink" value={evento?.outlookLink ?? ""} />
+            <input type="hidden" name="powerBiLink" value={evento?.powerBiLink ?? ""} />
+          </fieldset>
+
           {/* ── Costos ── */}
           <fieldset className="flex flex-col gap-4">
             <legend className="mb-1 text-xs font-semibold uppercase tracking-wide text-fyo">
@@ -539,26 +567,11 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
             </p>
           </fieldset>
 
-          {/* ── Contenido ── */}
+          {/* ── Contacto responsable (lista fija) ── */}
           <fieldset className="flex flex-col gap-4">
             <legend className="mb-1 text-xs font-semibold uppercase tracking-wide text-fyo">
-              Contenido
+              Contacto
             </legend>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="descripcion">Descripción del evento</Label>
-              <Textarea id="descripcion" name="descripcion" rows={2} defaultValue={evento?.descripcion ?? ""} />
-            </div>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="propuesta">Participación fyo</Label>
-              <Textarea id="propuesta" name="propuesta" rows={2} defaultValue={evento?.propuesta ?? ""} />
-            </div>
-<input type="hidden" name="perfilAsistentes" value={evento?.perfilAsistentes ?? ""} />
-<div className="flex flex-col gap-2">
-<Label htmlFor="auspiciantes">Sponsors confirmados</Label>
-<Textarea id="auspiciantes" name="auspiciantes" rows={2} defaultValue={evento?.auspiciantes ?? ""} />
-</div>
-
-            {/* Contacto responsable (lista fija) */}
             <div className="flex flex-col gap-2">
               <Label htmlFor="contactoSelect">Contacto responsable</Label>
               <select
@@ -586,21 +599,6 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
                 </span>
               )}
             </div>
-          </fieldset>
-
-          {/* ── Links ── */}
-          <fieldset className="flex flex-col gap-4">
-            <legend className="mb-1 text-xs font-semibold uppercase tracking-wide text-fyo">
-              Links
-            </legend>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="web">Sitio web del evento</Label>
-              <Input id="web" name="web" type="url" defaultValue={evento?.web ?? ""} placeholder="https://..." />
-            </div>
-            {/* Se conservan los links ya cargados para no borrarlos al guardar. */}
-            <input type="hidden" name="formsLink" value={evento?.formsLink ?? ""} />
-            <input type="hidden" name="outlookLink" value={evento?.outlookLink ?? ""} />
-            <input type="hidden" name="powerBiLink" value={evento?.powerBiLink ?? ""} />
           </fieldset>
 
           <DialogFooter>
