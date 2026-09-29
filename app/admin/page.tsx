@@ -33,11 +33,19 @@ export default async function AdminPage() {
         }}
       >
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-7 sm:px-6 lg:px-8">
-          <img
-            src="/images/logo-fyo-blanco.png"
-            alt="fyo"
-            className="h-9 w-auto self-start"
-          />
+          <div className="flex items-center gap-4 self-start">
+            <img
+              src="/images/logo-fyo-blanco.png"
+              alt="fyo"
+              className="h-9 w-auto"
+            />
+            <span className="h-8 w-px bg-white/50" aria-hidden="true" />
+            <img
+              src="/images/amauta-logo-blanco.png"
+              alt="Amauta"
+              className="h-5 w-auto"
+            />
+          </div>
           <p className="mt-1 text-sm text-white/80">
             Administración · Eventos de terceros 2025·2026
           </p>

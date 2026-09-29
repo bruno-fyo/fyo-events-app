@@ -70,17 +70,28 @@ export function AppShell({
   }
 
   // Búsqueda global (aplica sobre cualquier vista basada en eventos)
+  const esAmauta = marcaDeEmail(usuario.email) === "amauta"
+
+  const eventosPermitidos = useMemo(() => {
+    if (!esAmauta) return eventos
+    return eventos.filter(
+      (e) =>
+        CATEGORIAS_AMAUTA.has(e.primaryCat) ||
+        e.cats.some((c) => CATEGORIAS_AMAUTA.has(c)),
+    )
+  }, [eventos, esAmauta])
+
   const buscados = useMemo(() => {
     const q = query.trim().toLowerCase()
-    if (!q) return eventos
-    return eventos.filter(
+    if (!q) return eventosPermitidos
+    return eventosPermitidos.filter(
       (e) =>
         e.nombre.toLowerCase().includes(q) ||
         e.ubicacion.toLowerCase().includes(q) ||
         e.tipoAccion.toLowerCase().includes(q) ||
         catMeta(e.primaryCat).label.toLowerCase().includes(q),
     )
-  }, [eventos, query])
+  }, [eventosPermitidos, query])
 
   const esCategoria = current !== "inicio" && current !== "costos"
 

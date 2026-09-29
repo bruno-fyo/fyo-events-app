@@ -163,7 +163,7 @@ export function InicioView({
           <div className="relative flex flex-col gap-6 p-8 md:flex-row md:items-center md:justify-between">
             <div className="max-w-md">
               <p className="text-sm font-medium text-white/80">
-                Sitio de Eventos
+                Sitio de eventos
               </p>
               <h1 className="mt-1 text-pretty text-3xl font-bold text-white">
                 {primerNombre ? `Hola, ${primerNombre}` : "Hola"}
