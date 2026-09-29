@@ -15,7 +15,6 @@ import {
   X,
   CalendarPlus,
   Globe,
-  Lock,
   Images,
   Camera,
   Megaphone,
@@ -72,7 +71,7 @@ export function EventoModal({
     <Dialog open={!!evento} onOpenChange={(o) => !o && onClose()}>
       <DialogContent
         showCloseButton={false}
-        className="block w-[calc(100%-2rem)] max-w-2xl gap-0 overflow-hidden p-0 sm:max-w-2xl"
+        className="block w-[calc(100%-2rem)] max-w-3xl gap-0 overflow-hidden p-0 sm:max-w-3xl"
       >
         {/* Header con gradiente de la categoría */}
         <div
@@ -113,28 +112,25 @@ export function EventoModal({
         </div>
 
         <Tabs defaultValue={defaultTab} className="gap-0">
-          <div className="overflow-x-auto border-b border-border px-4 pt-3">
-            <TabsList variant="line" className="w-max flex-nowrap whitespace-nowrap">
-              <TabsTrigger value="evento">Evento</TabsTrigger>
-              <TabsTrigger value="propuesta">Participación fyo</TabsTrigger>
-              <TabsTrigger value="comunicacion" disabled={!hasComunicacion}>
+          <div className="border-b border-border px-4 pt-3">
+            <TabsList variant="line" className="h-auto w-full flex-wrap justify-start">
+              <TabsTrigger value="evento" className="flex-none">Evento</TabsTrigger>
+              <TabsTrigger value="propuesta" className="flex-none">Participación fyo</TabsTrigger>
+              <TabsTrigger value="comunicacion" disabled={!hasComunicacion} className="flex-none">
                 Comunicación
-                {!hasComunicacion && <Lock className="size-3" />}
               </TabsTrigger>
-              <TabsTrigger value="leads" disabled={!hasLeads}>
-                Encuesta · Clientes · Leads
-                {!hasLeads && <Lock className="size-3" />}
+              <TabsTrigger value="leads" disabled={!hasLeads} className="flex-none">
+                Encuentro con clientes
               </TabsTrigger>
               {puedeVerCostos && (
-                <TabsTrigger value="costos" disabled={!hasCostos}>
+                <TabsTrigger value="costos" disabled={!hasCostos} className="flex-none">
                   Costos
-                  {!hasCostos && <Lock className="size-3" />}
                 </TabsTrigger>
               )}
             </TabsList>
           </div>
 
-          <div className="max-h-[55vh] overflow-y-auto p-6">
+          <div className="max-h-[65vh] overflow-y-auto p-6">
             {/* 1. EVENTO */}
             <TabsContent value="evento" className="flex flex-col gap-5">
               <Field titulo="Descripción del evento">
@@ -147,17 +143,7 @@ export function EventoModal({
                 )}
               </Field>
 
-              <Field titulo="Perfil de asistentes">
-                {evento.perfilAsistentes ? (
-                  <p className="text-sm leading-relaxed text-foreground">
-                    {evento.perfilAsistentes}
-                  </p>
-                ) : (
-                  <Locked mensaje="Sin información cargada aún" lines={2} />
-                )}
-              </Field>
-
-              <Field titulo="Auspiciantes anteriores">
+              <Field titulo="Sponsors confirmados">
                 {evento.auspiciantes ? (
                   <p className="text-sm leading-relaxed text-foreground">
                     {evento.auspiciantes}
@@ -459,30 +445,14 @@ function DatoItem({
   )
 }
 
-function Locked({ lines }: { mensaje?: string; lines: number }) {
-  return (
-    <div className="relative">
-      <div className="flex flex-col gap-1.5 blur-[3px]" aria-hidden="true">
-        {Array.from({ length: lines }).map((_, i) => (
-          <div
-            key={i}
-            className="h-3 rounded bg-muted"
-            style={{ width: `${90 - i * 15}%` }}
-          />
-        ))}
-      </div>
-      <div className="absolute inset-0 flex items-center text-muted-foreground">
-        <Lock className="size-3.5" />
-      </div>
-    </div>
-  )
+function Locked(_: { mensaje?: string; lines?: number }) {
+  return <p className="text-sm italic text-muted-foreground">Pendiente de carga</p>
 }
 
-function LockOverlay({ mensaje }: { mensaje: string }) {
+function LockOverlay(_: { mensaje?: string }) {
   return (
-    <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 rounded-lg bg-background/40 text-sm font-medium text-muted-foreground">
-      <Lock className="size-5" />
-      {mensaje}
+    <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-background/40 text-sm font-medium text-muted-foreground">
+      Pendiente de carga
     </div>
   )
 }
@@ -554,8 +524,8 @@ function RecursoBloque({
           {accion}
         </a>
       ) : (
-        <span className="inline-flex shrink-0 items-center justify-center rounded-lg border border-border px-3 py-1.5 text-muted-foreground">
-          <Lock className="size-3.5" />
+        <span className="inline-flex shrink-0 items-center justify-center rounded-lg border border-border px-3 py-1.5 text-xs text-muted-foreground">
+          Pendiente de carga
         </span>
       )}
     </div>

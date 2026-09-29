@@ -552,16 +552,11 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
               <Label htmlFor="propuesta">Participación fyo</Label>
               <Textarea id="propuesta" name="propuesta" rows={2} defaultValue={evento?.propuesta ?? ""} />
             </div>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="perfilAsistentes">Perfil de asistentes</Label>
-                <Textarea id="perfilAsistentes" name="perfilAsistentes" rows={2} defaultValue={evento?.perfilAsistentes ?? ""} />
-              </div>
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="auspiciantes">Auspiciantes</Label>
-                <Textarea id="auspiciantes" name="auspiciantes" rows={2} defaultValue={evento?.auspiciantes ?? ""} />
-              </div>
-            </div>
+<input type="hidden" name="perfilAsistentes" value={evento?.perfilAsistentes ?? ""} />
+<div className="flex flex-col gap-2">
+<Label htmlFor="auspiciantes">Sponsors confirmados</Label>
+<Textarea id="auspiciantes" name="auspiciantes" rows={2} defaultValue={evento?.auspiciantes ?? ""} />
+</div>
 
             {/* Contacto responsable (lista fija) */}
             <div className="flex flex-col gap-2">
@@ -598,24 +593,14 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
             <legend className="mb-1 text-xs font-semibold uppercase tracking-wide text-fyo">
               Links
             </legend>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="web">Sitio web</Label>
-                <Input id="web" name="web" type="url" defaultValue={evento?.web ?? ""} placeholder="https://..." />
-              </div>
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="formsLink">Forms (inscripción)</Label>
-                <Input id="formsLink" name="formsLink" type="url" defaultValue={evento?.formsLink ?? ""} placeholder="https://forms..." />
-              </div>
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="outlookLink">Outlook</Label>
-                <Input id="outlookLink" name="outlookLink" type="url" defaultValue={evento?.outlookLink ?? ""} placeholder="https://outlook..." />
-              </div>
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="powerBiLink">Power BI</Label>
-                <Input id="powerBiLink" name="powerBiLink" type="url" defaultValue={evento?.powerBiLink ?? ""} placeholder="https://app.powerbi..." />
-              </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="web">Sitio web del evento</Label>
+              <Input id="web" name="web" type="url" defaultValue={evento?.web ?? ""} placeholder="https://..." />
             </div>
+            {/* Se conservan los links ya cargados para no borrarlos al guardar. */}
+            <input type="hidden" name="formsLink" value={evento?.formsLink ?? ""} />
+            <input type="hidden" name="outlookLink" value={evento?.outlookLink ?? ""} />
+            <input type="hidden" name="powerBiLink" value={evento?.powerBiLink ?? ""} />
           </fieldset>
 
           <DialogFooter>
