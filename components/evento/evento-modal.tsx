@@ -90,7 +90,8 @@ export function EventoModal({
                 alt=""
                 fill
                 sizes="(max-width: 768px) 100vw, 768px"
-                className="-z-20 object-cover object-center"
+                className="-z-20 object-cover"
+                style={{ objectPosition: meta.imagenPos ?? "center" }}
                 priority
               />
               {/* Velo para que el texto blanco se lea sobre cualquier foto */}
