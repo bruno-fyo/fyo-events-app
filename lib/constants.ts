@@ -32,7 +32,7 @@ export const CATEGORIAS: Record<string, CategoriaMeta> = {
   jjunior: { label: "Jornadas Junior", main: "#5B8FD4", dark: "#3D70B8", light: "#E0EBFA", imagen: "/images/categorias/jjunior.jpg" },
   jsenior: { label: "Jornadas Senior", main: "#7B68B8", dark: "#5E4EA0", light: "#EAE8F5", imagen: "/images/categorias/jsenior.jpg" },
   charlas: { label: "Charlas en el marco del congreso", main: "#6B8FA3", dark: "#4A6E82", light: "#E8F0F5", imagen: "/images/categorias/charlas.jpg" },
-  internos: { label: "Eventos Internos", main: "#D4845A", dark: "#B8663E", light: "#FAE8DE", imagen: "/images/categorias/internos.jpg" },
+  internos: { label: "Eventos Internos", main: "#D4845A", dark: "#B8663E", light: "#FAE8DE", imagen: "/images/categorias/internos.jpg", imagenPos: "center 80%" },
   institucionales: { label: "Eventos Institucionales", main: "#A66A8E", dark: "#844F70", light: "#F2E6EE", imagen: "/images/categorias/institucionales.jpg" },
   webinars: { label: "Webinars", main: "#9B7EC4", dark: "#7A5DA8", light: "#EDE8F7" },
   "webinars-mercado": { label: "Webinars Análisis de Mercado", main: "#9B7EC4", dark: "#7A5DA8", light: "#EDE8F7", imagen: "/images/categorias/webinars-mercado.jpg" },
@@ -45,7 +45,7 @@ export const CATEGORIAS: Record<string, CategoriaMeta> = {
     light: "#E2F3E8",
     imagen: "/images/categorias/fyofoods.jpg",
   },
-  fyocapital: { label: "Sector fyoCapital", main: "#4A7FAA", dark: "#2F618E", light: "#DDE9F5", imagen: "/images/categorias/fyocapital.jpg" },
+  fyocapital: { label: "Sector fyoCapital", main: "#4A7FAA", dark: "#2F618E", light: "#DDE9F5", imagen: "/images/categorias/sector-fyocapital.png", imagenPos: "center 70%" },
   capacitaciones: { label: "Capacitaciones especiales", main: "#D4845A", dark: "#B8663E", light: "#FAE8DE", imagen: "/images/categorias/capacitaciones.jpg" },
   "charlas-clientes": { label: "Charlas a clientes", main: "#5B8FD4", dark: "#3D70B8", light: "#E0EBFA", imagen: "/images/categorias/charlas-clientes.jpg" },
 }
