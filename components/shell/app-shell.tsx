@@ -13,7 +13,7 @@ import { EventoModal } from "@/components/evento/evento-modal"
 import { AgendaModal } from "@/components/agenda/agenda-modal"
 import type { Evento } from "@/lib/eventos-data"
 import { eventosDeCategoria } from "@/lib/eventos-data"
-import { NAV, catMeta, type NavItem } from "@/lib/constants"
+import { NAV, catMeta, CATEGORIAS_AMAUTA, type NavItem } from "@/lib/constants"
 
 function labelDe(id: string): string {
   for (const g of NAV) {
@@ -60,6 +60,12 @@ export function AppShell({
       return
     }
     if (item.id === "costos" && !permisos.verCostos) return
+    if (
+      item.kind === "category" &&
+      marcaDeEmail(usuario.email) === "amauta" &&
+      !CATEGORIAS_AMAUTA.has(item.id)
+    )
+      return
     setCurrent(item.id)
   }
 

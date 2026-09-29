@@ -89,6 +89,8 @@ export interface NavGroup {
   items: NavItem[]
 }
 
+export const CATEGORIAS_AMAUTA = new Set(["amauta", "internos", "institucionales"])
+
 export const NAV: NavGroup[] = [
   {
     title: "",

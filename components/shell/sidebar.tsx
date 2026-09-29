@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { NAV, catMeta, BRAND, type NavItem } from "@/lib/constants"
+import { NAV, catMeta, BRAND, CATEGORIAS_AMAUTA, type NavItem } from "@/lib/constants"
 import { BarChart3, Mail, Home, Settings } from "lucide-react"
 import type { Permisos } from "@/lib/auth/permisos"
 import type { Marca } from "@/lib/auth/dominios"
@@ -22,7 +22,9 @@ export function Sidebar({
       ? permisos.verCostos
       : item.id === "agenda"
         ? permisos.generarAgenda
-        : true
+        : item.kind === "category" && marca === "amauta"
+          ? CATEGORIAS_AMAUTA.has(item.id)
+          : true
   const grupos = NAV.map((g) => ({ ...g, items: g.items.filter(puedeVer) })).filter(
     (g) => g.items.length > 0,
   )
