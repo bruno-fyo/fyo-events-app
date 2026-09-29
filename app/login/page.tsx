@@ -63,27 +63,38 @@ export default function LoginPage() {
             "radial-gradient(ellipse at 60% 45%, rgba(38,132,150,0.9) 0%, rgba(14,90,104,0.85) 35%, rgba(12,38,46,1) 80%), #0C262E",
         }}
       >
-        <Image
-          src="/fyo-logo-white.png"
-          alt="fyo"
-          width={140}
-          height={64}
-          priority
-          className="h-auto w-24 lg:w-28"
-        />
+        <div className="flex items-center gap-4">
+          <Image
+            src="/fyo-logo-white.png"
+            alt="fyo"
+            width={140}
+            height={64}
+            priority
+            className="h-auto w-24 lg:w-28"
+          />
+          <span className="h-8 w-px bg-white/50 lg:h-10" aria-hidden="true" />
+          <Image
+            src="/images/amauta-logo-blanco.png"
+            alt="Amauta"
+            width={1000}
+            height={162}
+            priority
+            className="h-auto w-28 lg:w-32"
+          />
+        </div>
 
         <div className="max-w-md">
           <h1 className="text-balance text-3xl font-bold tracking-tight lg:text-4xl">
             Sitio de Eventos
           </h1>
           <p className="mt-4 text-pretty text-base leading-relaxed text-white/85">
-            Accedé a todos los eventos de FYO, siempre actualizados y listos
-            para agendarlos.
+            Accedé a todos los eventos de las empresas del grupo, siempre
+            actualizados y listos para agendarlos.
           </p>
           <ul className="mt-6 flex flex-col gap-3 text-sm text-white/95 lg:text-base">
             {[
               "Información del evento",
-              "Participación de fyo",
+              "Participación de fyo y Amauta",
               "Comunicaciones, flyers y material audiovisual",
             ].map((item) => (
               <li key={item} className="flex items-center gap-2.5">
