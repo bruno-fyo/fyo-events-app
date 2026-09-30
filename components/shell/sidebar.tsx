@@ -32,7 +32,7 @@ export function Sidebar({
   return (
     <aside
       className="flex h-full w-80 shrink-0 flex-col text-white/80"
-      style={{ backgroundColor: BRAND.sidebar }}
+      style={{ background: BRAND.sidebar }}
     >
       {/* Logo */}
       <div className="flex items-center px-6 py-6">

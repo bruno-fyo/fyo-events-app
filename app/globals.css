@@ -182,7 +182,7 @@
 /* Tokens de marca intercambiables (fyo por defecto). */
 :root {
   --marca-main: #008eaa;
-  --marca-sidebar: #1a2b35;
+  --marca-sidebar: linear-gradient(160deg, #0c2c3e 0%, #006880 70%, #008eaa 100%);
   --marca-hero: linear-gradient(90deg, rgba(0, 74, 84, 0.94) 0%, rgba(0, 104, 128, 0.85) 45%, rgba(0, 142, 170, 0.55) 100%);
   --marca-header: linear-gradient(90deg, rgba(0, 74, 84, 0.98) 0%, rgba(0, 104, 128, 0.95) 45%, rgba(0, 142, 170, 0.9) 100%);
 }
@@ -192,7 +192,7 @@
 html[data-marca='amauta'] {
   --font-poppins: var(--font-titillium);
   --marca-main: #623b2a;
-  --marca-sidebar: #1d1b16;
+  --marca-sidebar: linear-gradient(160deg, #1d1b16 0%, #4a2c1f 70%, #623b2a 100%);
   --marca-acento: #cedc00;
   --marca-hero: linear-gradient(90deg, rgba(29, 27, 22, 0.94) 0%, rgba(74, 44, 31, 0.88) 45%, rgba(98, 59, 42, 0.6) 100%);
   --marca-header: linear-gradient(90deg, #1d1b16 0%, #4a2c1f 45%, #623b2a 100%);
