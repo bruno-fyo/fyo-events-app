@@ -184,6 +184,7 @@
   --marca-main: #008eaa;
   --marca-sidebar: #1a2b35;
   --marca-hero: linear-gradient(90deg, rgba(0, 74, 84, 0.94) 0%, rgba(0, 104, 128, 0.85) 45%, rgba(0, 142, 170, 0.55) 100%);
+  --marca-header: linear-gradient(90deg, rgba(0, 74, 84, 0.98) 0%, rgba(0, 104, 128, 0.95) 45%, rgba(0, 142, 170, 0.9) 100%);
 }
 
 /* Tema Amauta: se activa desde el layout cuando el usuario ingresa con @amauta.ag.
@@ -194,6 +195,7 @@ html[data-marca='amauta'] {
   --marca-sidebar: #1d1b16;
   --marca-acento: #cedc00;
   --marca-hero: linear-gradient(90deg, rgba(29, 27, 22, 0.94) 0%, rgba(74, 44, 31, 0.88) 45%, rgba(98, 59, 42, 0.6) 100%);
+  --marca-header: linear-gradient(90deg, #1d1b16 0%, #4a2c1f 45%, #623b2a 100%);
   --fyo: #623b2a;
   --fyo-dark: #4a2c1f;
   --fyo-hover: #4f2f22;

@@ -87,6 +87,15 @@ export function AppShell({
     )
   }, [eventos, esAmauta])
 
+  // Amauta solo ve costos de sus propios eventos (categoría "amauta").
+  const esEventoAmauta = (e: Evento) =>
+    e.primaryCat === "amauta" || e.cats.includes("amauta")
+
+  const eventosConCostoVisible = useMemo(
+    () => (esAmauta ? eventos.filter(esEventoAmauta) : eventos),
+    [eventos, esAmauta],
+  )
+
   const buscados = useMemo(() => {
     const q = query.trim().toLowerCase()
     if (!q) return eventosPermitidos
@@ -134,7 +143,10 @@ export function AppShell({
 
         <main className="flex-1 overflow-y-auto p-6">
           {current === "costos" && permisos.verCostos ? (
-            <CostosView eventos={eventos} />
+            <CostosView
+              eventos={eventosConCostoVisible}
+              marca={esAmauta ? "amauta" : "fyo"}
+            />
           ) : (
             <InicioView
               eventos={eventosVista}
@@ -150,7 +162,9 @@ export function AppShell({
       <EventoModal
         evento={evento}
         onClose={() => setEvento(null)}
-        puedeVerCostos={permisos.verCostos}
+        puedeVerCostos={
+          permisos.verCostos && (!esAmauta || (evento !== null && esEventoAmauta(evento)))
+        }
       />
       {permisos.generarAgenda && (
         <AgendaModal

@@ -4,6 +4,7 @@ import { ArrowLeft } from "lucide-react"
 import { getEventos } from "@/app/actions/eventos"
 import { listarAccesos } from "@/app/actions/accesos"
 import { getSesionConPermisos, ADMIN_PRINCIPAL_EMAIL } from "@/lib/auth/permisos"
+import { marcaDeEmail } from "@/lib/auth/dominios"
 import { AdminEventos } from "@/components/admin/admin-eventos"
 import { AccesosPanel } from "@/components/admin/accesos-panel"
 
@@ -17,6 +18,7 @@ export default async function AdminPage() {
   const sesion = await getSesionConPermisos()
   if (!sesion) redirect("/login")
   if (!sesion.permisos.administrar) redirect("/")
+  const esAmauta = marcaDeEmail(sesion.usuario.email) === "amauta"
 
   const [eventos, accesos] = await Promise.all([
     getEventos(),
@@ -25,26 +27,30 @@ export default async function AdminPage() {
 
   return (
     <main className="min-h-screen bg-background">
-      <header
-        className="text-white"
-        style={{
-          background:
-            "linear-gradient(90deg, rgba(0,74,84,0.98) 0%, rgba(0,104,128,0.95) 45%, rgba(0,142,170,0.9) 100%)",
-        }}
-      >
+      <header className="text-white" style={{ background: "var(--marca-header)" }}>
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-7 sm:px-6 lg:px-8">
           <div className="flex items-center gap-4 self-start">
-            <img
-              src="/images/logo-fyo-blanco.png"
-              alt="fyo"
-              className="h-9 w-auto"
-            />
-            <span className="h-8 w-px bg-white/50" aria-hidden="true" />
-            <img
-              src="/images/amauta-logo-blanco.png"
-              alt="Amauta"
-              className="h-5 w-auto"
-            />
+            {esAmauta ? (
+              <img
+                src="/images/amauta-logo-blanco.png"
+                alt="Amauta"
+                className="h-7 w-auto"
+              />
+            ) : (
+              <>
+                <img
+                  src="/images/logo-fyo-blanco.png"
+                  alt="fyo"
+                  className="h-9 w-auto"
+                />
+                <span className="h-8 w-px bg-white/50" aria-hidden="true" />
+                <img
+                  src="/images/amauta-logo-blanco.png"
+                  alt="Amauta"
+                  className="h-5 w-auto"
+                />
+              </>
+            )}
           </div>
           <p className="mt-1 text-sm text-white/80">
             Administración · Eventos de terceros

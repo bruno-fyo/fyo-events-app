@@ -17,11 +17,10 @@ import { deriveMetricas, deriveCostoEventos } from "@/lib/eventos-data"
 import { EJERCICIOS, CATEGORIAS } from "@/lib/constants"
 import { formatARS, formatARSCompact } from "@/lib/format"
 
-// Un color por ejercicio.
-const COLOR_EJERCICIO: Record<string, string> = {
-  "24-25": "#97999B",
-  "25-26": "#008EAA",
-  "26-27": "#004A54",
+// Un color por ejercicio, según la marca del usuario.
+const COLORES_POR_MARCA: Record<"fyo" | "amauta", Record<string, string>> = {
+  fyo: { "24-25": "#97999B", "25-26": "#008EAA", "26-27": "#004A54" },
+  amauta: { "24-25": "#A0785F", "25-26": "#623B2A", "26-27": "#1D1B16" },
 }
 
 type Orden = "inv-desc" | "inv-asc" | "nombre"
@@ -29,7 +28,15 @@ type Orden = "inv-desc" | "inv-asc" | "nombre"
 const selectCls =
   "h-9 rounded-lg border border-border bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-fyo"
 
-export function CostosView({ eventos }: { eventos: Evento[] }) {
+export function CostosView({
+  eventos,
+  marca = "fyo",
+}: {
+  eventos: Evento[]
+  marca?: "fyo" | "amauta"
+}) {
+  const COLOR_EJERCICIO = COLORES_POR_MARCA[marca]
+  const gridColor = marca === "amauta" ? "#F3ECE7" : "#E0F4F8"
   // Comparativa según categoría: toda la estructura (KPIs, gráfico y detalle)
   // se recalcula para la categoría elegida.
   const [catFiltro, setCatFiltro] = useState<string>("todos")
@@ -162,7 +169,7 @@ export function CostosView({ eventos }: { eventos: Evento[] }) {
               data={chartData}
               margin={{ top: 8, right: 8, left: 8, bottom: 8 }}
             >
-              <CartesianGrid strokeDasharray="3 3" stroke="#E0F4F8" vertical={false} />
+              <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />
               <XAxis
                 dataKey="ejercicio"
                 tick={{ fontSize: 12, fill: "#97999B" }}
@@ -178,10 +185,10 @@ export function CostosView({ eventos }: { eventos: Evento[] }) {
                 labelFormatter={(l) => `Ejercicio ${l}`}
                 contentStyle={{
                   borderRadius: 8,
-                  border: "1px solid #E0F4F8",
+                  border: `1px solid ${gridColor}`,
                   fontSize: 12,
                 }}
-                cursor={{ fill: "rgba(0,142,170,0.06)" }}
+                cursor={{ fill: marca === "amauta" ? "rgba(98,59,42,0.06)" : "rgba(0,142,170,0.06)" }}
               />
               <Bar dataKey="total" radius={[4, 4, 0, 0]} maxBarSize={96}>
                 {chartData.map((d) => (
