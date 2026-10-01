@@ -162,6 +162,7 @@ export function AppShell({
       <EventoModal
         evento={evento}
         onClose={() => setEvento(null)}
+        marca={esAmauta ? "amauta" : "fyo"}
         puedeVerCostos={
           permisos.verCostos && (!esAmauta || (evento !== null && esEventoAmauta(evento)))
         }
@@ -171,6 +172,7 @@ export function AppShell({
           open={agendaOpen}
           onOpenChange={setAgendaOpen}
           eventos={eventos}
+          marca={esAmauta ? "amauta" : "fyo"}
         />
       )}
     </div>

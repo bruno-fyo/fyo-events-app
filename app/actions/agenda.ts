@@ -1,6 +1,7 @@
 "use server"
 
 import { getSesionConPermisos } from "@/lib/auth/permisos"
+import { marcaDeEmail } from "@/lib/auth/dominios"
 import { getEventos } from "@/app/actions/eventos"
 import { buildAgendaHtml } from "@/lib/agenda-html"
 import { mesNombreLargo } from "@/lib/constants"
@@ -28,12 +29,13 @@ export async function enviarAgendaPorMail(mes: string): Promise<Resultado> {
 
   const mesNombre = mesNombreLargo(mes)
   const anio = mes.slice(0, 4)
-  const html = buildAgendaHtml(mesNombre, anio, eventos)
+  const marca = marcaDeEmail(sesion.usuario.email)
+  const html = buildAgendaHtml(mesNombre, anio, eventos, marca)
 
   try {
     await enviarMailHtml({
       to: sesion.usuario.email,
-      subject: `Agenda de eventos ${mesNombre} ${anio} · fyo`,
+      subject: `Agenda de eventos ${mesNombre} ${anio} · ${marca === "amauta" ? "Amauta" : "fyo"}`,
       html,
     })
     return { ok: true, destinatario: sesion.usuario.email }

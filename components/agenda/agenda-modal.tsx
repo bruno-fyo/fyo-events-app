@@ -18,16 +18,18 @@ import {
   catMeta,
   estadoMeta,
 } from "@/lib/constants"
-import { buildAgendaHtml } from "@/lib/agenda-html"
+import { buildAgendaHtml, type MarcaAgenda } from "@/lib/agenda-html"
 
 export function AgendaModal({
   open,
   onOpenChange,
   eventos,
+  marca = "fyo",
 }: {
   open: boolean
   onOpenChange: (v: boolean) => void
   eventos: Evento[]
+  marca?: MarcaAgenda
 }) {
   const [ejercicio, setEjercicio] = useState<string>(EJERCICIOS[0])
   const meses = useMemo(() => mesesDeEjercicio(ejercicio), [ejercicio])
@@ -66,7 +68,7 @@ export function AgendaModal({
 
   function handleDownload() {
     const mesNombre = mesNombreLargo(mes)
-    const html = buildAgendaHtml(mesNombre, mes.slice(0, 4), eventosDelMes)
+    const html = buildAgendaHtml(mesNombre, mes.slice(0, 4), eventosDelMes, marca)
     const blob = new Blob([html], { type: "text/html;charset=utf-8" })
     const url = URL.createObjectURL(blob)
     const a = document.createElement("a")

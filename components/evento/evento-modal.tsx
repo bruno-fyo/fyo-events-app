@@ -53,12 +53,15 @@ export function EventoModal({
   evento,
   onClose,
   puedeVerCostos,
+  marca = "fyo",
 }: {
   evento: Evento | null
   onClose: () => void
   puedeVerCostos: boolean
+  marca?: "fyo" | "amauta"
 }) {
   if (!evento) return null
+  const labelParticipacion = marca === "amauta" ? "Participación Amauta" : "Participación fyo"
   const meta = catMeta(evento.primaryCat)
   const est = estadoMeta(evento.estado)
 
@@ -73,6 +76,15 @@ export function EventoModal({
       <DialogContent
         showCloseButton={false}
         className="block w-[calc(100%-2rem)] max-w-3xl gap-0 overflow-hidden p-0 sm:max-w-3xl"
+        style={
+          evento.primaryCat === "amauta"
+            ? ({
+                "--fyo": meta.main,
+                "--fyo-dark": meta.dark,
+                "--fyo-light": meta.light,
+              } as React.CSSProperties)
+            : undefined
+        }
       >
         {/* Header con gradiente de la categoría */}
         <div
@@ -136,7 +148,7 @@ export function EventoModal({
           <div className="border-b border-border px-4 pt-3">
             <TabsList variant="line" className="h-auto w-full flex-wrap justify-start">
               <TabsTrigger value="evento" className="flex-none">Evento</TabsTrigger>
-              <TabsTrigger value="propuesta" className="flex-none">Participación fyo</TabsTrigger>
+              <TabsTrigger value="propuesta" className="flex-none">{labelParticipacion}</TabsTrigger>
               <TabsTrigger value="comunicacion" disabled={!hasComunicacion} className="flex-none">
                 Comunicación
               </TabsTrigger>
@@ -215,7 +227,7 @@ export function EventoModal({
 
             {/* 2. PROPUESTA */}
             <TabsContent value="propuesta" className="flex flex-col gap-5">
-              <Field titulo="Participación fyo">
+              <Field titulo={labelParticipacion}>
                 {evento.propuesta ? (
                   <p className="rounded-lg bg-muted p-3 text-sm leading-relaxed text-foreground">
                     {evento.propuesta}
@@ -409,7 +421,7 @@ export function EventoModal({
   )
 }
 
-// ── Subcomponentes ──────────────────────────────────────────���──────────────
+// ── Subcomponentes ────────────────���─────────────────────────���──────────────
 
 function iniciales(nombre: string): string {
   const parts = nombre.trim().split(/\s+/).filter(Boolean)
