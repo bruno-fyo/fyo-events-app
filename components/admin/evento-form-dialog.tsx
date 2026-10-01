@@ -39,6 +39,7 @@ interface Props {
   defaultCat?: string
   // Nombres de eventos ya cargados, para autocompletar y mantener consistencia.
   nombresSugeridos?: string[]
+  marca?: "fyo" | "amauta"
 }
 
 const fieldCls =
@@ -48,7 +49,7 @@ const fieldCls =
 // para que se lean en modo oscuro y claro (evita blanco sobre blanco).
 const selectCls = `${fieldCls} [&>option]:bg-popover [&>option]:text-popover-foreground`
 
-export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSugeridos }: Props) {
+export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSugeridos, marca = "fyo" }: Props) {
   const [open, setOpen] = useState(false)
   const [isPending, startTransition] = useTransition()
 
@@ -437,7 +438,9 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
               <Textarea id="descripcion" name="descripcion" rows={2} defaultValue={evento?.descripcion ?? ""} />
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="propuesta">Participación fyo</Label>
+              <Label htmlFor="propuesta">
+              {marca === "amauta" ? "Participación Amauta" : "Participación fyo"}
+            </Label>
               <Textarea id="propuesta" name="propuesta" rows={2} defaultValue={evento?.propuesta ?? ""} />
             </div>
             <input type="hidden" name="perfilAsistentes" value={evento?.perfilAsistentes ?? ""} />

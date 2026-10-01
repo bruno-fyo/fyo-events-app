@@ -75,7 +75,7 @@ export default async function AdminPage() {
           />
         )}
 
-        <AdminEventos eventos={eventos} />
+        <AdminEventos eventos={eventos} marca={esAmauta ? "amauta" : "fyo"} />
       </div>
     </main>
   )

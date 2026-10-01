@@ -16,6 +16,8 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
 import { EventoFormDialog } from "@/components/admin/evento-form-dialog"
+
+type Marca = "fyo" | "amauta"
 import { type Evento } from "@/lib/eventos-data"
 import { estadoMeta, CATEGORIAS, catMeta } from "@/lib/constants"
 import { formatARS } from "@/lib/format"
@@ -74,9 +76,11 @@ function DeleteButton({ evento }: { evento: Evento }) {
 function EventoRow({
   evento,
   nombresSugeridos,
+  marca,
 }: {
   evento: Evento
   nombresSugeridos: string[]
+  marca: Marca
 }) {
   const s = estadoMeta(evento.estado)
   return (
@@ -99,6 +103,7 @@ function EventoRow({
           mode="edit"
           evento={evento}
           nombresSugeridos={nombresSugeridos}
+              marca={marca}
           trigger={
             <Button
               variant="ghost"
@@ -123,12 +128,14 @@ function CategoriaCard({
   color,
   eventos,
   nombresSugeridos,
+  marca,
 }: {
   catKey: string
   label: string
   color: string
   eventos: Evento[]
   nombresSugeridos: string[]
+  marca: Marca
 }) {
   return (
     <section className="overflow-hidden rounded-xl border border-border/60 bg-card">
@@ -153,6 +160,7 @@ function CategoriaCard({
           mode="create"
           defaultCat={catKey || undefined}
           nombresSugeridos={nombresSugeridos}
+              marca={marca}
           trigger={
             <Button
               size="sm"
@@ -168,7 +176,7 @@ function CategoriaCard({
       {eventos.length > 0 ? (
         <div className="divide-y divide-border/60">
           {eventos.map((e) => (
-            <EventoRow key={e.id} evento={e} nombresSugeridos={nombresSugeridos} />
+            <EventoRow key={e.id} evento={e} nombresSugeridos={nombresSugeridos} marca={marca} />
           ))}
         </div>
       ) : (
@@ -180,7 +188,7 @@ function CategoriaCard({
   )
 }
 
-export function AdminEventos({ eventos }: { eventos: Evento[] }) {
+export function AdminEventos({ eventos, marca = "fyo" }: { eventos: Evento[]; marca?: Marca }) {
   // Agrupamos por categoría principal, respetando el orden de CATEGORIAS.
   const grupos = new Map<string, Evento[]>()
   for (const e of eventos) {
@@ -214,6 +222,7 @@ export function AdminEventos({ eventos }: { eventos: Evento[] }) {
         <EventoFormDialog
           mode="create"
           nombresSugeridos={nombresSugeridos}
+              marca={marca}
           trigger={
             <Button className="bg-fyo text-white hover:bg-fyo-dark">
               <Plus className="size-4" />
@@ -234,6 +243,7 @@ export function AdminEventos({ eventos }: { eventos: Evento[] }) {
               color={meta.main}
               eventos={grupos.get(k) ?? []}
               nombresSugeridos={nombresSugeridos}
+              marca={marca}
             />
           )
         })}
@@ -244,6 +254,7 @@ export function AdminEventos({ eventos }: { eventos: Evento[] }) {
             color={catMeta(null).main}
             eventos={sinCat}
             nombresSugeridos={nombresSugeridos}
+              marca={marca}
           />
         )}
       </div>
