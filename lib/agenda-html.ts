@@ -11,12 +11,12 @@ const ISO_AMAUTA_BLANCO =
 const LOGO_AMAUTA_BLANCO =
   "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/LogoAmauta-blanco-4eGr8quoXC99QIhby1IENAjenv5YPM.png"
 
-const FONT = "'Poppins',Arial,sans-serif"
-
 export type MarcaAgenda = "fyo" | "amauta"
 
 type Tema = {
   nombre: string
+  fuente: string
+  fuenteUrl?: string
   principal: string
   heroBase: string
   heroGradiente: string
@@ -30,6 +30,7 @@ type Tema = {
 const TEMAS: Record<MarcaAgenda, Tema> = {
   fyo: {
     nombre: "fyo",
+    fuente: "'Poppins',Arial,sans-serif",
     principal: "#006880",
     heroBase: "#0c2c3e",
     heroGradiente: "linear-gradient(135deg,#0c2c3e 0%,#006880 70%,#008EAA 100%)",
@@ -41,6 +42,9 @@ const TEMAS: Record<MarcaAgenda, Tema> = {
   },
   amauta: {
     nombre: "Amauta",
+    fuente: "'Titillium Web',Arial,sans-serif",
+    fuenteUrl:
+      "https://fonts.googleapis.com/css2?family=Titillium+Web:wght@300;400;600;700&display=swap",
     principal: "#623b2a",
     heroBase: "#1d1b16",
     heroGradiente: "linear-gradient(135deg,#1d1b16 0%,#4a2c1f 70%,#623b2a 100%)",
@@ -130,10 +134,10 @@ function eventoCard(e: Evento, tema: Tema): string {
   const forms = safeUrl(e.formsLink)
   const botones = [
     outlook
-      ? `<td style="padding:0 8px 0 0;"><a href="${esc(outlook)}" class="fallback-font" style="display:inline-block; padding:10px 18px; border-radius:10px; background-color:${tema.principal}; color:#ffffff; font-family:${FONT}; font-size:13px; font-weight:600; text-decoration:none;">Agendar en Outlook</a></td>`
+      ? `<td style="padding:0 8px 0 0;"><a href="${esc(outlook)}" class="fallback-font" style="display:inline-block; padding:10px 18px; border-radius:10px; background-color:${tema.principal}; color:#ffffff; font-family:${tema.fuente}; font-size:13px; font-weight:600; text-decoration:none;">Agendar en Outlook</a></td>`
       : "",
     forms
-      ? `<td style="padding:0;"><a href="${esc(forms)}" class="fallback-font" style="display:inline-block; padding:9px 17px; border-radius:10px; border:1px solid ${tema.principal}; color:${tema.principal}; font-family:${FONT}; font-size:13px; font-weight:600; text-decoration:none;">Inscribirse al evento</a></td>`
+      ? `<td style="padding:0;"><a href="${esc(forms)}" class="fallback-font" style="display:inline-block; padding:9px 17px; border-radius:10px; border:1px solid ${tema.principal}; color:${tema.principal}; font-family:${tema.fuente}; font-size:13px; font-weight:600; text-decoration:none;">Inscribirse al evento</a></td>`
       : "",
   ].join("")
   const acciones = botones
@@ -146,8 +150,8 @@ function eventoCard(e: Evento, tema: Tema): string {
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#ffffff; border:1px solid ${tema.bordeCard}; border-radius:18px; margin-bottom:16px;">
                 <tr>
                   <td style="padding:22px 24px 20px 24px;">
-                    <div class="fallback-font" style="font-family:${FONT}; font-size:18px; font-weight:700; color:${tema.principal}; text-transform:uppercase; padding-bottom:12px;">${esc(e.nombre)}</div>
-                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="fallback-font" style="font-family:${FONT}; font-size:14px; line-height:1.45;">${filas}
+                    <div class="fallback-font" style="font-family:${tema.fuente}; font-size:18px; font-weight:700; color:${tema.principal}; text-transform:uppercase; padding-bottom:12px;">${esc(e.nombre)}</div>
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="fallback-font" style="font-family:${tema.fuente}; font-size:14px; line-height:1.45;">${filas}
                     </table>${acciones}
                   </td>
                 </tr>
@@ -168,7 +172,7 @@ export function buildAgendaHtml(
   const cards = eventos.length
     ? eventos.map((e) => eventoCard(e, tema)).join("")
     : `
-              <div class="fallback-font" style="font-family:${FONT}; font-size:14px; color:#97999B; padding:8px 2px 16px;">No hay eventos cargados para este mes.</div>`
+              <div class="fallback-font" style="font-family:${tema.fuente}; font-size:14px; color:#97999B; padding:8px 2px 16px;">No hay eventos cargados para este mes.</div>`
 
   const redes = REDES.map(
     (r) =>
@@ -183,7 +187,7 @@ export function buildAgendaHtml(
             <td style="padding:0 24px 28px 24px;">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#623b2a" style="background-color:#623b2a; border-radius:18px;">
                 <tr>
-                  <td valign="middle" class="fallback-font" style="padding:30px 32px; font-family:${FONT}; color:#ffffff;">
+                  <td valign="middle" class="fallback-font" style="padding:30px 32px; font-family:${tema.fuente}; color:#ffffff;">
                     <div style="font-size:28px; line-height:1.15; font-weight:300;">Evolucionando</div>
                     <div style="font-size:28px; line-height:1.15; font-weight:700;">la agricultura</div>
                   </td>
@@ -195,7 +199,7 @@ export function buildAgendaHtml(
               <table border="0" cellpadding="0" cellspacing="0" align="center" style="margin-top:20px;">
                 <tr>
                   <td>
-                    <a href="https://www.amauta.ag" style="color:#623b2a; font-family:${FONT}; font-size:13px; font-weight:500; letter-spacing:-0.03em; text-decoration:none; border-bottom:1px solid #e3d5cc; padding-bottom:2px;">www.amauta.ag</a>
+                    <a href="https://www.amauta.ag" style="color:#623b2a; font-family:${tema.fuente}; font-size:13px; font-weight:500; letter-spacing:-0.03em; text-decoration:none; border-bottom:1px solid #e3d5cc; padding-bottom:2px;">www.amauta.ag</a>
                   </td>
                 </tr>
               </table>
@@ -206,7 +210,7 @@ export function buildAgendaHtml(
           <tr>
             <td align="center" style="background-color:#f0f6f8; padding:28px 40px 32px; border-top:1px solid #c8dde3;">
 
-              <p style="color:#5a7e87; font-family:${FONT}; font-size:10px; font-weight:600; letter-spacing:0.2em; text-transform:uppercase; margin:0 0 16px 0;">Potenciamos tu valor</p>
+              <p style="color:#5a7e87; font-family:${tema.fuente}; font-size:10px; font-weight:600; letter-spacing:0.2em; text-transform:uppercase; margin:0 0 16px 0;">Potenciamos tu valor</p>
 
               <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:18px auto 0 auto;">
                 <tr>
@@ -217,7 +221,7 @@ export function buildAgendaHtml(
               <table border="0" cellpadding="0" cellspacing="0" align="center" style="margin-top:18px;">
                 <tr>
                   <td>
-                    <a href="https://www.fyo.com" style="color:#008EAA; font-family:${FONT}; font-size:13px; font-weight:500; letter-spacing:-0.03em; text-decoration:none; border-bottom:1px solid #c5dfe6; padding-bottom:2px;">www.fyo.com</a>
+                    <a href="https://www.fyo.com" style="color:#008EAA; font-family:${tema.fuente}; font-size:13px; font-weight:500; letter-spacing:-0.03em; text-decoration:none; border-bottom:1px solid #c5dfe6; padding-bottom:2px;">www.fyo.com</a>
                   </td>
                 </tr>
               </table>
@@ -231,7 +235,12 @@ export function buildAgendaHtml(
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
-<title>Agenda ${esc(mesNombre)} · ${tema.nombre}</title>
+<title>Agenda ${esc(mesNombre)} · ${tema.nombre}</title>${
+    tema.fuenteUrl
+      ? `
+<!--[if !mso]><!--><link href="${tema.fuenteUrl}" rel="stylesheet" type="text/css"><!--<![endif]-->`
+      : ""
+  }
 <!--[if mso]>
 <style type="text/css">
   table {border-collapse:collapse;}
@@ -264,8 +273,8 @@ export function buildAgendaHtml(
           <tr>
             <td class="hero-pad" bgcolor="${tema.heroBase}" style="background-color:${tema.heroBase}; background-image:${tema.heroGradiente}; padding:44px 40px 40px 40px; border-radius:24px 24px 0 0;">
               <img src="${tema.logo}" alt="${tema.nombre}" height="${tema.logoAlto}" style="display:block; height:${tema.logoAlto}px; width:auto; border:0;">
-              <div class="fallback-font" style="font-family:${FONT}; font-size:11px; font-weight:600; letter-spacing:3px; text-transform:uppercase; color:${tema.heroEtiqueta}; padding:34px 0 10px 0;">Agenda de eventos</div>
-              <div class="headline fallback-font" style="font-family:${FONT}; font-size:32px; line-height:1.15; font-weight:700; color:#ffffff;">${esc(titulo)}</div>
+              <div class="fallback-font" style="font-family:${tema.fuente}; font-size:11px; font-weight:600; letter-spacing:3px; text-transform:uppercase; color:${tema.heroEtiqueta}; padding:34px 0 10px 0;">Agenda de eventos</div>
+              <div class="headline fallback-font" style="font-family:${tema.fuente}; font-size:32px; line-height:1.15; font-weight:700; color:#ffffff;">${esc(titulo)}</div>
             </td>
           </tr>
 
@@ -274,18 +283,18 @@ export function buildAgendaHtml(
             <td class="px" style="padding:30px 24px 10px 24px;">
 
               <!-- INTRO -->
-              <div class="fallback-font" style="font-family:${FONT}; font-size:14px; line-height:1.6; color:#54626a;">
+              <div class="fallback-font" style="font-family:${tema.fuente}; font-size:14px; line-height:1.6; color:#54626a;">
                 <b style="color:#2c3940;">¡Hola!</b><br>
                 Te acercamos el cronograma de eventos de ${esc(mesMinuscula)} para que puedas agendarlos y/o hacerlos extensivos a tus clientes en los casos en que sean abiertos.
               </div>
 
-              <div style="font-family:${FONT}; font-size:11px; font-weight:600; letter-spacing:3px; text-transform:uppercase; color:#9aa7af; padding:26px 0 14px 2px;">EVENTOS DEL MES</div>
+              <div style="font-family:${tema.fuente}; font-size:11px; font-weight:600; letter-spacing:3px; text-transform:uppercase; color:#9aa7af; padding:26px 0 14px 2px;">EVENTOS DEL MES</div>
 ${cards}
 
               <!-- CIERRE -->
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:${tema.fondoCierre}; border-radius:14px; margin-top:8px;">
                 <tr>
-                  <td class="fallback-font" style="padding:18px 22px; font-family:${FONT}; font-size:13.5px; line-height:1.55; color:#54626a;">
+                  <td class="fallback-font" style="padding:18px 22px; font-family:${tema.fuente}; font-size:13.5px; line-height:1.55; color:#54626a;">
                     ¡Muchas gracias!<br>
                     <b style="color:#2c3940;">Equipo ${tema.nombre}</b> · Área Marketing y Comunicación
                   </td>

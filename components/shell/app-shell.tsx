@@ -171,7 +171,7 @@ export function AppShell({
         <AgendaModal
           open={agendaOpen}
           onOpenChange={setAgendaOpen}
-          eventos={eventos}
+          eventos={eventosPermitidos}
           marca={esAmauta ? "amauta" : "fyo"}
         />
       )}

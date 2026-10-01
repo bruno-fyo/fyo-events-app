@@ -166,7 +166,7 @@ export const CONTACTOS_FIJOS: ContactoFijo[] = [
   { nombre: "Joaquin Montechiano", email: "jmontechiano@fyo.com", cargo: "Analista de Marketing" },
   { nombre: "Micaela Brescacín", email: "mbrescacin@fyo.com", cargo: "Analista de Marketing" },
   { nombre: "Rocio Bergero", email: "rbergero@fyo.com", cargo: "Analista de Comunicación" },
-  { nombre: "Lucia Ceccerelli", email: "lceccarelli@fyo.com", cargo: "Analista de Marketing" },
+  { nombre: "Lucia Ceccerelli", email: "lceccarelli@amauta.ag", cargo: "Analista de Marketing" },
 ]
 
 // ── Horarios cada media hora (00:00 → 23:30) ───────────────────────────────
