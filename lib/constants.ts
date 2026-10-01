@@ -305,6 +305,13 @@ export function costScheme(catKey: string | null | undefined): CostoScheme {
   }
 }
 
+// Webinars online: no tienen sponsors, ubicación ni tipo de participación.
+const WEBINARS_SIN_DETALLE = new Set(["webinars-mercado", "webinars-capital", "webinars-foods"])
+
+export function esWebinarSinDetalle(e: { primaryCat: string; cats: string[] }): boolean {
+  return WEBINARS_SIN_DETALLE.has(e.primaryCat) || e.cats.some((c) => WEBINARS_SIN_DETALLE.has(c))
+}
+
 // ── Ejercicios y meses ─────────────────────────────────────────────────────
 // Los tres ejercicios donde tenemos (o tendremos) información.
 export const EJERCICIOS = ["24-25", "25-26", "26-27"] as const
