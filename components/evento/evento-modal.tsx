@@ -10,6 +10,7 @@ import {
   PARTICIPACION_OPCIONES,
   costoLabel,
   costoDesc,
+  esWebinarSinDetalle,
 } from "@/lib/constants"
 import { formatARS } from "@/lib/format"
 import {
@@ -64,6 +65,7 @@ export function EventoModal({
   const labelParticipacion = marca === "amauta" ? "Participación Amauta" : "Participación fyo"
   const meta = catMeta(evento.primaryCat)
   const est = estadoMeta(evento.estado)
+  const esWebinar = esWebinarSinDetalle(evento)
 
   // Disponibilidad de cada pestaña: sin info cargada, no se puede abrir.
   const hasComunicacion = !!evento.spLink
@@ -176,15 +178,17 @@ export function EventoModal({
                 )}
               </Field>
 
-              <Field titulo="Sponsors confirmados">
-                {evento.auspiciantes ? (
-                  <p className="text-sm leading-relaxed text-foreground">
-                    {evento.auspiciantes}
-                  </p>
-                ) : (
-                  <Locked mensaje="Sin información cargada aún" lines={1} />
-                )}
-              </Field>
+              {!esWebinar && (
+                <Field titulo="Sponsors confirmados">
+                  {evento.auspiciantes ? (
+                    <p className="text-sm leading-relaxed text-foreground">
+                      {evento.auspiciantes}
+                    </p>
+                  ) : (
+                    <Locked mensaje="Sin información cargada aún" lines={1} />
+                  )}
+                </Field>
+              )}
 
               <Field titulo="Categorías">
                 <div className="flex flex-wrap gap-1.5">
@@ -249,7 +253,9 @@ export function EventoModal({
                         : evento.horario || "A confirmar"
                     }
                   />
-                  <DatoItem icon={MapPin} label="Ubicación" value={evento.ubicacion || "—"} />
+                  {!esWebinar && (
+                    <DatoItem icon={MapPin} label="Ubicación" value={evento.ubicacion || "—"} />
+                  )}
                   <DatoItem icon={CircleDot} label="Estado" value={est.label} />
                 </div>
               </Field>
@@ -281,27 +287,29 @@ export function EventoModal({
                 </Field>
               )}
 
-              <Field titulo="Tipo de participación">
-                <div className="flex flex-wrap gap-2">
-                  {PARTICIPACION_OPCIONES.map((op) => {
-                    const on = evento.participacion.includes(op)
-                    return (
-                      <span
-                        key={op}
-                        className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium ${
-                          on
-                            ? "border-transparent text-white"
-                            : "border-border text-muted-foreground"
-                        }`}
-                        style={on ? { backgroundColor: meta.main } : undefined}
-                      >
-                        {on && <Check className="size-3.5" />}
-                        {op}
-                      </span>
-                    )
-                  })}
-                </div>
-              </Field>
+              {!esWebinar && (
+                <Field titulo="Tipo de participación">
+                  <div className="flex flex-wrap gap-2">
+                    {PARTICIPACION_OPCIONES.map((op) => {
+                      const on = evento.participacion.includes(op)
+                      return (
+                        <span
+                          key={op}
+                          className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium ${
+                            on
+                              ? "border-transparent text-white"
+                              : "border-border text-muted-foreground"
+                          }`}
+                          style={on ? { backgroundColor: meta.main } : undefined}
+                        >
+                          {on && <Check className="size-3.5" />}
+                          {op}
+                        </span>
+                      )
+                    })}
+                  </div>
+                </Field>
+              )}
 
               <Field titulo="Contacto responsable">
                 {evento.contacto.nombre || evento.contacto.email ? (

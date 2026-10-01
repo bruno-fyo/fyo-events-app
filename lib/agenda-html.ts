@@ -1,5 +1,5 @@
 import type { Evento } from "@/lib/eventos-data"
-import { MES_LARGO } from "@/lib/constants"
+import { MES_LARGO, esWebinarSinDetalle } from "@/lib/constants"
 
 const LOGO_BLANCO =
   "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/LOGO%20fyo%20Blanco%20sin%20fondo-DlOvvyDNtr2UoyxF45m7FBFHaKrkxd.png"
@@ -121,11 +121,12 @@ function eventoCard(e: Evento, tema: Tema): string {
     ? `${e.contacto.nombre}${e.contacto.email ? ` (${e.contacto.email})` : ""}`
     : ""
 
+  const esWebinar = esWebinarSinDetalle(e)
   const filas = [
     fila("Fecha", fechaLarga(e)),
     fila("Horario", e.horario),
-    fila("Ubicación", e.ubicacion),
-    fila("Participación", e.participacion?.length ? e.participacion.join(" · ") : ""),
+    esWebinar ? "" : fila("Ubicación", e.ubicacion),
+    esWebinar ? "" : fila("Participación", e.participacion?.length ? e.participacion.join(" · ") : ""),
     fila(`Participación ${tema.nombre}`, e.propuesta),
     fila("Contacto", contacto),
   ].join("")
