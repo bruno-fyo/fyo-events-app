@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo, useState, useTransition } from "react"
-import { Download, CalendarRange, Mail, Loader2 } from "lucide-react"
+import { Download, CalendarRange, Mail, Loader2, Trash2, RotateCcw } from "lucide-react"
 import { enviarAgendaPorMail } from "@/app/actions/agenda"
 import {
   Dialog,
@@ -35,14 +35,27 @@ export function AgendaModal({
   const meses = useMemo(() => mesesDeEjercicio(ejercicio), [ejercicio])
   const [mes, setMes] = useState<string>(meses[0]?.value ?? "")
 
+  const [excluidos, setExcluidos] = useState<Set<string>>(() => new Set())
+
   const mesActual = meses.find((m) => m.value === mes) ?? meses[0]
   const eventosDelMes = useMemo(
     () =>
       eventos
         .filter((e) => e.mes === mes && e.estado !== "no")
+        .filter((e) => !excluidos.has(String(e.id)))
         .sort((a, b) => (a.fechaInicio ?? "").localeCompare(b.fechaInicio ?? "")),
-    [eventos, mes],
+    [eventos, mes, excluidos],
   )
+
+  function excluirEvento(id: string) {
+    setExcluidos((prev) => new Set(prev).add(id))
+    setEnvio(null)
+  }
+
+  function restaurarEventos() {
+    setExcluidos(new Set())
+    setEnvio(null)
+  }
 
   const [enviando, startEnvio] = useTransition()
   const [envio, setEnvio] = useState<{ ok: boolean; mensaje: string } | null>(null)
@@ -51,13 +64,14 @@ export function AgendaModal({
     setEjercicio(v)
     const nuevosMeses = mesesDeEjercicio(v)
     setMes(nuevosMeses[0]?.value ?? "")
+    setExcluidos(new Set())
     setEnvio(null)
   }
 
   function handleEnviarMail() {
     setEnvio(null)
     startEnvio(async () => {
-      const res = await enviarAgendaPorMail(mes)
+      const res = await enviarAgendaPorMail(mes, Array.from(excluidos))
       setEnvio(
         res.ok
           ? { ok: true, mensaje: `Listo, te lo enviamos a ${res.destinatario}.` }
@@ -112,6 +126,7 @@ export function AgendaModal({
                 value={mes}
                 onChange={(e) => {
                   setMes(e.target.value)
+                  setExcluidos(new Set())
                   setEnvio(null)
                 }}
                 className="h-10 rounded-lg border border-border bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-fyo"
@@ -130,15 +145,29 @@ export function AgendaModal({
               <span className="text-sm font-medium text-foreground">
                 Vista previa — {mesActual?.label}
               </span>
-              <span className="text-xs text-fyo-gray">
-                {eventosDelMes.length}{" "}
-                {eventosDelMes.length === 1 ? "evento" : "eventos"}
-              </span>
+              <div className="flex items-center gap-3">
+                {excluidos.size > 0 && (
+                  <button
+                    type="button"
+                    onClick={restaurarEventos}
+                    className="flex items-center gap-1 text-xs font-medium text-fyo hover:underline"
+                  >
+                    <RotateCcw className="size-3.5" aria-hidden="true" />
+                    Restaurar ({excluidos.size})
+                  </button>
+                )}
+                <span className="text-xs text-fyo-gray">
+                  {eventosDelMes.length}{" "}
+                  {eventosDelMes.length === 1 ? "evento" : "eventos"}
+                </span>
+              </div>
             </div>
 
             {eventosDelMes.length === 0 ? (
               <p className="py-6 text-center text-sm text-fyo-gray">
-                No hay eventos para este mes.
+                {excluidos.size > 0
+                  ? "Quitaste todos los eventos de este mes."
+                  : "No hay eventos para este mes."}
               </p>
             ) : (
               <ul className="flex flex-col gap-2">
@@ -169,6 +198,15 @@ export function AgendaModal({
                       >
                         {est.label}
                       </span>
+                      <button
+                        type="button"
+                        onClick={() => excluirEvento(String(e.id))}
+                        aria-label={`Quitar ${e.nombre} de la agenda`}
+                        title="Quitar de la agenda"
+                        className="shrink-0 rounded-md p-1.5 text-fyo-gray transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fyo"
+                      >
+                        <Trash2 className="size-4" aria-hidden="true" />
+                      </button>
                     </li>
                   )
                 })}

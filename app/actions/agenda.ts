@@ -11,7 +11,13 @@ type Resultado = { ok: true; destinatario: string } | { ok: false; error: string
 
 // El HTML se arma en el servidor con los eventos de la base; el cliente solo
 // elige el mes y el destinatario es siempre el email de la sesión.
-export async function enviarAgendaPorMail(mes: string): Promise<Resultado> {
+export async function enviarAgendaPorMail(
+  mes: string,
+  excluidos: string[] = [],
+): Promise<Resultado> {
+  const idsExcluidos = new Set(
+    (Array.isArray(excluidos) ? excluidos : []).slice(0, 500).map((id) => String(id)),
+  )
   const sesion = await getSesionConPermisos()
   if (!sesion) return { ok: false, error: "Tu sesión expiró. Volvé a iniciar sesión." }
   if (!sesion.permisos.generarAgenda) {
@@ -25,6 +31,7 @@ export async function enviarAgendaPorMail(mes: string): Promise<Resultado> {
   const marca = marcaDeEmail(sesion.usuario.email)
   const eventos = (await getEventos())
     .filter((e) => e.mes === mes && e.estado !== "no")
+    .filter((e) => !idsExcluidos.has(String(e.id)))
     .filter(
       (e) =>
         marca !== "amauta" ||
