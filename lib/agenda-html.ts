@@ -8,6 +8,9 @@ const LOGO_BLANCO =
 const ISO_AMAUTA_BLANCO =
   "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/iso_a_amauta_blanco-UYZ2xK3TOMWuvco7EZsnK6z6xJaqzw.png"
 
+const LOGO_AMAUTA_BLANCO =
+  "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/LogoAmauta-blanco-4eGr8quoXC99QIhby1IENAjenv5YPM.png"
+
 const FONT = "'Poppins',Arial,sans-serif"
 
 export type MarcaAgenda = "fyo" | "amauta"
@@ -20,6 +23,8 @@ type Tema = {
   heroEtiqueta: string
   bordeCard: string
   fondoCierre: string
+  logo: string
+  logoAlto: number
 }
 
 const TEMAS: Record<MarcaAgenda, Tema> = {
@@ -31,6 +36,8 @@ const TEMAS: Record<MarcaAgenda, Tema> = {
     heroEtiqueta: "#8fd3e3",
     bordeCard: "#e2effa",
     fondoCierre: "#f2f6f8",
+    logo: LOGO_BLANCO,
+    logoAlto: 32,
   },
   amauta: {
     nombre: "Amauta",
@@ -40,6 +47,8 @@ const TEMAS: Record<MarcaAgenda, Tema> = {
     heroEtiqueta: "#d9c3b6",
     bordeCard: "#efe6e0",
     fondoCierre: "#f6f1ee",
+    logo: LOGO_AMAUTA_BLANCO,
+    logoAlto: 22,
   },
 }
 
@@ -183,6 +192,13 @@ export function buildAgendaHtml(
                   </td>
                 </tr>
               </table>
+              <table border="0" cellpadding="0" cellspacing="0" align="center" style="margin-top:20px;">
+                <tr>
+                  <td>
+                    <a href="https://www.amauta.ag" style="color:#623b2a; font-family:${FONT}; font-size:13px; font-weight:500; letter-spacing:-0.03em; text-decoration:none; border-bottom:1px solid #e3d5cc; padding-bottom:2px;">www.amauta.ag</a>
+                  </td>
+                </tr>
+              </table>
             </td>
           </tr>`
       : `
@@ -247,7 +263,7 @@ export function buildAgendaHtml(
           <!-- HERO -->
           <tr>
             <td class="hero-pad" bgcolor="${tema.heroBase}" style="background-color:${tema.heroBase}; background-image:${tema.heroGradiente}; padding:44px 40px 40px 40px; border-radius:24px 24px 0 0;">
-              <img src="${LOGO_BLANCO}" alt="fyo" height="32" style="display:block; height:32px; width:auto; border:0;">
+              <img src="${tema.logo}" alt="${tema.nombre}" height="${tema.logoAlto}" style="display:block; height:${tema.logoAlto}px; width:auto; border:0;">
               <div class="fallback-font" style="font-family:${FONT}; font-size:11px; font-weight:600; letter-spacing:3px; text-transform:uppercase; color:${tema.heroEtiqueta}; padding:34px 0 10px 0;">Agenda de eventos</div>
               <div class="headline fallback-font" style="font-family:${FONT}; font-size:32px; line-height:1.15; font-weight:700; color:#ffffff;">${esc(titulo)}</div>
             </td>
