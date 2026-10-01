@@ -15,6 +15,7 @@ import {
   EJERCICIOS,
   mesesDeEjercicio,
   mesNombreLargo,
+  periodoActual,
   catMeta,
   estadoMeta,
 } from "@/lib/constants"
@@ -31,9 +32,10 @@ export function AgendaModal({
   eventos: Evento[]
   marca?: MarcaAgenda
 }) {
-  const [ejercicio, setEjercicio] = useState<string>(EJERCICIOS[0])
+  const [periodoInicial] = useState(() => periodoActual())
+  const [ejercicio, setEjercicio] = useState<string>(periodoInicial.ejercicio)
   const meses = useMemo(() => mesesDeEjercicio(ejercicio), [ejercicio])
-  const [mes, setMes] = useState<string>(meses[0]?.value ?? "")
+  const [mes, setMes] = useState<string>(periodoInicial.mes)
 
   const [excluidos, setExcluidos] = useState<Set<string>>(() => new Set())
 
