@@ -172,6 +172,7 @@ export function AppShell({
           open={agendaOpen}
           onOpenChange={setAgendaOpen}
           eventos={eventos}
+          marca={esAmauta ? "amauta" : "fyo"}
         />
       )}
     </div>
