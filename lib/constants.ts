@@ -351,7 +351,26 @@ export function mesesDeEjercicio(ej: string): MesOpcion[] {
     const year = startYear + (9 + i >= 12 ? 1 : 0)
     const value = `${year}-${String(monthIdx + 1).padStart(2, "0")}`
     const label = `${MES_LABEL[monthIdx]} ${String(year).slice(2)}`
-    out.push({ value, label })
+  out.push({ value, label })
   }
   return out
+  }
+
+// El ejercicio arranca en Octubre: Oct 2026 → "26-27", Sep 2026 → "25-26".
+// Si la fecha cae fuera de EJERCICIOS, usa el más cercano.
+export function periodoActual(fecha: Date = new Date()): { ejercicio: string; mes: string } {
+  const year = fecha.getFullYear()
+  const month = fecha.getMonth()
+  const startYear = month >= 9 ? year : year - 1
+  const yy = startYear % 100
+  const calculado = `${String(yy).padStart(2, "0")}-${String((yy + 1) % 100).padStart(2, "0")}`
+  const mes = `${year}-${String(month + 1).padStart(2, "0")}`
+
+  if ((EJERCICIOS as readonly string[]).includes(calculado)) return { ejercicio: calculado, mes }
+
+  const primero = EJERCICIOS[0]
+  const ultimo = EJERCICIOS[EJERCICIOS.length - 1]
+  const ejercicio = calculado < primero ? primero : ultimo
+  const meses = mesesDeEjercicio(ejercicio)
+  return { ejercicio, mes: (calculado < primero ? meses[0] : meses[meses.length - 1]).value }
 }
