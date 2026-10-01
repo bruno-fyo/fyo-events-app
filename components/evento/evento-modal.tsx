@@ -73,6 +73,15 @@ export function EventoModal({
       <DialogContent
         showCloseButton={false}
         className="block w-[calc(100%-2rem)] max-w-3xl gap-0 overflow-hidden p-0 sm:max-w-3xl"
+        style={
+          evento.primaryCat === "amauta"
+            ? ({
+                "--fyo": meta.main,
+                "--fyo-dark": meta.dark,
+                "--fyo-light": meta.light,
+              } as React.CSSProperties)
+            : undefined
+        }
       >
         {/* Header con gradiente de la categoría */}
         <div
@@ -409,7 +418,7 @@ export function EventoModal({
   )
 }
 
-// ── Subcomponentes ──────────────────────────────────────────���──────────────
+// ── Subcomponentes ────────────────���─────────────────────────���──────────────
 
 function iniciales(nombre: string): string {
   const parts = nombre.trim().split(/\s+/).filter(Boolean)
