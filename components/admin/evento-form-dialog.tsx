@@ -442,25 +442,23 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
               <Label htmlFor="propuesta">
               {marca === "amauta" ? "Participación Amauta" : "Participación fyo"}
             </Label>
-              <Textarea id="propuesta" name="propuesta" rows={2} defaultValue={evento?.propuesta ?? ""} />
+              <Textarea
+                id="propuesta"
+                name="propuesta"
+                rows={2}
+                defaultValue={evento?.propuesta ?? ""}
+                placeholder={
+                  esWebinar({ primaryCat, cats: [] })
+                    ? "En webinars: disertantes (nombre y cargo)"
+                    : undefined
+                }
+              />
             </div>
             <input type="hidden" name="perfilAsistentes" value={evento?.perfilAsistentes ?? ""} />
             <div className="flex flex-col gap-2">
               <Label htmlFor="auspiciantes">Sponsors confirmados</Label>
               <Textarea id="auspiciantes" name="auspiciantes" rows={2} defaultValue={evento?.auspiciantes ?? ""} />
             </div>
-            {esWebinar({ primaryCat, cats: [] }) && (
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="disertantes">Disertantes</Label>
-                <Textarea
-                  id="disertantes"
-                  name="disertantes"
-                  rows={2}
-                  defaultValue={evento?.disertantes ?? ""}
-                  placeholder="Nombre y cargo de cada disertante"
-                />
-              </div>
-            )}
             <div className="flex flex-col gap-2">
               <Label htmlFor="web">
                 {esWebinar({ primaryCat, cats: [] })

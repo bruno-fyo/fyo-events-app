@@ -134,8 +134,7 @@ function eventoCard(e: Evento, tema: Tema): string {
     esWebinar ? "" : fila("Ubicación", e.ubicacion),
     esWebinar ? "" : fila("Participación", e.participacion?.length ? e.participacion.join(" · ") : ""),
     esJornada(e) ? fila("Descripción", e.descripcion) : "",
-    webinar ? fila("Disertantes", e.disertantes) : "",
-    fila(`Participación ${tema.nombre}`, e.propuesta),
+    fila(webinar ? "Disertantes" : `Participación ${tema.nombre}`, e.propuesta),
     fila("Contacto", contacto),
   ].join("")
 

@@ -40,7 +40,6 @@ export interface Evento {
   propuesta: string
   perfilAsistentes: string
   auspiciantes: string
-  disertantes: string
   contacto: Contacto
   outlookLink: string
   formsLink: string
