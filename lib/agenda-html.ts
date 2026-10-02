@@ -1,10 +1,5 @@
 import type { Evento } from "@/lib/eventos-data"
-import {
-  MES_LARGO,
-  esWebinarSinDetalle,
-  esWebinar as esWebinarCualquiera,
-  esJornada,
-} from "@/lib/constants"
+import { MES_LARGO, esWebinar as esWebinarCualquiera } from "@/lib/constants"
 
 const LOGO_BLANCO =
   "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/LOGO%20fyo%20Blanco%20sin%20fondo-DlOvvyDNtr2UoyxF45m7FBFHaKrkxd.png"
@@ -121,33 +116,65 @@ function fila(label: string, value: string): string {
                       </tr>`
 }
 
+const DIA_SEMANA = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"]
+
+function rangoHorario(inicio: string, fin: string): string {
+  if (inicio && fin) return `${inicio} a ${fin} h`
+  if (inicio) return `${inicio} h`
+  return ""
+}
+
+// Una línea por día: "Miércoles 16 de Septiembre · 12:30 a 17:30 h".
+function lineasFechas(e: Evento): string[] {
+  const dias = (e.dias ?? []).filter((d) => d.fecha).sort((a, b) => a.fecha.localeCompare(b.fecha))
+  if (!dias.length) {
+    const fecha = fechaLarga(e)
+    return fecha ? [[fecha, e.horario].filter(Boolean).join(" · ")] : []
+  }
+  return dias.map((d) => {
+    const [y, m, dd] = d.fecha.split("-").map(Number)
+    const nombreDia = DIA_SEMANA[new Date(Date.UTC(y, m - 1, dd)).getUTCDay()]
+    const fecha = `${nombreDia} ${dd} de ${MES_LARGO[m - 1]} de ${y}`
+    return [fecha, rangoHorario(d.horaInicio, d.horaFin)].filter(Boolean).join(" · ")
+  })
+}
+
+function filaLineas(label: string, lineas: string[]): string {
+  if (!lineas.length) return ""
+  return `
+                      <tr>
+                        <td class="lbl" valign="top" width="140" style="width:140px; padding:5px 12px 5px 0; color:#97999B; white-space:nowrap;">${esc(label)}</td>
+                        <td class="val" valign="top" style="padding:5px 0; color:#1A2B35;">${lineas.map(esc).join("<br>")}</td>
+                      </tr>`
+}
+
+function boton(href: string, texto: string, tema: Tema, relleno: boolean): string {
+  const estilo = relleno
+    ? `padding:10px 18px; background-color:${tema.principal}; color:#ffffff;`
+    : `padding:9px 17px; border:1px solid ${tema.principal}; color:${tema.principal};`
+  return `<td style="padding:0 8px 0 0;"><a href="${esc(href)}" class="fallback-font" style="display:inline-block; ${estilo} border-radius:10px; font-family:${tema.fuente}; font-size:13px; font-weight:600; text-decoration:none;">${esc(texto)}</a></td>`
+}
+
 function eventoCard(e: Evento, tema: Tema): string {
   const contacto = e.contacto?.nombre
     ? `${e.contacto.nombre}${e.contacto.email ? ` (${e.contacto.email})` : ""}`
     : ""
 
-  const esWebinar = esWebinarSinDetalle(e)
   const webinar = esWebinarCualquiera(e)
+  const fechas = lineasFechas(e)
   const filas = [
-    fila("Fecha", fechaLarga(e)),
-    fila("Horario", e.horario),
-    esWebinar ? "" : fila("Ubicación", e.ubicacion),
-    esWebinar ? "" : fila("Participación", e.participacion?.length ? e.participacion.join(" · ") : ""),
-    esJornada(e) ? fila("Descripción", e.descripcion) : "",
-    fila(webinar ? "Disertantes" : `Participación ${tema.nombre}`, e.propuesta),
+    filaLineas(fechas.length > 1 ? "Fechas y horarios" : "Fecha y horario", fechas),
+    fila("Descripción", e.descripcion),
+    webinar ? fila("Disertantes", e.propuesta) : "",
     fila("Contacto", contacto),
   ].join("")
 
   const outlook = safeUrl(e.outlookLink)
-  // En webinars el link de inscripción se carga en el campo web del evento.
-  const forms = safeUrl(e.formsLink) || (webinar ? safeUrl(e.web) : "")
+  // Webinars: link de inscripción (forms o web). Jornadas: link a la información del evento.
+  const link = webinar ? safeUrl(e.formsLink) || safeUrl(e.web) : safeUrl(e.web)
   const botones = [
-    outlook
-      ? `<td style="padding:0 8px 0 0;"><a href="${esc(outlook)}" class="fallback-font" style="display:inline-block; padding:10px 18px; border-radius:10px; background-color:${tema.principal}; color:#ffffff; font-family:${tema.fuente}; font-size:13px; font-weight:600; text-decoration:none;">Agendar en Outlook</a></td>`
-      : "",
-    forms
-      ? `<td style="padding:0;"><a href="${esc(forms)}" class="fallback-font" style="display:inline-block; padding:9px 17px; border-radius:10px; border:1px solid ${tema.principal}; color:${tema.principal}; font-family:${tema.fuente}; font-size:13px; font-weight:600; text-decoration:none;">Inscribirse al evento</a></td>`
-      : "",
+    link ? boton(link, webinar ? "Inscribirse al webinar" : "Más información", tema, true) : "",
+    outlook ? boton(outlook, "Agendar en Outlook", tema, false) : "",
   ].join("")
   const acciones = botones
     ? `
