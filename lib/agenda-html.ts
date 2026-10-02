@@ -1,5 +1,10 @@
 import type { Evento } from "@/lib/eventos-data"
-import { MES_LARGO, esWebinarSinDetalle } from "@/lib/constants"
+import {
+  MES_LARGO,
+  esWebinarSinDetalle,
+  esWebinar as esWebinarCualquiera,
+  esJornada,
+} from "@/lib/constants"
 
 const LOGO_BLANCO =
   "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/LOGO%20fyo%20Blanco%20sin%20fondo-DlOvvyDNtr2UoyxF45m7FBFHaKrkxd.png"
@@ -122,17 +127,21 @@ function eventoCard(e: Evento, tema: Tema): string {
     : ""
 
   const esWebinar = esWebinarSinDetalle(e)
+  const webinar = esWebinarCualquiera(e)
   const filas = [
     fila("Fecha", fechaLarga(e)),
     fila("Horario", e.horario),
     esWebinar ? "" : fila("Ubicación", e.ubicacion),
     esWebinar ? "" : fila("Participación", e.participacion?.length ? e.participacion.join(" · ") : ""),
+    esJornada(e) ? fila("Descripción", e.descripcion) : "",
+    webinar ? fila("Disertantes", e.disertantes) : "",
     fila(`Participación ${tema.nombre}`, e.propuesta),
     fila("Contacto", contacto),
   ].join("")
 
   const outlook = safeUrl(e.outlookLink)
-  const forms = safeUrl(e.formsLink)
+  // En webinars el link de inscripción se carga en el campo web del evento.
+  const forms = safeUrl(e.formsLink) || (webinar ? safeUrl(e.web) : "")
   const botones = [
     outlook
       ? `<td style="padding:0 8px 0 0;"><a href="${esc(outlook)}" class="fallback-font" style="display:inline-block; padding:10px 18px; border-radius:10px; background-color:${tema.principal}; color:#ffffff; font-family:${tema.fuente}; font-size:13px; font-weight:600; text-decoration:none;">Agendar en Outlook</a></td>`

@@ -74,6 +74,7 @@ function rowToEvento(row: EventoRow): Evento {
     propuesta: row.propuesta,
     perfilAsistentes: row.perfilAsistentes,
     auspiciantes: row.auspiciantes,
+    disertantes: row.disertantes ?? "",
     contacto: row.contacto ?? { nombre: "", email: "" },
     outlookLink: row.outlookLink,
     formsLink: row.formsLink,
@@ -239,6 +240,9 @@ function parseForm(formData: FormData) {
     propuesta: get("propuesta"),
     perfilAsistentes: get("perfilAsistentes"),
     auspiciantes: get("auspiciantes"),
+    // Solo los webinars envían el campo: así el resto de los eventos se guarda
+    // aunque la columna todavía no exista en la base corporativa.
+    ...(formData.has("disertantes") ? { disertantes: get("disertantes") } : {}),
     contacto: {
       nombre: get("contactoNombre"),
       email: get("contactoEmail"),

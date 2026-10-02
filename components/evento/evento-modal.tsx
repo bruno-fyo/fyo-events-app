@@ -178,6 +178,14 @@ export function EventoModal({
                 )}
               </Field>
 
+              {evento.disertantes && (
+                <Field titulo="Disertantes">
+                  <p className="whitespace-pre-line text-sm leading-relaxed text-foreground">
+                    {evento.disertantes}
+                  </p>
+                </Field>
+              )}
+
               {!esWebinar && (
                 <Field titulo="Sponsors confirmados">
                   {evento.auspiciantes ? (
