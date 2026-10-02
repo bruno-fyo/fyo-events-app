@@ -75,6 +75,7 @@ export const eventos = pgTable("eventos", {
   propuesta: text("propuesta").notNull().default(""),
   perfilAsistentes: text("perfil_asistentes").notNull().default(""),
   auspiciantes: text("auspiciantes").notNull().default(""),
+
   contacto: jsonb("contacto")
     .$type<Contacto>()
     .notNull()

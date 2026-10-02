@@ -239,6 +239,8 @@ function parseForm(formData: FormData) {
     propuesta: get("propuesta"),
     perfilAsistentes: get("perfilAsistentes"),
     auspiciantes: get("auspiciantes"),
+    // Solo los webinars envían el campo: así el resto de los eventos se guarda
+    // aunque la columna todavía no exista en la base corporativa.
     contacto: {
       nombre: get("contactoNombre"),
       email: get("contactoEmail"),

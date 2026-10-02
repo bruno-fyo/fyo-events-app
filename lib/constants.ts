@@ -312,6 +312,15 @@ export function esWebinarSinDetalle(e: { primaryCat: string; cats: string[] }): 
   return WEBINARS_SIN_DETALLE.has(e.primaryCat) || e.cats.some((c) => WEBINARS_SIN_DETALLE.has(c))
 }
 
+// Cualquier webinar (genérico o de mercado / fyoCapital / fyoFoods).
+export function esWebinar(e: { primaryCat: string; cats: string[] }): boolean {
+  return [e.primaryCat, ...e.cats].some((c) => !!c && c.startsWith("webinars"))
+}
+
+export function esJornada(e: { primaryCat: string; cats: string[] }): boolean {
+  return [e.primaryCat, ...e.cats].some((c) => c === "jjunior" || c === "jsenior")
+}
+
 // ── Ejercicios y meses ─────────────────────────────────────────────────────
 // Los tres ejercicios donde tenemos (o tendremos) información.
 export const EJERCICIOS = ["24-25", "25-26", "26-27"] as const
