@@ -148,15 +148,9 @@ function filaLineas(label: string, lineas: string[]): string {
                       </tr>`
 }
 
-function boton(href: string, texto: string, tema: Tema, relleno: boolean): string {
-  // Botón "a prueba de Outlook": el color y el padding viven en la celda (Word ignora
-  // padding/inline-block en <a> y al reenviar estira el rectángulo), con alto de línea fijo.
-  const color = relleno ? "#ffffff" : tema.principal
-  const celda = relleno
-    ? `bgcolor="${tema.principal}" style="background-color:${tema.principal}; border-radius:10px; mso-padding-alt:10px 18px;"`
-    : `style="border:1px solid ${tema.principal}; border-radius:10px; mso-padding-alt:9px 17px;"`
-  const padA = relleno ? "10px 18px" : "9px 17px"
-  return `<td valign="top" style="padding:0 8px 0 0;"><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;"><tr><td align="center" valign="middle" height="16" ${celda}><a href="${esc(href)}" class="fallback-font" style="display:inline-block; padding:${padA}; color:${color}; font-family:${tema.fuente}; font-size:13px; font-weight:600; line-height:16px; mso-line-height-rule:exactly; text-decoration:none; white-space:nowrap;">${esc(texto)}</a></td></tr></table></td>`
+// Link de texto plano (sin caja): Outlook deforma los rectángulos al reenviar.
+function boton(href: string, texto: string, tema: Tema): string {
+  return `<td valign="top" style="padding:0 20px 0 0;"><a href="${esc(href)}" class="fallback-font" style="color:${tema.principal}; font-family:${tema.fuente}; font-size:14px; font-weight:700; line-height:20px; text-decoration:underline; white-space:nowrap;">${esc(texto)} &rarr;</a></td>`
 }
 
 function eventoCard(e: Evento, tema: Tema): string {
@@ -177,8 +171,8 @@ function eventoCard(e: Evento, tema: Tema): string {
   // Webinars: link de inscripción (forms o web). Jornadas: link a la información del evento.
   const link = webinar ? safeUrl(e.formsLink) || safeUrl(e.web) : safeUrl(e.web)
   const botones = [
-    link ? boton(link, webinar ? "Inscribirse al webinar" : "Más información", tema, true) : "",
-    outlook ? boton(outlook, "Agendar en Outlook", tema, false) : "",
+    link ? boton(link, webinar ? "Inscribirse al webinar" : "Más información", tema) : "",
+    outlook ? boton(outlook, "Agendar en Outlook", tema) : "",
   ].join("")
   const acciones = botones
     ? `
