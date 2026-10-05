@@ -149,10 +149,14 @@ function filaLineas(label: string, lineas: string[]): string {
 }
 
 function boton(href: string, texto: string, tema: Tema, relleno: boolean): string {
-  const estilo = relleno
-    ? `padding:10px 18px; background-color:${tema.principal}; color:#ffffff;`
-    : `padding:9px 17px; border:1px solid ${tema.principal}; color:${tema.principal};`
-  return `<td style="padding:0 8px 0 0;"><a href="${esc(href)}" class="fallback-font" style="display:inline-block; ${estilo} border-radius:10px; font-family:${tema.fuente}; font-size:13px; font-weight:600; text-decoration:none;">${esc(texto)}</a></td>`
+  // Botón "a prueba de Outlook": el color y el padding viven en la celda (Word ignora
+  // padding/inline-block en <a> y al reenviar estira el rectángulo), con alto de línea fijo.
+  const color = relleno ? "#ffffff" : tema.principal
+  const celda = relleno
+    ? `bgcolor="${tema.principal}" style="background-color:${tema.principal}; border-radius:10px; mso-padding-alt:10px 18px;"`
+    : `style="border:1px solid ${tema.principal}; border-radius:10px; mso-padding-alt:9px 17px;"`
+  const padA = relleno ? "10px 18px" : "9px 17px"
+  return `<td valign="top" style="padding:0 8px 0 0;"><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;"><tr><td align="center" valign="middle" height="16" ${celda}><a href="${esc(href)}" class="fallback-font" style="display:inline-block; padding:${padA}; color:${color}; font-family:${tema.fuente}; font-size:13px; font-weight:600; line-height:16px; mso-line-height-rule:exactly; text-decoration:none; white-space:nowrap;">${esc(texto)}</a></td></tr></table></td>`
 }
 
 function eventoCard(e: Evento, tema: Tema): string {
