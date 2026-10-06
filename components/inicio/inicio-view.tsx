@@ -1,7 +1,7 @@
 "use client"
 
-import { useMemo, useState } from "react"
-import { LifeBuoy, Mail } from "lucide-react"
+import { useEffect, useMemo, useRef, useState } from "react"
+import { Check, ChevronDown, LifeBuoy, Mail } from "lucide-react"
 import type { Evento } from "@/lib/eventos-data"
 import { deriveInicioStats, diaDeEvento } from "@/lib/eventos-data"
 import {
@@ -10,7 +10,14 @@ import {
   mesesDeEjercicio,
   EJERCICIOS,
   ESTADO_CODES,
+  LINEAS_SERVICIO,
+  lineasDeEvento,
+  lineasPorDefecto,
+  type LineaServicio,
 } from "@/lib/constants"
+
+const MES_DESDE_ACTUAL = "desde"
+const TODAS_LAS_LINEAS = LINEAS_SERVICIO.map((l) => l.value)
 
 function mesLabel(mes: string): string {
   if (!mes) return "Fecha a confirmar"
@@ -75,12 +82,14 @@ function AyudaCard() {
 }
 
 export function InicioView({
+  marca,
   eventos,
   showBanner,
   titulo,
   nombreUsuario,
   onOpenEvento,
 }: {
+  marca: "fyo" | "amauta"
   eventos: Evento[]
   showBanner: boolean
   titulo: string
@@ -96,14 +105,14 @@ export function InicioView({
   const [ejercicio, setEjercicio] = useState<string>(
     showBanner ? ejInicial : "25-26",
   )
-  const [mes, setMes] = useState<string>(() => {
-    if (!showBanner) return "all"
-    const m = mesActual()
-    return mesesDeEjercicio(ejInicial).some((op) => op.value === m) ? m : "all"
-  })
-  const [estado, setEstado] = useState<string>("all")
+  const [mes, setMes] = useState<string>(showBanner ? MES_DESDE_ACTUAL : "all")
+  const [estado, setEstado] = useState<string>(showBanner ? "planned" : "all")
+  const [lineas, setLineas] = useState<LineaServicio[]>(
+    showBanner ? lineasPorDefecto(marca) : TODAS_LAS_LINEAS,
+  )
 
   const meses = useMemo(() => mesesDeEjercicio(ejercicio), [ejercicio])
+  const hoyMes = mesActual()
 
   const delEjercicio = useMemo(
     () => eventos.filter((e) => e.ejercicio === ejercicio),
@@ -117,10 +126,13 @@ export function InicioView({
         (e) =>
           // En el Inicio, "Todos" oculta los "No participamos"; se ven solo si se filtran explícitamente.
           !(showBanner && estado === "all" && e.estado === "no") &&
-          (mes === "all" || e.mes === mes) &&
-          (estado === "all" || e.estado === estado),
+          (mes === "all" ||
+            (mes === MES_DESDE_ACTUAL ? !e.mes || e.mes >= hoyMes : e.mes === mes)) &&
+          (estado === "all" || e.estado === estado) &&
+          (lineas.length === TODAS_LAS_LINEAS.length ||
+            [...lineasDeEvento(e)].some((l) => lineas.includes(l))),
       ),
-    [delEjercicio, mes, estado, showBanner],
+    [delEjercicio, mes, estado, lineas, hoyMes, showBanner],
   )
 
   const estadoOpciones = ESTADO_CODES
@@ -202,7 +214,7 @@ export function InicioView({
           value={ejercicio}
           onChange={(v) => {
             setEjercicio(v)
-            setMes("all")
+            setMes(v === ejInicial && showBanner ? MES_DESDE_ACTUAL : "all")
           }}
         >
           {EJERCICIOS.map((ej) => (
@@ -214,6 +226,7 @@ export function InicioView({
 
         <FiltroSelect label="Mes" value={mes} onChange={setMes}>
           <option value="all">Todos</option>
+          <option value={MES_DESDE_ACTUAL}>Desde el mes en curso</option>
           {meses.map((m) => (
             <option key={m.value} value={m.value}>
               {m.label}
@@ -229,6 +242,8 @@ export function InicioView({
             </option>
           ))}
         </FiltroSelect>
+
+        <FiltroLineas value={lineas} onChange={setLineas} />
       </div>
 
       {/* Calendario */}
@@ -288,6 +303,114 @@ export function InicioView({
       )}
 
       {showBanner && <AyudaCard />}
+    </div>
+  )
+}
+
+function FiltroLineas({
+  value,
+  onChange,
+}: {
+  value: LineaServicio[]
+  onChange: (v: LineaServicio[]) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    function onDown(ev: MouseEvent) {
+      if (ref.current && !ref.current.contains(ev.target as Node)) setOpen(false)
+    }
+    function onKey(ev: KeyboardEvent) {
+      if (ev.key === "Escape") setOpen(false)
+    }
+    document.addEventListener("mousedown", onDown)
+    document.addEventListener("keydown", onKey)
+    return () => {
+      document.removeEventListener("mousedown", onDown)
+      document.removeEventListener("keydown", onKey)
+    }
+  }, [open])
+
+  const todas = value.length === TODAS_LAS_LINEAS.length
+  const resumen = todas
+    ? "Todos"
+    : value.length === 0
+      ? "Ninguna"
+      : LINEAS_SERVICIO.filter((l) => value.includes(l.value))
+          .map((l) => l.label)
+          .join(", ")
+
+  function toggle(l: LineaServicio) {
+    onChange(value.includes(l) ? value.filter((x) => x !== l) : [...value, l])
+  }
+
+  const opcion =
+    "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-popover-foreground hover:bg-muted"
+  const caja = (on: boolean) =>
+    `flex size-4 shrink-0 items-center justify-center rounded border ${
+      on ? "border-fyo bg-fyo text-white" : "border-border"
+    }`
+
+  return (
+    <div ref={ref} className="relative flex flex-col gap-1">
+      <span
+        id="lineas-label"
+        className="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+      >
+        Línea de servicio
+      </span>
+      <button
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-labelledby="lineas-label"
+        onClick={() => setOpen((o) => !o)}
+        className="flex h-9 min-w-44 max-w-64 items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 text-sm text-foreground outline-none transition-colors focus:border-fyo focus:ring-2 focus:ring-fyo/20"
+      >
+        <span className="truncate">{resumen}</span>
+        <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      </button>
+      {open && (
+        <div
+          role="listbox"
+          aria-multiselectable="true"
+          aria-labelledby="lineas-label"
+          className="absolute left-0 top-full z-20 mt-1 flex w-52 flex-col gap-0.5 rounded-lg border border-border bg-popover p-1 shadow-lg"
+        >
+          <button
+            type="button"
+            role="option"
+            aria-selected={todas}
+            onClick={() => onChange(todas ? [] : TODAS_LAS_LINEAS)}
+            className={opcion}
+          >
+            <span className={caja(todas)}>
+              {todas && <Check className="size-3" aria-hidden="true" />}
+            </span>
+            Todos
+          </button>
+          {LINEAS_SERVICIO.map((l) => {
+            const on = value.includes(l.value)
+            return (
+              <button
+                key={l.value}
+                type="button"
+                role="option"
+                aria-selected={on}
+                onClick={() => toggle(l.value)}
+                className={opcion}
+              >
+                <span className={caja(on)}>
+                  {on && <Check className="size-3" aria-hidden="true" />}
+                </span>
+                {l.label}
+              </button>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }
