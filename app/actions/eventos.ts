@@ -82,6 +82,8 @@ function rowToEvento(row: EventoRow): Evento {
     // Hasta que se corra el script 005 estas columnas no existen: quedan vacías.
     propuestaAmauta: row.propuestaAmauta ?? "",
     empresas: Array.isArray(row.empresas) ? row.empresas : [],
+    // Hasta que se corra el script 007 la columna no existe: queda vacía.
+    subtipo: row.subtipo ?? "",
     perfilAsistentes: row.perfilAsistentes,
     auspiciantes: row.auspiciantes,
     contacto: row.contacto ?? { nombre: "", email: "" },
@@ -266,6 +268,7 @@ function parseForm(formData: FormData) {
     propuesta: get("propuesta"),
     propuestaAmauta: get("propuestaAmauta"),
     empresas: splitList(get("empresas")).filter((x) => x === "fyo" || x === "amauta"),
+    subtipo: get("subtipo"),
     perfilAsistentes: get("perfilAsistentes"),
     auspiciantes: get("auspiciantes"),
     // Solo los webinars envían el campo: así el resto de los eventos se guarda
@@ -288,15 +291,16 @@ type DatosEvento = ReturnType<typeof parseForm>
 // Si la base todavía no tiene las columnas del script 005, se guarda sin ellas.
 // En eventos solo de Amauta la participación va a `propuesta` para no perderla.
 const AVISO_SIN_COLUMNAS =
-  "Guardado. Faltan correr los scripts 005 y 006 en la base para guardar la información de Amauta por separado."
+  "Guardado. Faltan correr los scripts 005, 006 y 007 en la base para guardar la información de Amauta y el tipo/localidad del evento."
 
 function faltanColumnasNuevas(msg: string) {
-  return /empresas|propuesta_amauta|participacion_amauta|costo_detalle_amauta/i.test(msg)
+  return /empresas|propuesta_amauta|participacion_amauta|costo_detalle_amauta|subtipo/i.test(msg)
 }
 
 // Sin las columnas nuevas, en eventos solo de Amauta su info va a los campos generales.
 function sinColumnasNuevas(data: DatosEvento) {
-  const { empresas, propuestaAmauta, participacionAmauta, costoDetalleAmauta, ...resto } = data
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { empresas, propuestaAmauta, participacionAmauta, costoDetalleAmauta, subtipo, ...resto } = data
   const soloAmauta = empresas.length > 0 && !empresas.includes("fyo")
   if (soloAmauta) {
     if (propuestaAmauta) resto.propuesta = propuestaAmauta

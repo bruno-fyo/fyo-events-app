@@ -103,24 +103,20 @@ function EventoModalContenido({
   const esWebinar = esWebinarSinDetalle(evento)
   const realizado = eventoRealizado(evento)
 
-  // Solo se ofrecen las empresas que participan y tienen algo cargado.
-  const conInfo = empresasDeEvento(evento).filter((m) =>
-    tieneInfoDe(evento, m, puedeVerCostos),
-  )
-  const [vistaElegida, setVista] = useState<Empresa>(marca)
-  const vista: Empresa | null = conInfo.includes(vistaElegida)
-    ? vistaElegida
-    : (conInfo[0] ?? null)
+  // Cualquiera puede alternar fyo / Amauta; arranca en la empresa del usuario.
+  const [vista, setVista] = useState<Empresa>(marca)
+  const vistaSinInfo =
+    !empresasDeEvento(evento).includes(vista) || !tieneInfoDe(evento, vista, puedeVerCostos)
 
-  const textoPart = vista ? participacionDe(evento, vista) : ""
-  const tiposPart = vista && !esWebinar ? tiposParticipacionDe(evento, vista) : []
+  const textoPart = participacionDe(evento, vista)
+  const tiposPart = !esWebinar ? tiposParticipacionDe(evento, vista) : []
   const tiposVisibles = PARTICIPACION_OPCIONES.filter((op) => tiposPart.includes(op))
-  const costos = vista ? costosDe(evento, vista) : null
+  const costos = costosDe(evento, vista)
 
   const hasParticipacion = !!textoPart || tiposVisibles.length > 0
   const hasComunicacion = !!evento.spLink
   const hasLeads = !!(evento.formsLink || evento.powerBiLink)
-  const hasCostos = puedeVerCostos && !!costos && costos.total > 0
+  const hasCostos = puedeVerCostos && costos.total > 0
 
   const [tabElegida, setTab] = useState("evento")
   const disponibles: Record<string, boolean> = {
@@ -131,7 +127,7 @@ function EventoModalContenido({
     costos: hasCostos,
   }
   const tab = disponibles[tabElegida] ? tabElegida : "evento"
-  const vistaLabel = vista ? EMPRESA_LABEL[vista] : ""
+  const vistaLabel = EMPRESA_LABEL[vista]
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -176,9 +172,7 @@ function EventoModalContenido({
             </>
           )}
           <div className="absolute right-4 top-4 flex items-center gap-2">
-            {conInfo.length > 1 && vista && (
-              <EmpresaSwitch value={vista} onChange={setVista} variant="sobreImagen" />
-            )}
+            <EmpresaSwitch value={vista} onChange={setVista} variant="sobreImagen" />
             <DialogClose
               className="rounded-full p-1.5 text-white/80 transition-colors hover:bg-white/20 hover:text-white"
               aria-label="Cerrar"
@@ -187,9 +181,7 @@ function EventoModalContenido({
             </DialogClose>
           </div>
           <p
-            className={`text-xs font-medium uppercase tracking-wide text-white/70 ${
-              conInfo.length > 1 ? "pr-40" : "pr-10"
-            }`}
+            className="pr-44 text-xs font-medium uppercase tracking-wide text-white/70"
           >
             {meta.label}
           </p>
@@ -252,6 +244,11 @@ function EventoModalContenido({
           <div className="max-h-[65vh] overflow-y-auto p-6">
             {/* 1. EVENTO */}
             <TabsContent value="evento" className="flex flex-col gap-5">
+              {vistaSinInfo && (
+                <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
+                  {`${vistaLabel} todavía no tiene información cargada para este evento.`}
+                </p>
+              )}
               <Field titulo="Descripción del evento">
                 {evento.descripcion ? (
                   <p className="text-sm leading-relaxed text-foreground">

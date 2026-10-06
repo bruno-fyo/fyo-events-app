@@ -56,6 +56,7 @@ import {
   costScheme,
   EJERCICIOS,
   esWebinar,
+  subtipoDeCategoria,
 } from "@/lib/constants"
 import { formatARS } from "@/lib/format"
 
@@ -170,6 +171,11 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
     grupo === "sector" && conFyo && conAmauta ? [primaryCat, "amauta"] : primaryCat ? [primaryCat] : []
   const scheme = costScheme(primaryCat)
 
+  // Tipo / localidad / modalidad, solo en las categorías que lo usan.
+  const subtipoCfg = subtipoDeCategoria(grupo)
+  const [subtipo, setSubtipo] = useState<string>(evento?.subtipo ?? "")
+  const subtipoEf = subtipoCfg?.opciones.includes(subtipo) ? subtipo : ""
+
   // Participación de Amauta: los eventos viejos solo de Amauta la tienen en `propuesta`.
   const propuestaAmautaInicial =
     evento?.propuestaAmauta ||
@@ -281,6 +287,7 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
           <input type="hidden" name="costoTotalPrev" value={evento?.costoTotal ?? 0} />
           <input type="hidden" name="empresas" value={empresas.join(", ")} />
           <input type="hidden" name="primaryCat" value={primaryCat} />
+          <input type="hidden" name="subtipo" value={subtipoEf} />
           <input type="hidden" name="cats" value={cats.join(", ")} />
 
           {/* ── Empresa ── */}
@@ -502,6 +509,24 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
                     {subs.map((s) => (
                       <option key={s.key} value={s.key}>
                         {s.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              {subtipoCfg && (
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="subtipo">{subtipoCfg.label}</Label>
+                  <select
+                    id="subtipo"
+                    value={subtipoEf}
+                    onChange={(e) => setSubtipo(e.target.value)}
+                    className={selectCls}
+                  >
+                    <option value="">— Elegir —</option>
+                    {subtipoCfg.opciones.map((o) => (
+                      <option key={o} value={o}>
+                        {o}
                       </option>
                     ))}
                   </select>

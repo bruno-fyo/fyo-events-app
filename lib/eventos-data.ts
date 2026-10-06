@@ -3,8 +3,8 @@
 // Los datos reales viven en la base Neon (ver app/actions/eventos.ts).
 // ──────────────────────────────────────────────────────────────────────────
 
-import type { EstadoCode } from "@/lib/constants"
-import { EJERCICIOS, empresasDeEvento } from "@/lib/constants"
+import type { EstadoCode, FiltroCategoria } from "@/lib/constants"
+import { EJERCICIOS, categoriasDeNav, empresasDeEvento } from "@/lib/constants"
 import type { Contacto, CostoDetalle, Lead, DiaEvento } from "@/lib/db/schema"
 
 export type { EstadoCode, Contacto, CostoDetalle, Lead, DiaEvento }
@@ -42,6 +42,7 @@ export interface Evento {
   propuesta: string // participación de fyo
   propuestaAmauta: string // participación de Amauta
   empresas: string[] // "fyo" | "amauta" (vacío = se deduce de la categoría)
+  subtipo: string // tipo / localidad / modalidad según la categoría (ver SUBTIPOS)
   perfilAsistentes: string
   auspiciantes: string
   contacto: Contacto
@@ -147,9 +148,23 @@ export function diaDeEvento(e: Evento): string {
   return Number.isFinite(d) ? String(d) : "—"
 }
 
-// Filtra por categoría (aparece en cats o es la primaria)
-export function eventosDeCategoria(eventos: Evento[], cat: string): Evento[] {
-  return eventos.filter((e) => e.primaryCat === cat || e.cats.includes(cat))
+// Filtra por ítem de la barra lateral (que puede juntar varias categorías).
+export function eventosDeCategoria(eventos: Evento[], navId: string): Evento[] {
+  const cats = categoriasDeNav(navId)
+  return eventos.filter(
+    (e) => cats.includes(e.primaryCat) || e.cats.some((c) => cats.includes(c)),
+  )
+}
+
+const sinAcentos = (s: string) =>
+  s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+
+// Valor del filtro propio de la categoría. Los talleres viejos sin localidad
+// cargada se reconocen por la ubicación.
+export function cumpleFiltroCategoria(e: Evento, filtro: FiltroCategoria, valor: string): boolean {
+  if (filtro.fuente === "cats") return e.primaryCat === valor || e.cats.includes(valor)
+  if (e.subtipo) return e.subtipo === valor
+  return sinAcentos(e.ubicacion).includes(sinAcentos(valor))
 }
 
 // Detalle de eventos con costo, imputados a su ejercicio.

@@ -47,7 +47,8 @@ export const CATEGORIAS: Record<string, CategoriaMeta> = {
   },
   fyocapital: { label: "Sector fyoCapital", main: "#4A7FAA", dark: "#2F618E", light: "#DDE9F5", imagen: "/images/categorias/sector-fyocapital.png", imagenPos: "center 70%" },
   capacitaciones: { label: "Capacitaciones especiales", main: "#D4845A", dark: "#B8663E", light: "#FAE8DE", imagen: "/images/categorias/capacitaciones.jpg" },
-  "charlas-clientes": { label: "Charlas de mercado", main: "#5B8FD4", dark: "#3D70B8", light: "#E0EBFA", imagen: "/images/categorias/charlas-clientes.jpg" },
+  propios: { label: "Eventos propios", main: "#2E9E8F", dark: "#1F7A6E", light: "#DDF2EF", imagen: "/images/categorias/internos.jpg", imagenPos: "center 80%" },
+  "charlas-clientes": { label: "Charlas solicitadas por clientes", main: "#5B8FD4", dark: "#3D70B8", light: "#E0EBFA", imagen: "/images/categorias/charlas-clientes.jpg" },
 }
 
 export const DEFAULT_CAT: CategoriaMeta = {
@@ -156,19 +157,14 @@ export const NAV: NavGroup[] = [
   {
     title: "Acciones con clientes",
     items: [
-      { id: "sector", label: "Eventos del sector fyo", cat: "sector", kind: "category", section: "Eventos presenciales" },
-      { id: "amauta", label: "Eventos del sector Amauta", cat: "amauta", kind: "category", section: "Eventos presenciales" },
-      { id: "fyofoods", label: "Eventos del sector fyoFoods", cat: "fyofoods", kind: "category", section: "Eventos presenciales" },
-      { id: "fyocapital", label: "Eventos del sector fyoCapital", cat: "fyocapital", kind: "category", section: "Eventos presenciales" },
-      { id: "charlas", label: "Charlas en el marco del congreso", cat: "charlas", kind: "category", section: "Eventos presenciales" },
-      { id: "webinars-mercado", label: "Webinars Análisis de Mercado", cat: "webinars-mercado", kind: "category", section: "Eventos digitales" },
-      { id: "webinars-capital", label: "Webinars fyoCapital", cat: "webinars-capital", kind: "category", section: "Eventos digitales" },
-      { id: "webinars-foods", label: "Webinars fyoFoods", cat: "webinars-foods", kind: "category", section: "Eventos digitales" },
+      { id: "sector", label: "Eventos del sector", cat: "sector", kind: "category" },
+      { id: "webinars", label: "Webinars", cat: "webinars", kind: "category" },
       { id: "talleres", label: "Talleres", cat: "talleres", kind: "category", section: "Capacitaciones" },
       { id: "jjunior", label: "Jornadas Junior", cat: "jjunior", kind: "category", section: "Capacitaciones" },
       { id: "jsenior", label: "Jornadas Senior", cat: "jsenior", kind: "category", section: "Capacitaciones" },
       { id: "capacitaciones", label: "Capacitaciones especiales", cat: "capacitaciones", kind: "category", section: "Capacitaciones" },
-      { id: "charlas-clientes", label: "Charlas de mercado", cat: "charlas-clientes", kind: "category", section: "Capacitaciones" },
+      { id: "charlas", label: "Charlas", cat: "charlas", kind: "category" },
+      { id: "propios", label: "Eventos propios", cat: "propios", kind: "category" },
     ],
   },
   {
@@ -186,6 +182,66 @@ export const NAV: NavGroup[] = [
     ],
   },
 ]
+
+// Ítems de la barra lateral que juntan varias categorías guardadas.
+export const NAV_CATEGORIAS: Record<string, string[]> = {
+  sector: ["sector", "amauta", "fyofoods", "fyocapital"],
+  webinars: ["webinars", "webinars-mercado", "webinars-capital", "webinars-foods"],
+  charlas: ["charlas", "charlas-clientes"],
+}
+
+export function categoriasDeNav(id: string): string[] {
+  return NAV_CATEGORIAS[id] ?? [id]
+}
+
+// ── Subtipo del evento (tipo / localidad / modalidad según la categoría) ──
+export interface SubtipoConfig {
+  label: string
+  opciones: string[]
+}
+
+const MODALIDAD: SubtipoConfig = { label: "Tipo", opciones: ["Presencial", "Online"] }
+
+export const SUBTIPOS: Record<string, SubtipoConfig> = {
+  propios: { label: "Tipo", opciones: ["Cocktails", "Viajes", "Inauguración de oficina"] },
+  talleres: {
+    label: "Localidad",
+    opciones: [
+      "Bahía Blanca", "Buenos Aires", "Charata", "Córdoba", "Entre Ríos",
+      "Necochea", "Río Cuarto", "Tucumán", "Villa María",
+    ],
+  },
+  jjunior: MODALIDAD,
+  capacitaciones: MODALIDAD,
+}
+
+export function subtipoDeCategoria(cat: string | null | undefined): SubtipoConfig | null {
+  return (cat && SUBTIPOS[cat]) || null
+}
+
+// Filtro extra que aparece solo dentro de cada categoría de la barra lateral.
+// "cats" filtra por la categoría guardada; "subtipo" por el campo subtipo.
+export interface FiltroCategoria {
+  label: string
+  fuente: "cats" | "subtipo"
+  opciones: { value: string; label: string }[]
+}
+
+export function filtroDeNav(id: string): FiltroCategoria | null {
+  if (id === "charlas") {
+    return {
+      label: "Tipo",
+      fuente: "cats",
+      opciones: [
+        { value: "charlas", label: "En congresos" },
+        { value: "charlas-clientes", label: "Solicitadas por clientes" },
+      ],
+    }
+  }
+  const sub = SUBTIPOS[id]
+  if (!sub) return null
+  return { label: sub.label, fuente: "subtipo", opciones: sub.opciones.map((o) => ({ value: o, label: o })) }
+}
 
 // ── Opciones de participación ──────────────────────────────────────────────
 export const PARTICIPACION_OPCIONES = [
@@ -433,6 +489,7 @@ export const CATEGORIAS_FORM: CategoriaForm[] = [
   { value: "jsenior", label: "Jornadas Senior" },
   { value: "capacitaciones", label: "Capacitaciones especiales" },
   { value: "charlas-clientes", label: "Charlas de mercado" },
+  { value: "propios", label: "Eventos propios" },
   { value: "internos", label: "Eventos internos" },
   { value: "institucionales", label: "Eventos institucionales" },
 ]

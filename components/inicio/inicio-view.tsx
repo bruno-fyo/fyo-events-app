@@ -3,9 +3,10 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Check, ChevronDown, LifeBuoy, Mail } from "lucide-react"
 import type { Evento } from "@/lib/eventos-data"
-import { deriveInicioStats, diaDeEvento } from "@/lib/eventos-data"
+import { cumpleFiltroCategoria, deriveInicioStats, diaDeEvento } from "@/lib/eventos-data"
 import {
   catMeta,
+  filtroDeNav,
   estadoMeta,
   mesesDeEjercicio,
   EJERCICIOS,
@@ -83,6 +84,7 @@ function AyudaCard() {
 
 export function InicioView({
   marca,
+  navId,
   eventos,
   showBanner,
   titulo,
@@ -90,6 +92,7 @@ export function InicioView({
   onOpenEvento,
 }: {
   marca: "fyo" | "amauta"
+  navId: string
   eventos: Evento[]
   showBanner: boolean
   titulo: string
@@ -111,6 +114,9 @@ export function InicioView({
     showBanner ? lineasPorDefecto(marca) : TODAS_LAS_LINEAS,
   )
 
+  const filtroCat = filtroDeNav(navId)
+  const [valorCat, setValorCat] = useState<string>("all")
+
   const meses = useMemo(() => mesesDeEjercicio(ejercicio), [ejercicio])
   const hoyMes = mesActual()
 
@@ -130,9 +136,10 @@ export function InicioView({
             (mes === MES_DESDE_ACTUAL ? !e.mes || e.mes >= hoyMes : e.mes === mes)) &&
           (estado === "all" || e.estado === estado) &&
           (lineas.length === TODAS_LAS_LINEAS.length ||
-            [...lineasDeEvento(e)].some((l) => lineas.includes(l))),
+            [...lineasDeEvento(e)].some((l) => lineas.includes(l))) &&
+          (!filtroCat || valorCat === "all" || cumpleFiltroCategoria(e, filtroCat, valorCat)),
       ),
-    [delEjercicio, mes, estado, lineas, hoyMes, showBanner],
+    [delEjercicio, mes, estado, lineas, hoyMes, showBanner, filtroCat, valorCat],
   )
 
   const estadoOpciones = ESTADO_CODES
@@ -242,6 +249,17 @@ export function InicioView({
             </option>
           ))}
         </FiltroSelect>
+
+        {filtroCat && (
+          <FiltroSelect label={filtroCat.label} value={valorCat} onChange={setValorCat}>
+            <option value="all">Todos</option>
+            {filtroCat.opciones.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </FiltroSelect>
+        )}
 
         <FiltroLineas value={lineas} onChange={setLineas} />
       </div>
