@@ -73,6 +73,8 @@ export const eventos = pgTable("eventos", {
   primaryCat: text("primary_cat").notNull().default(""),
   descripcion: text("descripcion").notNull().default(""),
   propuesta: text("propuesta").notNull().default(""),
+  propuestaAmauta: text("propuesta_amauta").notNull().default(""),
+  empresas: jsonb("empresas").$type<string[]>().notNull().default([]),
   perfilAsistentes: text("perfil_asistentes").notNull().default(""),
   auspiciantes: text("auspiciantes").notNull().default(""),
 

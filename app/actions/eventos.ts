@@ -72,6 +72,9 @@ function rowToEvento(row: EventoRow): Evento {
     primaryCat: row.primaryCat,
     descripcion: row.descripcion,
     propuesta: row.propuesta,
+    // Hasta que se corra el script 005 estas columnas no existen: quedan vacías.
+    propuestaAmauta: row.propuestaAmauta ?? "",
+    empresas: Array.isArray(row.empresas) ? row.empresas : [],
     perfilAsistentes: row.perfilAsistentes,
     auspiciantes: row.auspiciantes,
     contacto: row.contacto ?? { nombre: "", email: "" },
@@ -233,10 +236,16 @@ function parseForm(formData: FormData) {
     costoDetalle: { directos, indirectos },
     web: get("web"),
     estado: get("estado") || "planned",
-    cats: get("primaryCat") ? [get("primaryCat")] : [],
+    cats: (() => {
+      const lista = splitList(get("cats"))
+      if (lista.length > 0) return lista
+      return get("primaryCat") ? [get("primaryCat")] : []
+    })(),
     primaryCat: get("primaryCat"),
     descripcion: get("descripcion"),
     propuesta: get("propuesta"),
+    propuestaAmauta: get("propuestaAmauta"),
+    empresas: splitList(get("empresas")).filter((x) => x === "fyo" || x === "amauta"),
     perfilAsistentes: get("perfilAsistentes"),
     auspiciantes: get("auspiciantes"),
     // Solo los webinars envían el campo: así el resto de los eventos se guarda
@@ -253,7 +262,34 @@ function parseForm(formData: FormData) {
   }
 }
 
-type ResultadoAccion = { ok: boolean; error?: string }
+type ResultadoAccion = { ok: boolean; error?: string; aviso?: string }
+type DatosEvento = ReturnType<typeof parseForm>
+
+// Si la base todavía no tiene las columnas del script 005, se guarda sin ellas.
+// En eventos solo de Amauta la participación va a `propuesta` para no perderla.
+const AVISO_SIN_COLUMNAS =
+  "Guardado. Falta correr el script 005 en la base para guardar la empresa y la participación de Amauta por separado."
+
+function faltanColumnasNuevas(msg: string) {
+  return /empresas|propuesta_amauta/i.test(msg)
+}
+
+function sinColumnasNuevas(data: DatosEvento) {
+  const { empresas, propuestaAmauta, ...resto } = data
+  if (empresas.length > 0 && !empresas.includes("fyo") && propuestaAmauta) {
+    resto.propuesta = propuestaAmauta
+  }
+  return resto
+}
+
+function normalizar(s: string) {
+  return s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim()
+}
 
 export async function createEvento(formData: FormData): Promise<ResultadoAccion> {
   if (!(await puedeAdministrar())) return SIN_PERMISO
@@ -262,10 +298,34 @@ export async function createEvento(formData: FormData): Promise<ResultadoAccion>
 
   if (!data.primaryCat && data.cats.length > 0) data.primaryCat = data.cats[0]
 
+  // fyo y Amauta comparten la base: un mismo evento se carga una sola vez.
+  const existentes = await leerEventos()
+  const duplicado = existentes.find(
+    (e) =>
+      normalizar(e.nombre) === normalizar(data.nombre) &&
+      (e.fechaInicio ?? "") === (data.fechaInicio ?? ""),
+  )
+  if (duplicado) {
+    return {
+      ok: false,
+      error: `"${duplicado.nombre}" ya está cargado para esa fecha. Editalo y marcá las dos empresas en lugar de crearlo de nuevo.`,
+    }
+  }
+
   if (usaSupabaseRest && supabaseAdmin) {
-    const { error } = await supabaseAdmin
+    let { error } = await supabaseAdmin
       .from("eventos")
       .insert(toSnakeRow(data))
+    if (error && faltanColumnasNuevas(error.message)) {
+      ;({ error } = await supabaseAdmin
+        .from("eventos")
+        .insert(toSnakeRow(sinColumnasNuevas(data))))
+      if (!error) {
+        revalidatePath("/")
+        revalidatePath("/admin")
+        return { ok: true, aviso: AVISO_SIN_COLUMNAS }
+      }
+    }
     if (error) return { ok: false, error: error.message }
   } else {
     await db.insert(eventosTable).values(data)
@@ -285,10 +345,22 @@ export async function updateEvento(
   if (!data.primaryCat && data.cats.length > 0) data.primaryCat = data.cats[0]
 
   if (usaSupabaseRest && supabaseAdmin) {
-    const { error } = await supabaseAdmin
+    const updatedAt = new Date().toISOString()
+    let { error } = await supabaseAdmin
       .from("eventos")
-      .update(toSnakeRow({ ...data, updatedAt: new Date().toISOString() }))
+      .update(toSnakeRow({ ...data, updatedAt }))
       .eq("id", id)
+    if (error && faltanColumnasNuevas(error.message)) {
+      ;({ error } = await supabaseAdmin
+        .from("eventos")
+        .update(toSnakeRow({ ...sinColumnasNuevas(data), updatedAt }))
+        .eq("id", id))
+      if (!error) {
+        revalidatePath("/")
+        revalidatePath("/admin")
+        return { ok: true, aviso: AVISO_SIN_COLUMNAS }
+      }
+    }
     if (error) return { ok: false, error: error.message }
   } else {
     await db

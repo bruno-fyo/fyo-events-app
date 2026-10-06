@@ -4,7 +4,7 @@
 // ──────────────────────────────────────────────────────────────────────────
 
 import type { EstadoCode } from "@/lib/constants"
-import { EJERCICIOS } from "@/lib/constants"
+import { EJERCICIOS, empresasDeEvento } from "@/lib/constants"
 import type { Contacto, CostoDetalle, Lead, DiaEvento } from "@/lib/db/schema"
 
 export type { EstadoCode, Contacto, CostoDetalle, Lead, DiaEvento }
@@ -37,7 +37,9 @@ export interface Evento {
   cats: string[]
   primaryCat: string
   descripcion: string
-  propuesta: string
+  propuesta: string // participación de fyo
+  propuestaAmauta: string // participación de Amauta
+  empresas: string[] // "fyo" | "amauta" (vacío = se deduce de la categoría)
   perfilAsistentes: string
   auspiciantes: string
   contacto: Contacto
@@ -76,6 +78,14 @@ export interface Metricas {
 // Ejercicio de costos efectivo del evento (cae al ejercicio de la fecha si no se cargó).
 export function ejercicioDeCostos(e: Evento): string {
   return e.ejercicioCostos || e.ejercicio
+}
+
+// Texto de participación según la empresa que mira el evento. Los eventos
+// viejos solo de Amauta tienen su participación en `propuesta`.
+export function participacionDe(e: Evento, marca: "fyo" | "amauta"): string {
+  if (marca === "fyo") return e.propuesta
+  if (e.propuestaAmauta) return e.propuestaAmauta
+  return empresasDeEvento(e).includes("fyo") ? "" : e.propuesta
 }
 
 // Día del mes a partir de fechaInicio (para los chips del calendario)

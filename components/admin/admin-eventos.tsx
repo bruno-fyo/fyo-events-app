@@ -1,8 +1,8 @@
 "use client"
 
-import { useTransition } from "react"
+import { useState, useTransition } from "react"
 import { toast } from "sonner"
-import { Plus, Pencil, Trash2 } from "lucide-react"
+import { ChevronDown, Plus, Pencil, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
   AlertDialog,
@@ -19,7 +19,14 @@ import { EventoFormDialog } from "@/components/admin/evento-form-dialog"
 
 type Marca = "fyo" | "amauta"
 import { type Evento } from "@/lib/eventos-data"
-import { estadoMeta, CATEGORIAS, catMeta } from "@/lib/constants"
+import {
+  estadoMeta,
+  catMeta,
+  CATEGORIAS_FORM,
+  EJERCICIOS,
+  grupoDeCategoria,
+  periodoActual,
+} from "@/lib/constants"
 import { formatARS } from "@/lib/format"
 import { deleteEvento } from "@/app/actions/eventos"
 
@@ -129,6 +136,8 @@ function CategoriaCard({
   eventos,
   nombresSugeridos,
   marca,
+  abierta,
+  onToggle,
 }: {
   catKey: string
   label: string
@@ -136,26 +145,40 @@ function CategoriaCard({
   eventos: Evento[]
   nombresSugeridos: string[]
   marca: Marca
+  abierta: boolean
+  onToggle: () => void
 }) {
+  const panelId = `cat-panel-${catKey || "sin"}`
   return (
     <section className="overflow-hidden rounded-xl border border-border/60 bg-card">
       <header
-        className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 px-4 py-3"
-        style={{ borderLeft: `4px solid ${color}` }}
+        className={`flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 ${
+          abierta ? "border-b border-border/60" : ""
+        }`}
       >
-        <div className="flex items-center gap-2.5">
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={abierta}
+          aria-controls={panelId}
+          className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md py-1 text-left"
+        >
+          <ChevronDown
+            className={`size-4 shrink-0 text-fyo-gray transition-transform ${abierta ? "" : "-rotate-90"}`}
+            aria-hidden="true"
+          />
           <span
-            className="size-2.5 rounded-full"
+            className="size-2.5 shrink-0 rounded-full"
             style={{ backgroundColor: color }}
             aria-hidden="true"
           />
-          <h3 className="font-heading text-sm font-semibold text-foreground">
+          <h3 className="truncate font-heading text-sm font-semibold text-foreground">
             {label}
           </h3>
           <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-fyo-gray">
             {eventos.length}
           </span>
-        </div>
+        </button>
         <EventoFormDialog
           mode="create"
           defaultCat={catKey || undefined}
@@ -173,34 +196,45 @@ function CategoriaCard({
           }
         />
       </header>
-      {eventos.length > 0 ? (
-        <div className="divide-y divide-border/60">
-          {eventos.map((e) => (
-            <EventoRow key={e.id} evento={e} nombresSugeridos={nombresSugeridos} marca={marca} />
-          ))}
+      {abierta && (
+        <div id={panelId}>
+          {eventos.length > 0 ? (
+            <div className="divide-y divide-border/60">
+              {eventos.map((e) => (
+                <EventoRow key={e.id} evento={e} nombresSugeridos={nombresSugeridos} marca={marca} />
+              ))}
+            </div>
+          ) : (
+            <p className="px-4 py-4 text-sm text-fyo-gray">
+              Sin eventos en esta categoría para el ejercicio elegido.
+            </p>
+          )}
         </div>
-      ) : (
-        <p className="px-4 py-4 text-sm text-fyo-gray">
-          Sin eventos en esta categoría todavía.
-        </p>
       )}
     </section>
   )
 }
 
 export function AdminEventos({ eventos, marca = "fyo" }: { eventos: Evento[]; marca?: Marca }) {
-  // Agrupamos por categoría principal, respetando el orden de CATEGORIAS.
+  const [ejercicio, setEjercicio] = useState<string>(() => periodoActual().ejercicio)
+  const [abiertas, setAbiertas] = useState<string[]>([])
+
+  const delEjercicio =
+    ejercicio === "todos" ? eventos : eventos.filter((e) => e.ejercicio === ejercicio)
+
+  // Agrupamos por las 9 categorías principales (Eventos del sector reúne fyo y Amauta).
   const grupos = new Map<string, Evento[]>()
-  for (const e of eventos) {
-    const key = e.primaryCat || "__sin__"
+  for (const e of delEjercicio) {
+    const key = grupoDeCategoria(e.primaryCat) || "__sin__"
     const arr = grupos.get(key) ?? []
     arr.push(e)
     grupos.set(key, arr)
   }
-
-  // Orden: categorías conocidas primero (según CATEGORIAS), luego "Sin categoría".
-  const catKeysConEventos = Object.keys(CATEGORIAS).filter((k) => grupos.has(k))
   const sinCat = grupos.get("__sin__") ?? []
+
+  function toggle(key: string) {
+    setAbiertas((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]))
+  }
 
   // Nombres ya usados (sin repetir), para autocompletar al crear/editar.
   const nombresSugeridos = Array.from(
@@ -212,13 +246,29 @@ export function AdminEventos({ eventos, marca = "fyo" }: { eventos: Evento[]; ma
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="font-heading text-lg font-semibold text-foreground">
-            Eventos ({eventos.length})
+            Eventos ({delEjercicio.length})
           </h2>
           <p className="text-sm text-fyo-gray">
-            Segmentados por categoría. Cada recuadro tiene su botón para agregar
-            un evento; se ordenan solos por fecha.
+            Abrí una categoría para ver y editar sus eventos.
           </p>
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <label htmlFor="admin-ejercicio" className="sr-only">
+            Ejercicio
+          </label>
+          <select
+            id="admin-ejercicio"
+            value={ejercicio}
+            onChange={(e) => setEjercicio(e.target.value)}
+            className="h-9 rounded-lg border border-input bg-background px-3 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 [&>option]:bg-popover [&>option]:text-popover-foreground"
+          >
+            {EJERCICIOS.map((ej) => (
+              <option key={ej} value={ej}>
+                {`Ejercicio ${ej}`}
+              </option>
+            ))}
+            <option value="todos">Todos los ejercicios</option>
+          </select>
         <EventoFormDialog
           mode="create"
           nombresSugeridos={nombresSugeridos}
@@ -230,20 +280,23 @@ export function AdminEventos({ eventos, marca = "fyo" }: { eventos: Evento[]; ma
             </Button>
           }
         />
+        </div>
       </div>
 
-      <div className="flex flex-col gap-4">
-        {catKeysConEventos.map((k) => {
-          const meta = catMeta(k)
+      <div className="flex flex-col gap-3">
+        {CATEGORIAS_FORM.map((c) => {
+          const defaultCat = c.subs?.[0]?.key ?? c.value
           return (
             <CategoriaCard
-              key={k}
-              catKey={k}
-              label={meta.label}
-              color={meta.main}
-              eventos={grupos.get(k) ?? []}
+              key={c.value}
+              catKey={defaultCat}
+              label={c.label}
+              color={catMeta(defaultCat).main}
+              eventos={grupos.get(c.value) ?? []}
               nombresSugeridos={nombresSugeridos}
               marca={marca}
+              abierta={abiertas.includes(c.value)}
+              onToggle={() => toggle(c.value)}
             />
           )
         })}
@@ -254,7 +307,9 @@ export function AdminEventos({ eventos, marca = "fyo" }: { eventos: Evento[]; ma
             color={catMeta(null).main}
             eventos={sinCat}
             nombresSugeridos={nombresSugeridos}
-              marca={marca}
+            marca={marca}
+            abierta={abiertas.includes("__sin__")}
+            onToggle={() => toggle("__sin__")}
           />
         )}
       </div>

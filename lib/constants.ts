@@ -121,10 +121,21 @@ const LINEA_POR_CATEGORIA: Record<string, LineaServicio> = {
 }
 
 // Todo lo que no es fyoFoods, fyoCapital ni Amauta pertenece a Granos.
-export function lineasDeEvento(e: { primaryCat: string; cats: string[] }): Set<LineaServicio> {
+export function lineasDeEvento(e: {
+  primaryCat: string
+  cats: string[]
+  empresas?: string[] | null
+}): Set<LineaServicio> {
   const cats = [e.primaryCat, ...e.cats].filter(Boolean)
-  if (cats.length === 0) return new Set(["granos"])
-  return new Set(cats.map((c) => LINEA_POR_CATEGORIA[c] ?? "granos"))
+  const out = new Set<LineaServicio>(
+    cats.length === 0 ? ["granos"] : cats.map((c) => LINEA_POR_CATEGORIA[c] ?? "granos"),
+  )
+  // Un evento compartido (o solo de Amauta) cargado en otra categoría también es de Amauta.
+  if (e.empresas?.includes("amauta")) out.add("amauta")
+  if (e.empresas && e.empresas.length > 0 && !e.empresas.includes("fyo") && cats.some((c) => c !== "amauta")) {
+    out.delete("granos")
+  }
+  return out
 }
 
 export function lineasPorDefecto(marca: "fyo" | "amauta"): LineaServicio[] {
@@ -349,6 +360,80 @@ export function esWebinar(e: { primaryCat: string; cats: string[] }): boolean {
 
 export function esJornada(e: { primaryCat: string; cats: string[] }): boolean {
   return [e.primaryCat, ...e.cats].some((c) => c === "jjunior" || c === "jsenior")
+}
+
+// ── Empresas que participan de un evento (fyo / Amauta / ambas) ───────────
+export type Empresa = "fyo" | "amauta"
+
+export const EMPRESAS: { value: Empresa; label: string }[] = [
+  { value: "fyo", label: "fyo" },
+  { value: "amauta", label: "Amauta" },
+]
+
+// Si la columna `empresas` aún no está cargada, se deduce de la categoría.
+export function empresasDeEvento(e: {
+  primaryCat: string
+  cats: string[]
+  empresas?: string[] | null
+}): Empresa[] {
+  const guardadas = (e.empresas ?? []).filter(
+    (x): x is Empresa => x === "fyo" || x === "amauta",
+  )
+  if (guardadas.length > 0) return guardadas
+  const cats = [e.primaryCat, ...e.cats].filter(Boolean)
+  const out: Empresa[] = []
+  if (cats.length === 0 || cats.some((c) => c !== "amauta")) out.push("fyo")
+  if (cats.includes("amauta")) out.push("amauta")
+  return out
+}
+
+// ── Categorías del panel de administración ────────────────────────────────
+// Las 9 categorías principales. "Eventos del sector" y "Webinars" tienen un
+// tipo que se guarda con la misma key de siempre (sector, fyofoods,
+// webinars-mercado…), así la barra lateral y los filtros siguen funcionando.
+export interface CategoriaForm {
+  value: string
+  label: string
+  subs?: { key: string; label: string }[]
+}
+
+export const CATEGORIAS_FORM: CategoriaForm[] = [
+  {
+    value: "sector",
+    label: "Eventos del sector",
+    subs: [
+      { key: "sector", label: "Granos" },
+      { key: "fyofoods", label: "fyoFoods" },
+      { key: "fyocapital", label: "fyoCapital" },
+      { key: "charlas", label: "Charlas en el marco del congreso" },
+    ],
+  },
+  {
+    value: "webinars",
+    label: "Webinars",
+    subs: [
+      { key: "webinars-mercado", label: "Análisis de Mercado" },
+      { key: "webinars-capital", label: "fyoCapital" },
+      { key: "webinars-foods", label: "fyoFoods" },
+    ],
+  },
+  { value: "talleres", label: "Talleres" },
+  { value: "jjunior", label: "Jornadas Junior" },
+  { value: "jsenior", label: "Jornadas Senior" },
+  { value: "capacitaciones", label: "Capacitaciones especiales" },
+  { value: "charlas-clientes", label: "Charlas de mercado" },
+  { value: "internos", label: "Eventos internos" },
+  { value: "institucionales", label: "Eventos institucionales" },
+]
+
+// Categoría del panel a la que pertenece una key guardada ("fyofoods" → "sector").
+export function grupoDeCategoria(key: string | null | undefined): string {
+  if (!key) return ""
+  if (key === "amauta") return "sector"
+  const g = CATEGORIAS_FORM.find(
+    (c) => c.value === key || c.subs?.some((s) => s.key === key),
+  )
+  return g?.value ?? ""
 }
 
 // ── Ejercicios y meses ─────────────────────────────────────────────────────

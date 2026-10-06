@@ -3,7 +3,7 @@
 import Image from "next/image"
 import { Dialog, DialogContent, DialogClose } from "@/components/ui/dialog"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
-import type { Evento } from "@/lib/eventos-data"
+import { participacionDe, type Evento } from "@/lib/eventos-data"
 import {
   catMeta,
   estadoMeta,
@@ -232,9 +232,9 @@ export function EventoModal({
             {/* 2. PROPUESTA */}
             <TabsContent value="propuesta" className="flex flex-col gap-5">
               <Field titulo={labelParticipacion}>
-                {evento.propuesta ? (
+                {participacionDe(evento, marca) ? (
                   <p className="rounded-lg bg-muted p-3 text-sm leading-relaxed text-foreground">
-                    {evento.propuesta}
+                    {participacionDe(evento, marca)}
                   </p>
                 ) : (
                   <Locked mensaje="Sin información cargada aún" lines={2} />

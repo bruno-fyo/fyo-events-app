@@ -20,7 +20,11 @@ import { Check, ChevronDown, Plus, Trash2 } from "lucide-react"
 import type { Evento, DiaEvento } from "@/lib/eventos-data"
 import { createEvento, updateEvento } from "@/app/actions/eventos"
 import {
-  CATEGORIAS,
+  CATEGORIAS_FORM,
+  EMPRESAS,
+  empresasDeEvento,
+  grupoDeCategoria,
+  type Empresa,
   ESTADO_META,
   ESTADO_CODES,
   PARTICIPACION_OPCIONES,
@@ -100,11 +104,47 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
     evento?.ejercicioCostos || evento?.ejercicio || "25-26",
   )
 
-  // Categoría principal (controla qué líneas de costo se muestran)
-  const [primaryCat, setPrimaryCat] = useState<string>(
-    evento?.primaryCat ?? defaultCat ?? "",
+  // Empresas que participan: un mismo evento se carga una sola vez para fyo y Amauta.
+  const [empresas, setEmpresas] = useState<Empresa[]>(() =>
+    evento ? empresasDeEvento(evento) : [marca],
   )
+  function toggleEmpresa(emp: Empresa) {
+    setEmpresas((prev) =>
+      prev.includes(emp)
+        ? prev.length > 1
+          ? prev.filter((x) => x !== emp)
+          : prev
+        : [...prev, emp],
+    )
+  }
+  const conFyo = empresas.includes("fyo")
+  const conAmauta = empresas.includes("amauta")
+
+  // Categoría principal (9 opciones) + tipo para "Eventos del sector" y "Webinars".
+  const catInicial = evento?.primaryCat ?? defaultCat ?? ""
+  const [grupo, setGrupo] = useState<string>(() => grupoDeCategoria(catInicial))
+  const [sub, setSub] = useState<string>(() => {
+    if (catInicial === "amauta") {
+      return evento?.cats.find((c) => c !== "amauta" && grupoDeCategoria(c) === "sector") ?? "sector"
+    }
+    return catInicial
+  })
+  const grupoMeta = CATEGORIAS_FORM.find((c) => c.value === grupo)
+  const subs = grupoMeta?.subs ?? []
+  const subValido = subs.some((s) => s.key === sub) ? sub : (subs[0]?.key ?? "")
+
+  // Key que se guarda (la usan la barra lateral, los filtros y la agenda).
+  let primaryCat = grupo
+  if (subs.length > 0) primaryCat = subValido
+  if (grupo === "sector" && !conFyo) primaryCat = "amauta"
+  const cats =
+    grupo === "sector" && conFyo && conAmauta ? [primaryCat, "amauta"] : primaryCat ? [primaryCat] : []
   const scheme = costScheme(primaryCat)
+
+  // Participación de Amauta: los eventos viejos solo de Amauta la tienen en `propuesta`.
+  const propuestaAmautaInicial =
+    evento?.propuestaAmauta ||
+    (evento && !empresasDeEvento(evento).includes("fyo") ? evento.propuesta : "")
 
   // Contacto responsable (lista fija)
   const [contacto, setContacto] = useState({
@@ -121,15 +161,24 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
   const [indirectos, setIndirectos] = useState<Record<string, number>>(
     () => ({ ...(evento?.costoDetalle?.indirectos ?? {}) }),
   )
+  // Líneas de costo agregadas al evento (las que tienen monto arrancan agregadas).
+  const [dirSel, setDirSel] = useState<string[]>(() =>
+    Object.entries(evento?.costoDetalle?.directos ?? {})
+      .filter(([, v]) => Number(v) > 0)
+      .map(([k]) => k),
+  )
+  const [indSel, setIndSel] = useState<string[]>(() =>
+    Object.entries(evento?.costoDetalle?.indirectos ?? {})
+      .filter(([, v]) => Number(v) > 0)
+      .map(([k]) => k),
+  )
   // Los totales suman solo las líneas visibles del esquema de la categoría.
-  const totalDirectos = scheme.directos.reduce(
-    (a, it) => a + (directos[it.key] || 0),
-    0,
-  )
-  const totalIndirectos = scheme.indirectos.reduce(
-    (a, it) => a + (indirectos[it.key] || 0),
-    0,
-  )
+  const totalDirectos = scheme.directos
+    .filter((it) => dirSel.includes(it.key))
+    .reduce((a, it) => a + (directos[it.key] || 0), 0)
+  const totalIndirectos = scheme.indirectos
+    .filter((it) => indSel.includes(it.key))
+    .reduce((a, it) => a + (indirectos[it.key] || 0), 0)
   const totalEvento = totalDirectos + totalIndirectos
 
   function togglePart(op: string) {
@@ -152,18 +201,14 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
           ? await createEvento(formData)
           : await updateEvento(evento!.id, formData)
       if (res?.ok) {
-        toast.success(
-          mode === "create" ? "Evento creado." : "Evento actualizado.",
-        )
+        if (res.aviso) toast.warning(res.aviso)
+        else toast.success(mode === "create" ? "Evento creado." : "Evento actualizado.")
         setOpen(false)
       } else {
         toast.error(res?.error ?? "Ocurrió un error.")
       }
     })
   }
-
-  // "webinars" genérico no está en la barra lateral: se oculta del desplegable.
-  const catKeys = Object.keys(CATEGORIAS).filter((k) => k !== "webinars")
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -188,6 +233,46 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
           <input type="hidden" name="ejercicioCostos" value={ejercicioCostos} />
           {/* Fallback: conserva el total previo si aún no se cargó el detalle */}
           <input type="hidden" name="costoTotalPrev" value={evento?.costoTotal ?? 0} />
+          <input type="hidden" name="empresas" value={empresas.join(", ")} />
+          <input type="hidden" name="primaryCat" value={primaryCat} />
+          <input type="hidden" name="cats" value={cats.join(", ")} />
+
+          {/* ── Empresa ── */}
+          <fieldset className="flex flex-col gap-2">
+            <legend className="mb-1 text-xs font-semibold uppercase tracking-wide text-fyo">
+              Empresa
+            </legend>
+            <div className="flex flex-wrap gap-2">
+              {EMPRESAS.map((emp) => {
+                const on = empresas.includes(emp.value)
+                return (
+                  <button
+                    key={emp.value}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => toggleEmpresa(emp.value)}
+                    className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors ${
+                      on
+                        ? "border-fyo bg-fyo text-white"
+                        : "border-input text-foreground hover:bg-muted"
+                    }`}
+                  >
+                    <span
+                      className={`flex size-4 items-center justify-center rounded border ${
+                        on ? "border-white" : "border-input"
+                      }`}
+                    >
+                      {on && <Check className="size-3" />}
+                    </span>
+                    {emp.label}
+                  </button>
+                )
+              })}
+            </div>
+            <span className="text-xs text-fyo-gray">
+              Si participan las dos empresas, marcá ambas: el evento se carga una sola vez.
+            </span>
+          </fieldset>
 
           {/* ── Datos generales ── */}
           <fieldset className="flex flex-col gap-4">
@@ -410,22 +495,42 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
             <legend className="mb-1 text-xs font-semibold uppercase tracking-wide text-fyo">
               Categoría
             </legend>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="primaryCat">Categoría principal</Label>
-              <select
-                id="primaryCat"
-                name="primaryCat"
-                value={primaryCat}
-                onChange={(e) => setPrimaryCat(e.target.value)}
-                className={selectCls}
-              >
-                <option value="">— Sin categoría —</option>
-                {catKeys.map((k) => (
-                  <option key={k} value={k}>
-                    {CATEGORIAS[k].label}
-                  </option>
-                ))}
-              </select>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="grupoCat">Categoría principal</Label>
+                <select
+                  id="grupoCat"
+                  value={grupo}
+                  onChange={(e) => setGrupo(e.target.value)}
+                  className={selectCls}
+                >
+                  <option value="">— Sin categoría —</option>
+                  {CATEGORIAS_FORM.map((c) => (
+                    <option key={c.value} value={c.value}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {subs.length > 0 && !(grupo === "sector" && !conFyo) && (
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="subCat">
+                    {grupo === "sector" ? "Línea de fyo" : "Tipo de webinar"}
+                  </Label>
+                  <select
+                    id="subCat"
+                    value={subValido}
+                    onChange={(e) => setSub(e.target.value)}
+                    className={selectCls}
+                  >
+                    {subs.map((s) => (
+                      <option key={s.key} value={s.key}>
+                        {s.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
             </div>
           </fieldset>
 
@@ -438,10 +543,9 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
               <Label htmlFor="descripcion">Descripción del evento</Label>
               <Textarea id="descripcion" name="descripcion" rows={2} defaultValue={evento?.descripcion ?? ""} />
             </div>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="propuesta">
-              {marca === "amauta" ? "Participación Amauta" : "Participación fyo"}
-            </Label>
+            {/* Los campos de la empresa no marcada se ocultan pero conservan su valor. */}
+            <div className={conFyo ? "flex flex-col gap-2" : "hidden"}>
+              <Label htmlFor="propuesta">Participación fyo</Label>
               <Textarea
                 id="propuesta"
                 name="propuesta"
@@ -452,6 +556,15 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
                     ? "En webinars: disertantes (nombre y cargo)"
                     : undefined
                 }
+              />
+            </div>
+            <div className={conAmauta ? "flex flex-col gap-2" : "hidden"}>
+              <Label htmlFor="propuestaAmauta">Participación Amauta</Label>
+              <Textarea
+                id="propuestaAmauta"
+                name="propuestaAmauta"
+                rows={2}
+                defaultValue={propuestaAmautaInicial}
               />
             </div>
             <input type="hidden" name="perfilAsistentes" value={evento?.perfilAsistentes ?? ""} />
@@ -508,30 +621,18 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
                   {formatARS(totalDirectos)}
                 </span>
               </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {scheme.directos.map((it) => (
-                  <div key={it.key} className="flex flex-col gap-1.5">
-                    <Label htmlFor={`dir_${it.key}`} className="text-xs">
-                      {it.label}
-                    </Label>
-                    <Input
-                      id={`dir_${it.key}`}
-                      name={`dir_${it.key}`}
-                      type="number"
-                      min="0"
-                      step="1"
-                      value={directos[it.key] ?? ""}
-                      placeholder="0"
-                      onChange={(e) =>
-                        setDirectos((prev) => ({
-                          ...prev,
-                          [it.key]: Math.max(0, Math.round(Number(e.target.value) || 0)),
-                        }))
-                      }
-                    />
-                  </div>
-                ))}
-              </div>
+              <CostoLineas
+                prefijo="dir"
+                items={scheme.directos}
+                seleccionados={dirSel}
+                valores={directos}
+                onAgregar={(k) => setDirSel((p) => [...p, k])}
+                onQuitar={(k) => {
+                  setDirSel((p) => p.filter((x) => x !== k))
+                  setDirectos((p) => ({ ...p, [k]: 0 }))
+                }}
+                onCambiar={(k, v) => setDirectos((p) => ({ ...p, [k]: v }))}
+              />
             </div>
 
             {/* Costos Indirectos — solo para esquemas que los usan */}
@@ -545,30 +646,18 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
                   {formatARS(totalIndirectos)}
                 </span>
               </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {scheme.indirectos.map((it) => (
-                  <div key={it.key} className="flex flex-col gap-1.5">
-                    <Label htmlFor={`ind_${it.key}`} className="text-xs">
-                      {it.label}
-                    </Label>
-                    <Input
-                      id={`ind_${it.key}`}
-                      name={`ind_${it.key}`}
-                      type="number"
-                      min="0"
-                      step="1"
-                      value={indirectos[it.key] ?? ""}
-                      placeholder="0"
-                      onChange={(e) =>
-                        setIndirectos((prev) => ({
-                          ...prev,
-                          [it.key]: Math.max(0, Math.round(Number(e.target.value) || 0)),
-                        }))
-                      }
-                    />
-                  </div>
-                ))}
-              </div>
+              <CostoLineas
+                prefijo="ind"
+                items={scheme.indirectos}
+                seleccionados={indSel}
+                valores={indirectos}
+                onAgregar={(k) => setIndSel((p) => [...p, k])}
+                onQuitar={(k) => {
+                  setIndSel((p) => p.filter((x) => x !== k))
+                  setIndirectos((p) => ({ ...p, [k]: 0 }))
+                }}
+                onCambiar={(k, v) => setIndirectos((p) => ({ ...p, [k]: v }))}
+              />
             </div>
             )}
 
@@ -639,5 +728,78 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
         </form>
       </DialogContent>
     </Dialog>
+  )
+}
+
+// Desplegable para sumar líneas de costo + lista de las agregadas con su monto.
+function CostoLineas({
+  prefijo,
+  items,
+  seleccionados,
+  valores,
+  onAgregar,
+  onQuitar,
+  onCambiar,
+}: {
+  prefijo: "dir" | "ind"
+  items: { key: string; label: string }[]
+  seleccionados: string[]
+  valores: Record<string, number>
+  onAgregar: (key: string) => void
+  onQuitar: (key: string) => void
+  onCambiar: (key: string, valor: number) => void
+}) {
+  const agregados = items.filter((it) => seleccionados.includes(it.key))
+  const disponibles = items.filter((it) => !seleccionados.includes(it.key))
+
+  return (
+    <div className="flex flex-col gap-2">
+      {agregados.length === 0 && (
+        <p className="text-xs text-fyo-gray">Todavía no agregaste costos.</p>
+      )}
+      {agregados.map((it) => (
+        <div key={it.key} className="flex items-center gap-2">
+          <Label htmlFor={`${prefijo}_${it.key}`} className="min-w-0 flex-1 text-sm">
+            {it.label}
+          </Label>
+          <Input
+            id={`${prefijo}_${it.key}`}
+            name={`${prefijo}_${it.key}`}
+            type="number"
+            min="0"
+            step="1"
+            value={valores[it.key] || ""}
+            placeholder="0"
+            className="w-36 tabular-nums"
+            onChange={(e) =>
+              onCambiar(it.key, Math.max(0, Math.round(Number(e.target.value) || 0)))
+            }
+          />
+          <button
+            type="button"
+            onClick={() => onQuitar(it.key)}
+            className="flex h-9 items-center justify-center rounded-lg border border-border px-2.5 text-fyo-gray transition-colors hover:border-rose-300 hover:text-rose-600"
+            aria-label={`Quitar ${it.label}`}
+          >
+            <Trash2 className="size-4" />
+          </button>
+        </div>
+      ))}
+      {disponibles.length > 0 && (
+        <select
+          value=""
+          onChange={(e) => e.target.value && onAgregar(e.target.value)}
+          className={`${selectCls} border-dashed text-fyo`}
+          aria-label="Agregar costo"
+        >
+          <option value="">+ Agregar costo…</option>
+          {disponibles.map((it) => (
+            <option key={it.key} value={it.key}>
+              {it.label}
+            </option>
+          ))}
+        </select>
+      )}
+    </div>
   )
 }
