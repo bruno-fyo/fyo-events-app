@@ -88,6 +88,10 @@ export const eventos = pgTable("eventos", {
     .$type<Contacto>()
     .notNull()
     .default({ nombre: "", email: "" }),
+  contactoAmauta: jsonb("contacto_amauta")
+    .$type<Contacto>()
+    .notNull()
+    .default({ nombre: "", email: "" }),
   outlookLink: text("outlook_link").notNull().default(""),
   formsLink: text("forms_link").notNull().default(""),
   spLink: text("sp_link").notNull().default(""),

@@ -87,6 +87,8 @@ function rowToEvento(row: EventoRow): Evento {
     perfilAsistentes: row.perfilAsistentes,
     auspiciantes: row.auspiciantes,
     contacto: row.contacto ?? { nombre: "", email: "" },
+    // Hasta que se corra el script 008 la columna no existe: queda vacía.
+    contactoAmauta: row.contactoAmauta ?? { nombre: "", email: "" },
     outlookLink: row.outlookLink,
     formsLink: row.formsLink,
     spLink: row.spLink,
@@ -278,6 +280,11 @@ function parseForm(formData: FormData) {
       email: get("contactoEmail"),
       cargo: get("contactoCargo"),
     },
+    contactoAmauta: {
+      nombre: get("contactoAmautaNombre"),
+      email: get("contactoAmautaEmail"),
+      cargo: get("contactoAmautaCargo"),
+    },
     outlookLink: get("outlookLink"),
     formsLink: get("formsLink"),
     spLink: get("spLink"),
@@ -291,19 +298,28 @@ type DatosEvento = ReturnType<typeof parseForm>
 // Si la base todavía no tiene las columnas del script 005, se guarda sin ellas.
 // En eventos solo de Amauta la participación va a `propuesta` para no perderla.
 const AVISO_SIN_COLUMNAS =
-  "Guardado. Faltan correr los scripts 005, 006 y 007 en la base para guardar la información de Amauta y el tipo/localidad del evento."
+  "Guardado. Faltan correr los scripts 005 a 008 en la base para guardar la información de Amauta y el tipo/localidad del evento."
 
 function faltanColumnasNuevas(msg: string) {
-  return /empresas|propuesta_amauta|participacion_amauta|costo_detalle_amauta|subtipo/i.test(msg)
+  return /empresas|propuesta_amauta|participacion_amauta|costo_detalle_amauta|subtipo|contacto_amauta/i.test(msg)
 }
 
 // Sin las columnas nuevas, en eventos solo de Amauta su info va a los campos generales.
 function sinColumnasNuevas(data: DatosEvento) {
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { empresas, propuestaAmauta, participacionAmauta, costoDetalleAmauta, subtipo, ...resto } = data
+  const {
+    empresas,
+    propuestaAmauta,
+    participacionAmauta,
+    costoDetalleAmauta,
+    contactoAmauta,
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    subtipo,
+    ...resto
+  } = data
   const soloAmauta = empresas.length > 0 && !empresas.includes("fyo")
   if (soloAmauta) {
     if (propuestaAmauta) resto.propuesta = propuestaAmauta
+    if (contactoAmauta.nombre || contactoAmauta.email) resto.contacto = contactoAmauta
     resto.participacion = participacionAmauta
     resto.costoDetalle = costoDetalleAmauta
   } else {

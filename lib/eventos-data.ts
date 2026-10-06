@@ -45,7 +45,8 @@ export interface Evento {
   subtipo: string // tipo / localidad / modalidad según la categoría (ver SUBTIPOS)
   perfilAsistentes: string
   auspiciantes: string
-  contacto: Contacto
+  contacto: Contacto // responsable de fyo
+  contactoAmauta: Contacto // responsable de Amauta
   outlookLink: string
   formsLink: string
   spLink: string
@@ -98,6 +99,15 @@ export function tiposParticipacionDe(e: Evento, marca: "fyo" | "amauta"): string
   if (marca === "fyo") return soloAmauta(e) ? [] : e.participacion
   if (e.participacionAmauta.length > 0) return e.participacionAmauta
   return soloAmauta(e) ? e.participacion : []
+}
+
+// Responsable de cada empresa. Los eventos viejos solo de Amauta lo tienen en `contacto`.
+export function contactoDe(e: Evento, marca: "fyo" | "amauta"): Contacto {
+  const vacio: Contacto = { nombre: "", email: "" }
+  if (marca === "fyo") return soloAmauta(e) ? vacio : e.contacto
+  const c = e.contactoAmauta
+  if (c && (c.nombre || c.email)) return c
+  return soloAmauta(e) ? e.contacto : vacio
 }
 
 const sumar = (r: Record<string, number>) =>

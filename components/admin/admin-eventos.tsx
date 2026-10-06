@@ -84,10 +84,12 @@ function DeleteButton({ evento }: { evento: Evento }) {
 function EventoRow({
   evento,
   nombresSugeridos,
+  ubicacionesSugeridas,
   marca,
 }: {
   evento: Evento
   nombresSugeridos: string[]
+  ubicacionesSugeridas: string[]
   marca: Marca
 }) {
   const s = estadoMeta(evento.estado)
@@ -111,6 +113,7 @@ function EventoRow({
           mode="edit"
           evento={evento}
           nombresSugeridos={nombresSugeridos}
+                ubicacionesSugeridas={ubicacionesSugeridas}
               marca={marca}
           trigger={
             <Button
@@ -136,6 +139,7 @@ function CategoriaCard({
   color,
   eventos,
   nombresSugeridos,
+  ubicacionesSugeridas,
   marca,
   abierta,
   onToggle,
@@ -145,6 +149,7 @@ function CategoriaCard({
   color: string
   eventos: Evento[]
   nombresSugeridos: string[]
+  ubicacionesSugeridas: string[]
   marca: Marca
   abierta: boolean
   onToggle: () => void
@@ -184,6 +189,7 @@ function CategoriaCard({
           mode="create"
           defaultCat={catKey || undefined}
           nombresSugeridos={nombresSugeridos}
+                ubicacionesSugeridas={ubicacionesSugeridas}
               marca={marca}
           trigger={
             <Button
@@ -202,7 +208,8 @@ function CategoriaCard({
           {eventos.length > 0 ? (
             <div className="divide-y divide-border/60">
               {eventos.map((e) => (
-                <EventoRow key={e.id} evento={e} nombresSugeridos={nombresSugeridos} marca={marca} />
+                <EventoRow key={e.id} evento={e} nombresSugeridos={nombresSugeridos}
+                ubicacionesSugeridas={ubicacionesSugeridas} marca={marca} />
               ))}
             </div>
           ) : (
@@ -245,6 +252,11 @@ export function AdminEventos({ eventos, marca = "fyo" }: { eventos: Evento[]; ma
   // Nombres ya usados (sin repetir), para autocompletar al crear/editar.
   const nombresSugeridos = Array.from(
     new Set(eventos.map((e) => e.nombre).filter(Boolean)),
+  ).sort((a, b) => a.localeCompare(b))
+
+  // Lugares ya usados (sin repetir), para autocompletar la ubicación.
+  const ubicacionesSugeridas = Array.from(
+    new Set(eventos.map((e) => e.ubicacion?.trim()).filter((u): u is string => Boolean(u))),
   ).sort((a, b) => a.localeCompare(b))
 
   return (
@@ -290,6 +302,7 @@ export function AdminEventos({ eventos, marca = "fyo" }: { eventos: Evento[]; ma
         <EventoFormDialog
           mode="create"
           nombresSugeridos={nombresSugeridos}
+                ubicacionesSugeridas={ubicacionesSugeridas}
               marca={marca}
           trigger={
             <Button className="bg-fyo text-white hover:bg-fyo-dark">
@@ -312,6 +325,7 @@ export function AdminEventos({ eventos, marca = "fyo" }: { eventos: Evento[]; ma
               color={catMeta(defaultCat).main}
               eventos={grupos.get(c.value) ?? []}
               nombresSugeridos={nombresSugeridos}
+                ubicacionesSugeridas={ubicacionesSugeridas}
               marca={marca}
               abierta={abiertas.includes(c.value)}
               onToggle={() => toggle(c.value)}
@@ -325,6 +339,7 @@ export function AdminEventos({ eventos, marca = "fyo" }: { eventos: Evento[]; ma
             color={catMeta(null).main}
             eventos={sinCat}
             nombresSugeridos={nombresSugeridos}
+                ubicacionesSugeridas={ubicacionesSugeridas}
             marca={marca}
             abierta={abiertas.includes("__sin__")}
             onToggle={() => toggle("__sin__")}

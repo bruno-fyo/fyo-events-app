@@ -9,6 +9,7 @@ import {
   participacionDe,
   tiposParticipacionDe,
   costosDe,
+  contactoDe,
   tieneInfoDe,
   eventoRealizado,
   type Evento,
@@ -112,6 +113,7 @@ function EventoModalContenido({
   const tiposPart = !esWebinar ? tiposParticipacionDe(evento, vista) : []
   const tiposVisibles = PARTICIPACION_OPCIONES.filter((op) => tiposPart.includes(op))
   const costos = costosDe(evento, vista)
+  const contacto = contactoDe(evento, vista)
 
   const hasParticipacion = !!textoPart || tiposVisibles.length > 0
   const hasComunicacion = !!evento.spLink
@@ -332,31 +334,31 @@ function EventoModalContenido({
                 </Field>
               )}
 
-              <Field titulo="Contacto responsable">
-                {evento.contacto.nombre || evento.contacto.email ? (
+              <Field titulo={`Contacto responsable ${vistaLabel}`}>
+                {contacto.nombre || contacto.email ? (
                   <div className="flex items-center gap-3">
                     <span
                       className="flex size-10 items-center justify-center rounded-full text-sm font-semibold text-white"
                       style={{ backgroundColor: meta.main }}
                     >
-                      {iniciales(evento.contacto.nombre)}
+                      {iniciales(contacto.nombre)}
                     </span>
                     <div className="leading-tight">
                       <p className="text-sm font-semibold text-foreground">
-                        {evento.contacto.nombre || "—"}
+                        {contacto.nombre || "—"}
                       </p>
-                      {evento.contacto.cargo && (
+                      {contacto.cargo && (
                         <p className="text-xs text-muted-foreground">
-                          {evento.contacto.cargo}
+                          {contacto.cargo}
                         </p>
                       )}
-                      {evento.contacto.email && (
+                      {contacto.email && (
                         <a
-                          href={`mailto:${evento.contacto.email}`}
+                          href={`mailto:${contacto.email}`}
                           className="inline-flex items-center gap-1 text-xs text-fyo hover:underline"
                         >
                           <Mail className="size-3" />
-                          {evento.contacto.email}
+                          {contacto.email}
                         </a>
                       )}
                     </div>

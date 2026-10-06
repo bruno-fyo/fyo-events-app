@@ -19,6 +19,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Check, ChevronDown, Plus, Trash2 } from "lucide-react"
 import {
   costosDe,
+  contactoDe,
   tiposParticipacionDe,
   type CostoDetalle,
   type Evento,
@@ -68,6 +69,8 @@ interface Props {
   defaultCat?: string
   // Nombres de eventos ya cargados, para autocompletar y mantener consistencia.
   nombresSugeridos?: string[]
+  // Ubicaciones ya usadas, para autocompletar.
+  ubicacionesSugeridas?: string[]
   marca?: "fyo" | "amauta"
 }
 
@@ -78,7 +81,15 @@ const fieldCls =
 // para que se lean en modo oscuro y claro (evita blanco sobre blanco).
 const selectCls = `${fieldCls} [&>option]:bg-popover [&>option]:text-popover-foreground`
 
-export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSugeridos, marca = "fyo" }: Props) {
+export function EventoFormDialog({
+  mode,
+  evento,
+  trigger,
+  defaultCat,
+  nombresSugeridos,
+  ubicacionesSugeridas,
+  marca = "fyo",
+}: Props) {
   const [open, setOpen] = useState(false)
   const [isPending, startTransition] = useTransition()
 
@@ -181,13 +192,18 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
     evento?.propuestaAmauta ||
     (evento && !empresasDeEvento(evento).includes("fyo") ? evento.propuesta : "")
 
-  // Contacto responsable (lista fija)
-  const [contacto, setContacto] = useState({
-    nombre: evento?.contacto?.nombre ?? "",
-    email: evento?.contacto?.email ?? "",
-    cargo: evento?.contacto?.cargo ?? "",
-  })
-  const contactoIdx = CONTACTOS_FIJOS.findIndex((c) => c.email === contacto.email)
+  // Contacto responsable de cada empresa (lista fija)
+  const [contactos, setContactos] = useState<Record<Empresa, { nombre: string; email: string; cargo: string }>>(
+    () => {
+      const de = (emp: Empresa) => {
+        const c = evento ? contactoDe(evento, emp) : null
+        return { nombre: c?.nombre ?? "", email: c?.email ?? "", cargo: c?.cargo ?? "" }
+      }
+      return { fyo: de("fyo"), amauta: de("amauta") }
+    },
+  )
+  const contactoFyo = conFyo ? contactos.fyo : { nombre: "", email: "", cargo: "" }
+  const contactoAmauta = conAmauta ? contactos.amauta : { nombre: "", email: "", cargo: "" }
 
   // Detalle de costos de cada empresa, línea por línea.
   const [costos, setCostos] = useState<Record<Empresa, CostosForm>>(() => ({
@@ -217,9 +233,6 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
   const totalDirectos = sumar(detalleVista.directos)
   const totalIndirectos = sumar(detalleVista.indirectos)
   const totalEmpresa = totalDirectos + totalIndirectos
-  const totalEvento =
-    sumar(detalleFyo.directos) + sumar(detalleFyo.indirectos) +
-    sumar(detalleAmauta.directos) + sumar(detalleAmauta.indirectos)
 
   const tiposVista = tipos[vistaEf]
   function togglePart(op: string) {
@@ -278,9 +291,12 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
           />
           <input type="hidden" name="costoDetalleFyo" value={JSON.stringify(detalleFyo)} />
           <input type="hidden" name="costoDetalleAmauta" value={JSON.stringify(detalleAmauta)} />
-          <input type="hidden" name="contactoNombre" value={contacto.nombre} />
-          <input type="hidden" name="contactoEmail" value={contacto.email} />
-          <input type="hidden" name="contactoCargo" value={contacto.cargo} />
+          <input type="hidden" name="contactoNombre" value={contactoFyo.nombre} />
+          <input type="hidden" name="contactoEmail" value={contactoFyo.email} />
+          <input type="hidden" name="contactoCargo" value={contactoFyo.cargo} />
+          <input type="hidden" name="contactoAmautaNombre" value={contactoAmauta.nombre} />
+          <input type="hidden" name="contactoAmautaEmail" value={contactoAmauta.email} />
+          <input type="hidden" name="contactoAmautaCargo" value={contactoAmauta.cargo} />
           <input type="hidden" name="dias" value={JSON.stringify(dias)} />
           <input type="hidden" name="ejercicioCostos" value={ejercicioCostos} />
           {/* Fallback: conserva el total previo si aún no se cargó el detalle */}
@@ -451,8 +467,22 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
                   id="ubicacion"
                   name="ubicacion"
                   defaultValue={evento?.ubicacion ?? ""}
+                  autoComplete="off"
+                  list={ubicacionesSugeridas?.length ? "ubicaciones-eventos" : undefined}
                   placeholder="Ej: San Nicolás, Buenos Aires"
                 />
+                {ubicacionesSugeridas?.length ? (
+                  <>
+                    <datalist id="ubicaciones-eventos">
+                      {ubicacionesSugeridas.map((u) => (
+                        <option key={u} value={u} />
+                      ))}
+                    </datalist>
+                    <span className="text-xs text-fyo-gray">
+                      Al escribir aparecen los lugares ya usados.
+                    </span>
+                  </>
+                ) : null}
               </div>
 
               <div className="flex flex-col gap-2">
@@ -747,26 +777,16 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
             )}
 
             {/* Totales (calculados) */}
-            {conFyo && conAmauta ? (
-              <div className="flex items-center justify-between rounded-lg border border-fyo/40 px-4 py-2.5">
-                <span className="text-sm font-semibold text-foreground">{`Total ${vistaLabel}`}</span>
-                <span className="text-base font-bold tabular-nums text-foreground">
-                  {formatARS(totalEmpresa)}
-                </span>
-              </div>
-            ) : null}
             <div className="flex items-center justify-between rounded-lg bg-fyo px-4 py-3 text-white">
-              <span className="text-sm font-semibold">
-                {conFyo && conAmauta ? "Total del evento (fyo + Amauta)" : "Total del evento"}
-              </span>
+              <span className="text-sm font-semibold">{`Total ${vistaLabel}`}</span>
               <span className="text-lg font-bold tabular-nums">
-                {formatARS(totalEvento)}
+                {formatARS(totalEmpresa)}
               </span>
             </div>
 
             <p className="text-xs text-fyo-gray">
-              Los costos van en pesos, sin puntos ni símbolos. El total se
-              calcula sumando las líneas de detalle.
+              Los costos van en pesos, sin puntos ni símbolos. Cada empresa
+              tiene su propio total: no se suman entre sí.
             </p>
           </fieldset>
 
@@ -775,32 +795,43 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
             <legend className="mb-1 text-xs font-semibold uppercase tracking-wide text-fyo">
               Contacto
             </legend>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="contactoSelect">Contacto responsable</Label>
-              <select
-                id="contactoSelect"
-                value={contactoIdx >= 0 ? String(contactoIdx) : ""}
-                onChange={(e) => {
-                  const i = Number(e.target.value)
-                  const c = CONTACTOS_FIJOS[i]
-                  if (c) setContacto({ nombre: c.nombre, email: c.email, cargo: c.cargo })
-                  else setContacto({ nombre: "", email: "", cargo: "" })
-                }}
-                className={selectCls}
-              >
-                <option value="">— Seleccionar responsable —</option>
-                {CONTACTOS_FIJOS.map((c, i) => (
-                  <option key={c.email} value={i}>
-                    {c.nombre} · {c.cargo}
-                  </option>
-                ))}
-              </select>
-              {contacto.email && (
-                <span className="text-xs text-fyo-gray">
-                  {contacto.nombre} — {contacto.email}
-                  {contacto.cargo ? ` · ${contacto.cargo}` : ""}
-                </span>
-              )}
+            <div className={`grid grid-cols-1 gap-4 ${empresas.length > 1 ? "sm:grid-cols-2" : ""}`}>
+              {empresas.map((emp) => {
+                const actual = contactos[emp]
+                const idx = CONTACTOS_FIJOS.findIndex((c) => c.email === actual.email)
+                const label = emp === "amauta" ? "Amauta" : "fyo"
+                const id = `contactoSelect-${emp}`
+                return (
+                  <div key={emp} className="flex flex-col gap-2">
+                    <Label htmlFor={id}>{`Contacto responsable ${label}`}</Label>
+                    <select
+                      id={id}
+                      value={idx >= 0 ? String(idx) : ""}
+                      onChange={(e) => {
+                        const c = CONTACTOS_FIJOS[Number(e.target.value)]
+                        const nuevo = c
+                          ? { nombre: c.nombre, email: c.email, cargo: c.cargo }
+                          : { nombre: "", email: "", cargo: "" }
+                        setContactos((prev) => ({ ...prev, [emp]: nuevo }))
+                      }}
+                      className={selectCls}
+                    >
+                      <option value="">— Seleccionar responsable —</option>
+                      {CONTACTOS_FIJOS.map((c, i) => (
+                        <option key={c.email} value={i}>
+                          {c.nombre} · {c.cargo}
+                        </option>
+                      ))}
+                    </select>
+                    {actual.email && (
+                      <span className="text-xs text-fyo-gray">
+                        {actual.nombre} — {actual.email}
+                        {actual.cargo ? ` · ${actual.cargo}` : ""}
+                      </span>
+                    )}
+                  </div>
+                )
+              })}
             </div>
           </fieldset>
 
