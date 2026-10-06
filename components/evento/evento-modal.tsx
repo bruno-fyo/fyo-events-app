@@ -240,7 +240,7 @@ function EventoModalContenido({
               )}
               {hasCostos && (
                 <TabsTrigger value="costos" className="flex-none">
-                  {`Costos ${vistaLabel}`}
+                  Costos
                 </TabsTrigger>
               )}
             </TabsList>
