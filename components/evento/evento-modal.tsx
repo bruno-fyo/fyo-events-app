@@ -106,14 +106,17 @@ function EventoModalContenido({
 
   // Cualquiera puede alternar fyo / Amauta; arranca en la empresa del usuario.
   const [vista, setVista] = useState<Empresa>(marca)
-  const vistaSinInfo =
-    !empresasDeEvento(evento).includes(vista) || !tieneInfoDe(evento, vista, puedeVerCostos)
+  const conInfo = (e: Empresa) =>
+    empresasDeEvento(evento).includes(e) && tieneInfoDe(evento, e, puedeVerCostos)
+  const otra: Empresa = vista === "fyo" ? "amauta" : "fyo"
+  // Si la empresa elegida no tiene nada cargado, se muestra lo que haya de la otra.
+  const vistaEfectiva: Empresa = !conInfo(vista) && conInfo(otra) ? otra : vista
 
-  const textoPart = participacionDe(evento, vista)
-  const tiposPart = !esWebinar ? tiposParticipacionDe(evento, vista) : []
+  const textoPart = participacionDe(evento, vistaEfectiva)
+  const tiposPart = !esWebinar ? tiposParticipacionDe(evento, vistaEfectiva) : []
   const tiposVisibles = PARTICIPACION_OPCIONES.filter((op) => tiposPart.includes(op))
-  const costos = costosDe(evento, vista)
-  const contacto = contactoDe(evento, vista)
+  const costos = costosDe(evento, vistaEfectiva)
+  const contacto = contactoDe(evento, vistaEfectiva)
 
   const hasParticipacion = !!textoPart || tiposVisibles.length > 0
   const hasComunicacion = !!evento.spLink
@@ -129,7 +132,7 @@ function EventoModalContenido({
     costos: hasCostos,
   }
   const tab = disponibles[tabElegida] ? tabElegida : "evento"
-  const vistaLabel = EMPRESA_LABEL[vista]
+  const vistaLabel = EMPRESA_LABEL[vistaEfectiva]
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -219,10 +222,10 @@ function EventoModalContenido({
         <Tabs value={tab} onValueChange={(v) => setTab(String(v))} className="gap-0">
           <div className="border-b border-border px-4 pt-3">
             <TabsList variant="line" className="h-auto w-full flex-wrap justify-start">
-              <TabsTrigger value="evento" className="flex-none">Evento</TabsTrigger>
+              <TabsTrigger value="evento" className="flex-none">Descripción</TabsTrigger>
               {hasParticipacion && (
                 <TabsTrigger value="participacion" className="flex-none">
-                  {`Participación ${vistaLabel}`}
+                  Participación
                 </TabsTrigger>
               )}
               {hasComunicacion && (
@@ -246,12 +249,7 @@ function EventoModalContenido({
           <div className="max-h-[65vh] overflow-y-auto p-6">
             {/* 1. EVENTO */}
             <TabsContent value="evento" className="flex flex-col gap-5">
-              {vistaSinInfo && (
-                <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
-                  {`${vistaLabel} todavía no tiene información cargada para este evento.`}
-                </p>
-              )}
-              <Field titulo="Descripción del evento">
+              <Field titulo="Evento">
                 {evento.descripcion ? (
                   <p className="text-sm leading-relaxed text-foreground">
                     {evento.descripcion}
@@ -261,7 +259,7 @@ function EventoModalContenido({
                 )}
               </Field>
 
-              <Field titulo="Datos del evento">
+              <Field titulo="Información">
                 <div className="grid grid-cols-2 gap-3">
                   <DatoItem icon={CalendarDays} label="Fecha" value={evento.fecha} />
                   <DatoItem
@@ -334,8 +332,8 @@ function EventoModalContenido({
                 </Field>
               )}
 
+              {(contacto.nombre || contacto.email) && (
               <Field titulo={`Contacto responsable ${vistaLabel}`}>
-                {contacto.nombre || contacto.email ? (
                   <div className="flex items-center gap-3">
                     <span
                       className="flex size-10 items-center justify-center rounded-full text-sm font-semibold text-white"
@@ -363,10 +361,8 @@ function EventoModalContenido({
                       )}
                     </div>
                   </div>
-                ) : (
-                  <Locked />
-                )}
               </Field>
+              )}
 
               {evento.web && (
                 <Field titulo="Sitio web del evento">
@@ -387,7 +383,7 @@ function EventoModalContenido({
             {hasParticipacion && (
               <TabsContent value="participacion" className="flex flex-col gap-5">
                 {textoPart && (
-                  <Field titulo={`Participación ${vistaLabel}`}>
+                  <Field titulo="Participación">
                     <p className="whitespace-pre-line rounded-lg bg-muted p-3 text-sm leading-relaxed text-foreground">
                       {textoPart}
                     </p>
