@@ -51,7 +51,7 @@ export function MicrosoftButton({
       ) : (
         <>
           <MicrosoftIcon />
-          Ingresar con cuenta corporativa
+          Ingresar como colaborador
         </>
       )}
     </button>
