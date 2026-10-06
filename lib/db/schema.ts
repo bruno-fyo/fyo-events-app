@@ -52,6 +52,7 @@ export const eventos = pgTable("eventos", {
   ubicacion: text("ubicacion").notNull().default(""),
   tipoAccion: text("tipo_accion").notNull().default(""),
   participacion: jsonb("participacion").$type<string[]>().notNull().default([]),
+  participacionAmauta: jsonb("participacion_amauta").$type<string[]>().notNull().default([]),
   // bigint with mode "number" so costs come back as JS numbers
   costoTotal: bigint("costo_total", { mode: "number" }).notNull().default(0),
   costoDirecto: bigint("costo_directo", { mode: "number" })
@@ -64,6 +65,10 @@ export const eventos = pgTable("eventos", {
   costo2324: bigint("costo_2324", { mode: "number" }).notNull().default(0),
   costo2526: bigint("costo_2526", { mode: "number" }).notNull().default(0),
   costoDetalle: jsonb("costo_detalle")
+    .$type<CostoDetalle>()
+    .notNull()
+    .default({ directos: {}, indirectos: {} }),
+  costoDetalleAmauta: jsonb("costo_detalle_amauta")
     .$type<CostoDetalle>()
     .notNull()
     .default({ directos: {}, indirectos: {} }),

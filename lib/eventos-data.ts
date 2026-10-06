@@ -25,13 +25,15 @@ export interface Evento {
   horaFin: string // "HH:MM"
   ubicacion: string
   tipoAccion: string
-  participacion: string[]
-  costoTotal: number // total del evento imputado a ejercicioCostos
+  participacion: string[] // tipos de participación de fyo
+  participacionAmauta: string[] // tipos de participación de Amauta
+  costoTotal: number // total del evento (fyo + Amauta) imputado a ejercicioCostos
   costoDirecto: number
   costoIndirecto: number
   costo2324: number // histórico dormido
   costo2526: number // temporada 25-26
-  costoDetalle: CostoDetalle
+  costoDetalle: CostoDetalle // costos de fyo
+  costoDetalleAmauta: CostoDetalle // costos de Amauta
   web: string
   estado: EstadoCode
   cats: string[]
@@ -86,6 +88,56 @@ export function participacionDe(e: Evento, marca: "fyo" | "amauta"): string {
   if (marca === "fyo") return e.propuesta
   if (e.propuestaAmauta) return e.propuestaAmauta
   return empresasDeEvento(e).includes("fyo") ? "" : e.propuesta
+}
+
+const soloAmauta = (e: Evento) => !empresasDeEvento(e).includes("fyo")
+
+// Tipos de participación de cada empresa (mismo respaldo que el texto).
+export function tiposParticipacionDe(e: Evento, marca: "fyo" | "amauta"): string[] {
+  if (marca === "fyo") return soloAmauta(e) ? [] : e.participacion
+  if (e.participacionAmauta.length > 0) return e.participacionAmauta
+  return soloAmauta(e) ? e.participacion : []
+}
+
+const sumar = (r: Record<string, number>) =>
+  Object.values(r ?? {}).reduce((a, v) => a + (Number(v) || 0), 0)
+
+const tieneLineas = (d: CostoDetalle) => sumar(d.directos) + sumar(d.indirectos) > 0
+
+export interface CostosEmpresa {
+  detalle: CostoDetalle
+  directo: number
+  indirecto: number
+  total: number
+}
+
+// Costos de cada empresa. Los eventos viejos solo de Amauta los tienen en `costoDetalle`.
+export function costosDe(e: Evento, marca: "fyo" | "amauta"): CostosEmpresa {
+  const vacio: CostoDetalle = { directos: {}, indirectos: {} }
+  let detalle: CostoDetalle
+  if (marca === "fyo") detalle = soloAmauta(e) ? vacio : e.costoDetalle
+  else detalle = tieneLineas(e.costoDetalleAmauta) ? e.costoDetalleAmauta : soloAmauta(e) ? e.costoDetalle : vacio
+  const directo = sumar(detalle.directos)
+  const indirecto = sumar(detalle.indirectos)
+  return { detalle, directo, indirecto, total: directo + indirecto }
+}
+
+// La empresa tiene algo cargado en este evento (texto, tipos o costos).
+export function tieneInfoDe(e: Evento, marca: "fyo" | "amauta", conCostos: boolean): boolean {
+  return (
+    !!participacionDe(e, marca) ||
+    tiposParticipacionDe(e, marca).length > 0 ||
+    (conCostos && costosDe(e, marca).total > 0)
+  )
+}
+
+// El evento ya ocurrió (su último día quedó atrás o está marcado como realizado).
+export function eventoRealizado(e: Evento, hoy = new Date()): boolean {
+  if (e.estado === "done") return true
+  const ultimo = e.dias.length > 0 ? e.dias[e.dias.length - 1].fecha : e.fechaFin || e.fechaInicio
+  if (!ultimo) return false
+  const hoyIso = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}-${String(hoy.getDate()).padStart(2, "0")}`
+  return ultimo < hoyIso
 }
 
 // Día del mes a partir de fechaInicio (para los chips del calendario)

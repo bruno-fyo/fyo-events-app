@@ -26,6 +26,7 @@ import {
   EJERCICIOS,
   grupoDeCategoria,
   periodoActual,
+  empresasDeEvento,
 } from "@/lib/constants"
 import { formatARS } from "@/lib/format"
 import { deleteEvento } from "@/app/actions/eventos"
@@ -218,9 +219,14 @@ function CategoriaCard({
 export function AdminEventos({ eventos, marca = "fyo" }: { eventos: Evento[]; marca?: Marca }) {
   const [ejercicio, setEjercicio] = useState<string>(() => periodoActual().ejercicio)
   const [abiertas, setAbiertas] = useState<string[]>([])
+  const [empresa, setEmpresa] = useState<Marca>(marca)
 
-  const delEjercicio =
-    ejercicio === "todos" ? eventos : eventos.filter((e) => e.ejercicio === ejercicio)
+  // Un evento compartido aparece en el listado de las dos empresas.
+  const delEjercicio = eventos.filter(
+    (e) =>
+      (ejercicio === "todos" || e.ejercicio === ejercicio) &&
+      empresasDeEvento(e).includes(empresa),
+  )
 
   // Agrupamos por las 9 categorías principales (Eventos del sector reúne fyo y Amauta).
   const grupos = new Map<string, Evento[]>()
@@ -268,6 +274,18 @@ export function AdminEventos({ eventos, marca = "fyo" }: { eventos: Evento[]; ma
               </option>
             ))}
             <option value="todos">Todos los ejercicios</option>
+          </select>
+          <label htmlFor="admin-empresa" className="sr-only">
+            Empresa
+          </label>
+          <select
+            id="admin-empresa"
+            value={empresa}
+            onChange={(e) => setEmpresa(e.target.value as Marca)}
+            className="h-9 rounded-lg border border-input bg-background px-3 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 [&>option]:bg-popover [&>option]:text-popover-foreground"
+          >
+            <option value="fyo">Eventos de fyo</option>
+            <option value="amauta">Eventos de Amauta</option>
           </select>
         <EventoFormDialog
           mode="create"

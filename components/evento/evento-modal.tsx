@@ -1,9 +1,18 @@
 "use client"
 
+import { useState } from "react"
 import Image from "next/image"
 import { Dialog, DialogContent, DialogClose } from "@/components/ui/dialog"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
-import { participacionDe, type Evento } from "@/lib/eventos-data"
+import { EmpresaSwitch } from "@/components/evento/empresa-switch"
+import {
+  participacionDe,
+  tiposParticipacionDe,
+  costosDe,
+  tieneInfoDe,
+  eventoRealizado,
+  type Evento,
+} from "@/lib/eventos-data"
 import {
   catMeta,
   estadoMeta,
@@ -11,11 +20,14 @@ import {
   costoLabel,
   costoDesc,
   esWebinarSinDetalle,
+  empresasDeEvento,
+  type Empresa,
 } from "@/lib/constants"
 import { formatARS } from "@/lib/format"
 import {
   X,
   CalendarPlus,
+  CalendarCheck,
   Globe,
   Images,
   Camera,
@@ -31,6 +43,8 @@ import {
   Check,
   ExternalLink,
 } from "lucide-react"
+
+const EMPRESA_LABEL: Record<Empresa, string> = { fyo: "fyo", amauta: "Amauta" }
 
 function outlookUrl(e: Evento): string {
   if (e.outlookLink) return e.outlookLink
@@ -59,22 +73,68 @@ export function EventoModal({
   evento: Evento | null
   onClose: () => void
   puedeVerCostos: boolean
-  marca?: "fyo" | "amauta"
+  marca?: Empresa
 }) {
   if (!evento) return null
-  const labelParticipacion = marca === "amauta" ? "Participación Amauta" : "Participación fyo"
+  return (
+    <EventoModalContenido
+      key={evento.id}
+      evento={evento}
+      onClose={onClose}
+      puedeVerCostos={puedeVerCostos}
+      marca={marca}
+    />
+  )
+}
+
+function EventoModalContenido({
+  evento,
+  onClose,
+  puedeVerCostos,
+  marca,
+}: {
+  evento: Evento
+  onClose: () => void
+  puedeVerCostos: boolean
+  marca: Empresa
+}) {
   const meta = catMeta(evento.primaryCat)
   const est = estadoMeta(evento.estado)
   const esWebinar = esWebinarSinDetalle(evento)
+  const realizado = eventoRealizado(evento)
 
-  // Disponibilidad de cada pestaña: sin info cargada, no se puede abrir.
+  // Solo se ofrecen las empresas que participan y tienen algo cargado.
+  const conInfo = empresasDeEvento(evento).filter((m) =>
+    tieneInfoDe(evento, m, puedeVerCostos),
+  )
+  const [vistaElegida, setVista] = useState<Empresa>(marca)
+  const vista: Empresa | null = conInfo.includes(vistaElegida)
+    ? vistaElegida
+    : (conInfo[0] ?? null)
+
+  const textoPart = vista ? participacionDe(evento, vista) : ""
+  const tiposPart = vista && !esWebinar ? tiposParticipacionDe(evento, vista) : []
+  const tiposVisibles = PARTICIPACION_OPCIONES.filter((op) => tiposPart.includes(op))
+  const costos = vista ? costosDe(evento, vista) : null
+
+  const hasParticipacion = !!textoPart || tiposVisibles.length > 0
   const hasComunicacion = !!evento.spLink
   const hasLeads = !!(evento.formsLink || evento.powerBiLink)
-  const hasCostos = evento.costoTotal > 0
-  const defaultTab = "evento"
+  const hasCostos = puedeVerCostos && !!costos && costos.total > 0
+
+  const [tabElegida, setTab] = useState("evento")
+  const disponibles: Record<string, boolean> = {
+    evento: true,
+    participacion: hasParticipacion,
+    comunicacion: hasComunicacion,
+    leads: hasLeads,
+    costos: hasCostos,
+  }
+  const tab = disponibles[tabElegida] ? tabElegida : "evento"
+  const vistaLabel = vista ? EMPRESA_LABEL[vista] : ""
 
   return (
-    <Dialog open={!!evento} onOpenChange={(o) => !o && onClose()}>
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent
         showCloseButton={false}
         className="block w-[calc(100%-2rem)] max-w-3xl gap-0 overflow-hidden p-0 sm:max-w-3xl"
@@ -115,13 +175,22 @@ export function EventoModal({
               />
             </>
           )}
-          <DialogClose
-            className="absolute right-4 top-4 rounded-full p-1.5 text-white/80 transition-colors hover:bg-white/20 hover:text-white"
-            aria-label="Cerrar"
+          <div className="absolute right-4 top-4 flex items-center gap-2">
+            {conInfo.length > 1 && vista && (
+              <EmpresaSwitch value={vista} onChange={setVista} variant="sobreImagen" />
+            )}
+            <DialogClose
+              className="rounded-full p-1.5 text-white/80 transition-colors hover:bg-white/20 hover:text-white"
+              aria-label="Cerrar"
+            >
+              <X className="size-5" />
+            </DialogClose>
+          </div>
+          <p
+            className={`text-xs font-medium uppercase tracking-wide text-white/70 ${
+              conInfo.length > 1 ? "pr-40" : "pr-10"
+            }`}
           >
-            <X className="size-5" />
-          </DialogClose>
-          <p className="text-xs font-medium uppercase tracking-wide text-white/70">
             {meta.label}
           </p>
           <h2 className="mt-1 max-w-[85%] text-pretty text-2xl font-bold">
@@ -134,32 +203,47 @@ export function EventoModal({
             </span>
             <span>{evento.fecha}</span>
           </div>
-          <a
-            href={outlookUrl(evento)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-sm font-semibold"
-            style={{ color: meta.dark }}
-          >
-            <CalendarPlus className="size-4" />
-            Agendar en Outlook
-          </a>
+          {realizado ? (
+            <span className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-white/15 px-3 py-1.5 text-sm font-semibold text-white/85 ring-1 ring-white/25">
+              <CalendarCheck className="size-4" />
+              Este evento ya se realizó
+            </span>
+          ) : (
+            <a
+              href={outlookUrl(evento)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-sm font-semibold"
+              style={{ color: meta.dark }}
+            >
+              <CalendarPlus className="size-4" />
+              Agendar en Outlook
+            </a>
+          )}
         </div>
 
-        <Tabs defaultValue={defaultTab} className="gap-0">
+        <Tabs value={tab} onValueChange={(v) => setTab(String(v))} className="gap-0">
           <div className="border-b border-border px-4 pt-3">
             <TabsList variant="line" className="h-auto w-full flex-wrap justify-start">
               <TabsTrigger value="evento" className="flex-none">Evento</TabsTrigger>
-              <TabsTrigger value="propuesta" className="flex-none">{labelParticipacion}</TabsTrigger>
-              <TabsTrigger value="comunicacion" disabled={!hasComunicacion} className="flex-none">
-                Comunicación
-              </TabsTrigger>
-              <TabsTrigger value="leads" disabled={!hasLeads} className="flex-none">
-                Encuentro con clientes
-              </TabsTrigger>
-              {puedeVerCostos && (
-                <TabsTrigger value="costos" disabled={!hasCostos} className="flex-none">
-                  Costos
+              {hasParticipacion && (
+                <TabsTrigger value="participacion" className="flex-none">
+                  {`Participación ${vistaLabel}`}
+                </TabsTrigger>
+              )}
+              {hasComunicacion && (
+                <TabsTrigger value="comunicacion" className="flex-none">
+                  Comunicación
+                </TabsTrigger>
+              )}
+              {hasLeads && (
+                <TabsTrigger value="leads" className="flex-none">
+                  Encuentro con clientes
+                </TabsTrigger>
+              )}
+              {hasCostos && (
+                <TabsTrigger value="costos" className="flex-none">
+                  {`Costos ${vistaLabel}`}
                 </TabsTrigger>
               )}
             </TabsList>
@@ -174,70 +258,7 @@ export function EventoModal({
                     {evento.descripcion}
                   </p>
                 ) : (
-                  <Locked mensaje="Sin información cargada aún" lines={2} />
-                )}
-              </Field>
-
-              {!esWebinar && (
-                <Field titulo="Sponsors confirmados">
-                  {evento.auspiciantes ? (
-                    <p className="text-sm leading-relaxed text-foreground">
-                      {evento.auspiciantes}
-                    </p>
-                  ) : (
-                    <Locked mensaje="Sin información cargada aún" lines={1} />
-                  )}
-                </Field>
-              )}
-
-              <Field titulo="Categorías">
-                <div className="flex flex-wrap gap-1.5">
-                  {evento.cats.length === 0 && (
-                    <span className="text-sm text-muted-foreground">—</span>
-                  )}
-                  {evento.cats.map((c) => {
-                    const cm = catMeta(c)
-                    return (
-                      <span
-                        key={c}
-                        className="rounded-full px-2.5 py-1 text-xs font-semibold"
-                        style={{ backgroundColor: cm.light, color: cm.dark }}
-                      >
-                        {cm.label}
-                      </span>
-                    )
-                  })}
-                </div>
-              </Field>
-
-              <Field titulo="Sitio web del evento">
-                {evento.web ? (
-                  <a
-                    href={evento.web}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-fyo px-3 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-fyo-dark"
-                  >
-                    <Globe className="size-4" />
-                    Acceder al sitio
-                  </a>
-                ) : (
-                  <span className="text-sm text-muted-foreground">
-                    No cargado
-                  </span>
-                )}
-              </Field>
-            </TabsContent>
-
-            {/* 2. PROPUESTA */}
-            <TabsContent value="propuesta" className="flex flex-col gap-5">
-              <Field titulo={labelParticipacion}>
-                {participacionDe(evento, marca) ? (
-                  <p className="rounded-lg bg-muted p-3 text-sm leading-relaxed text-foreground">
-                    {participacionDe(evento, marca)}
-                  </p>
-                ) : (
-                  <Locked mensaje="Sin información cargada aún" lines={2} />
+                  <Locked />
                 )}
               </Field>
 
@@ -287,23 +308,26 @@ export function EventoModal({
                 </Field>
               )}
 
-              {!esWebinar && (
-                <Field titulo="Tipo de participación">
-                  <div className="flex flex-wrap gap-2">
-                    {PARTICIPACION_OPCIONES.map((op) => {
-                      const on = evento.participacion.includes(op)
+              {!esWebinar && evento.auspiciantes && (
+                <Field titulo="Sponsors confirmados">
+                  <p className="text-sm leading-relaxed text-foreground">
+                    {evento.auspiciantes}
+                  </p>
+                </Field>
+              )}
+
+              {evento.cats.length > 0 && (
+                <Field titulo="Categorías">
+                  <div className="flex flex-wrap gap-1.5">
+                    {evento.cats.map((c) => {
+                      const cm = catMeta(c)
                       return (
                         <span
-                          key={op}
-                          className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium ${
-                            on
-                              ? "border-transparent text-white"
-                              : "border-border text-muted-foreground"
-                          }`}
-                          style={on ? { backgroundColor: meta.main } : undefined}
+                          key={c}
+                          className="rounded-full px-2.5 py-1 text-xs font-semibold"
+                          style={{ backgroundColor: cm.light, color: cm.dark }}
                         >
-                          {on && <Check className="size-3.5" />}
-                          {op}
+                          {cm.label}
                         </span>
                       )
                     })}
@@ -341,87 +365,119 @@ export function EventoModal({
                     </div>
                   </div>
                 ) : (
-                  <Locked mensaje="Sin contacto asignado aún" lines={1} />
+                  <Locked />
                 )}
               </Field>
+
+              {evento.web && (
+                <Field titulo="Sitio web del evento">
+                  <a
+                    href={evento.web}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-fyo px-3 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-fyo-dark"
+                  >
+                    <Globe className="size-4" />
+                    Acceder al sitio
+                  </a>
+                </Field>
+              )}
             </TabsContent>
 
+            {/* 2. PARTICIPACIÓN (de la empresa elegida en el switch) */}
+            {hasParticipacion && (
+              <TabsContent value="participacion" className="flex flex-col gap-5">
+                {textoPart && (
+                  <Field titulo={`Participación ${vistaLabel}`}>
+                    <p className="whitespace-pre-line rounded-lg bg-muted p-3 text-sm leading-relaxed text-foreground">
+                      {textoPart}
+                    </p>
+                  </Field>
+                )}
+                {tiposVisibles.length > 0 && (
+                  <Field titulo="Tipo de participación">
+                    <div className="flex flex-wrap gap-2">
+                      {tiposVisibles.map((op) => (
+                        <span
+                          key={op}
+                          className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-white"
+                          style={{ backgroundColor: meta.main }}
+                        >
+                          <Check className="size-3.5" />
+                          {op}
+                        </span>
+                      ))}
+                    </div>
+                  </Field>
+                )}
+              </TabsContent>
+            )}
+
             {/* 3. COMUNICACIÓN */}
-            <TabsContent value="comunicacion">
-              {evento.spLink ? (
+            {hasComunicacion && (
+              <TabsContent value="comunicacion">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <ComunicacionBtn icon={Images} label="Flyers" href={evento.spLink} />
                   <ComunicacionBtn icon={Camera} label="Fotos" href={evento.spLink} />
                   <ComunicacionBtn icon={Megaphone} label="Prensa y Redes" href={evento.spLink} />
                 </div>
-              ) : (
-                <div className="relative">
-                  <div className="grid grid-cols-1 gap-3 blur-[3px] sm:grid-cols-3" aria-hidden="true">
-                    <ComunicacionBtn icon={Images} label="Flyers" />
-                    <ComunicacionBtn icon={Camera} label="Fotos" />
-                    <ComunicacionBtn icon={Megaphone} label="Prensa y Redes" />
-                  </div>
-                  <LockOverlay mensaje="Carpeta de SharePoint pendiente de carga" />
-                </div>
-              )}
-            </TabsContent>
+              </TabsContent>
+            )}
 
             {/* 4. ENCUESTA · CLIENTES · LEADS */}
-            <TabsContent value="leads" className="flex flex-col gap-3">
-              <RecursoBloque
-                icon={ClipboardList}
-                titulo="Encuesta del evento"
-                desc="Formulario de satisfacción y feedback de los asistentes."
-                accion="Abrir en Microsoft Forms"
-                href={evento.formsLink}
-              />
-              <RecursoBloque
-                icon={Users}
-                titulo="Encuentros con Clientes"
-                desc="Reporte de reuniones y encuentros registrados durante el evento."
-                accion="Ver reporte en Power BI"
-                href={evento.powerBiLink}
-              />
-              <RecursoBloque
-                icon={UserPlus}
-                titulo="Leads"
-                desc="Tablero de leads y contactos generados en el evento."
-                accion="Ver tablero en Power BI"
-                href={evento.powerBiLink}
-              />
-            </TabsContent>
+            {hasLeads && (
+              <TabsContent value="leads" className="flex flex-col gap-3">
+                <RecursoBloque
+                  icon={ClipboardList}
+                  titulo="Encuesta del evento"
+                  desc="Formulario de satisfacción y feedback de los asistentes."
+                  accion="Abrir en Microsoft Forms"
+                  href={evento.formsLink}
+                />
+                <RecursoBloque
+                  icon={Users}
+                  titulo="Encuentros con Clientes"
+                  desc="Reporte de reuniones y encuentros registrados durante el evento."
+                  accion="Ver reporte en Power BI"
+                  href={evento.powerBiLink}
+                />
+                <RecursoBloque
+                  icon={UserPlus}
+                  titulo="Leads"
+                  desc="Tablero de leads y contactos generados en el evento."
+                  accion="Ver tablero en Power BI"
+                  href={evento.powerBiLink}
+                />
+              </TabsContent>
+            )}
 
-            {/* 5. COSTOS */}
-            <TabsContent value="costos" className="flex flex-col gap-5">
-              <CostoSeccion
-                titulo="Costos Directos"
-                valores={evento.costoDetalle.directos}
-              />
-              <CostoSeccion
-                titulo="Costos Indirectos"
-                valores={evento.costoDetalle.indirectos}
-              />
-              <div className="grid gap-2 sm:grid-cols-2">
-                <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
-                  <span className="text-sm text-muted-foreground">Total directo</span>
-                  <span className="text-sm font-semibold text-foreground">
-                    {formatARS(evento.costoDirecto)}
+            {/* 5. COSTOS (de la empresa elegida en el switch) */}
+            {hasCostos && costos && (
+              <TabsContent value="costos" className="flex flex-col gap-5">
+                <CostoSeccion titulo="Costos Directos" valores={costos.detalle.directos} />
+                <CostoSeccion titulo="Costos Indirectos" valores={costos.detalle.indirectos} />
+                <div className="flex flex-col gap-2">
+                  <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
+                    <span className="text-sm text-muted-foreground">Total directo</span>
+                    <span className="text-sm font-semibold tabular-nums text-foreground">
+                      {costos.directo > 0 ? formatARS(costos.directo) : "-"}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
+                    <span className="text-sm text-muted-foreground">Total indirecto</span>
+                    <span className="text-sm font-semibold tabular-nums text-foreground">
+                      {costos.indirecto > 0 ? formatARS(costos.indirecto) : "-"}
+                    </span>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between rounded-lg bg-fyo px-4 py-3 text-white">
+                  <span className="text-sm font-semibold">{`Total ${vistaLabel}`}</span>
+                  <span className="text-lg font-bold tabular-nums">
+                    {formatARS(costos.total)}
                   </span>
                 </div>
-                <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
-                  <span className="text-sm text-muted-foreground">Total indirecto</span>
-                  <span className="text-sm font-semibold text-foreground">
-                    {evento.costoIndirecto > 0 ? formatARS(evento.costoIndirecto) : "-"}
-                  </span>
-                </div>
-              </div>
-              <div className="flex items-center justify-between rounded-lg bg-fyo px-4 py-3 text-white">
-                <span className="text-sm font-semibold">Total del evento</span>
-                <span className="text-lg font-bold">
-                  {formatARS(evento.costoTotal)}
-                </span>
-              </div>
-            </TabsContent>
+              </TabsContent>
+            )}
           </div>
         </Tabs>
       </DialogContent>
@@ -488,14 +544,6 @@ function DatoItem({
 
 function Locked(_: { mensaje?: string; lines?: number }) {
   return <p className="text-sm italic text-muted-foreground">Pendiente de carga</p>
-}
-
-function LockOverlay(_: { mensaje?: string }) {
-  return (
-    <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-background/40 text-sm font-medium text-muted-foreground">
-      Pendiente de carga
-    </div>
-  )
 }
 
 function ComunicacionBtn({

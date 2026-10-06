@@ -15,7 +15,8 @@ import {
 import { asc, eq } from "drizzle-orm"
 import { revalidatePath } from "next/cache"
 import type { Evento } from "@/lib/eventos-data"
-import { ESTADO_META, type EstadoCode } from "@/lib/constants"
+import { ESTADO_META, normalizarParticipacion, type EstadoCode } from "@/lib/constants"
+import type { CostoDetalle } from "@/lib/db/schema"
 import { getSesionConPermisos } from "@/lib/auth/permisos"
 
 const SIN_PERMISO = { ok: false, error: "No tenés permiso para modificar eventos." }
@@ -35,6 +36,7 @@ function sinCostos(e: Evento): Evento {
     costo2324: 0,
     costo2526: 0,
     costoDetalle: { directos: {}, indirectos: {} },
+    costoDetalleAmauta: { directos: {}, indirectos: {} },
   }
 }
 
@@ -59,13 +61,18 @@ function rowToEvento(row: EventoRow): Evento {
     horaFin: row.horaFin,
     ubicacion: row.ubicacion,
     tipoAccion: row.tipoAccion,
-    participacion: row.participacion ?? [],
+    participacion: normalizarParticipacion(row.participacion ?? []),
+    // Hasta que se corra el script 006 estas columnas no existen: quedan vacías.
+    participacionAmauta: normalizarParticipacion(
+      Array.isArray(row.participacionAmauta) ? row.participacionAmauta : [],
+    ),
     costoTotal: row.costoTotal,
     costoDirecto: row.costoDirecto,
     costoIndirecto: row.costoIndirecto,
     costo2324: row.costo2324,
     costo2526: row.costo2526,
     costoDetalle: row.costoDetalle ?? { directos: {}, indirectos: {} },
+    costoDetalleAmauta: row.costoDetalleAmauta ?? { directos: {}, indirectos: {} },
     web: row.web,
     estado,
     cats: row.cats ?? [],
@@ -180,6 +187,29 @@ function parseDias(raw: string): DiaEvento[] {
     .sort((a, b) => a.fecha.localeCompare(b.fecha))
 }
 
+function sumar(r: Record<string, number>) {
+  return Object.values(r).reduce((a, b) => a + b, 0)
+}
+
+function parseLineas(raw: unknown): Record<string, number> {
+  const out: Record<string, number> = {}
+  if (!raw || typeof raw !== "object") return out
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    const n = Math.round(Number(v) || 0)
+    if (n > 0) out[k] = n
+  }
+  return out
+}
+
+function parseCostoDetalle(raw: string): CostoDetalle {
+  try {
+    const p = JSON.parse(raw || "{}") as Record<string, unknown>
+    return { directos: parseLineas(p.directos), indirectos: parseLineas(p.indirectos) }
+  } catch {
+    return { directos: {}, indirectos: {} }
+  }
+}
+
 function parseForm(formData: FormData) {
   const get = (k: string) => String(formData.get(k) ?? "").trim()
   const num = (k: string) => Math.round(Number(formData.get(k) ?? 0)) || 0
@@ -193,23 +223,11 @@ function parseForm(formData: FormData) {
   const { mes, ejercicio } = derivarMesEjercicio(fechaInicio)
   const ejercicioCostos = get("ejercicioCostos") || ejercicio
 
-  // Detalle de costos línea por línea → fuente de verdad del total del evento.
-  // Recorremos todos los campos dir_*/ind_* presentes, sin depender de un
-  // esquema fijo: cada categoría envía su propio set de líneas de costo.
-  const directos: Record<string, number> = {}
-  const indirectos: Record<string, number> = {}
-  for (const [k, raw] of formData.entries()) {
-    if (typeof k !== "string") continue
-    if (k.startsWith("dir_")) {
-      const v = Math.round(Number(raw) || 0)
-      if (v > 0) directos[k.slice(4)] = v
-    } else if (k.startsWith("ind_")) {
-      const v = Math.round(Number(raw) || 0)
-      if (v > 0) indirectos[k.slice(4)] = v
-    }
-  }
-  const costoDirecto = Object.values(directos).reduce((a, b) => a + b, 0)
-  const costoIndirecto = Object.values(indirectos).reduce((a, b) => a + b, 0)
+  // Detalle de costos de cada empresa → fuente de verdad del total del evento.
+  const costoDetalle = parseCostoDetalle(get("costoDetalleFyo"))
+  const costoDetalleAmauta = parseCostoDetalle(get("costoDetalleAmauta"))
+  const costoDirecto = sumar(costoDetalle.directos) + sumar(costoDetalleAmauta.directos)
+  const costoIndirecto = sumar(costoDetalle.indirectos) + sumar(costoDetalleAmauta.indirectos)
   const totalDetalle = costoDirecto + costoIndirecto
   // Si aún no se cargó el detalle, conserva el total previo del evento.
   const costoTotal = totalDetalle > 0 ? totalDetalle : num("costoTotalPrev")
@@ -230,10 +248,12 @@ function parseForm(formData: FormData) {
     ubicacion: get("ubicacion"),
     tipoAccion: get("tipoAccion"),
     participacion: splitList(get("participacion")),
+    participacionAmauta: splitList(get("participacionAmauta")),
     costoTotal,
     costoDirecto,
     costoIndirecto,
-    costoDetalle: { directos, indirectos },
+    costoDetalle,
+    costoDetalleAmauta,
     web: get("web"),
     estado: get("estado") || "planned",
     cats: (() => {
@@ -268,16 +288,26 @@ type DatosEvento = ReturnType<typeof parseForm>
 // Si la base todavía no tiene las columnas del script 005, se guarda sin ellas.
 // En eventos solo de Amauta la participación va a `propuesta` para no perderla.
 const AVISO_SIN_COLUMNAS =
-  "Guardado. Falta correr el script 005 en la base para guardar la empresa y la participación de Amauta por separado."
+  "Guardado. Faltan correr los scripts 005 y 006 en la base para guardar la información de Amauta por separado."
 
 function faltanColumnasNuevas(msg: string) {
-  return /empresas|propuesta_amauta/i.test(msg)
+  return /empresas|propuesta_amauta|participacion_amauta|costo_detalle_amauta/i.test(msg)
 }
 
+// Sin las columnas nuevas, en eventos solo de Amauta su info va a los campos generales.
 function sinColumnasNuevas(data: DatosEvento) {
-  const { empresas, propuestaAmauta, ...resto } = data
-  if (empresas.length > 0 && !empresas.includes("fyo") && propuestaAmauta) {
-    resto.propuesta = propuestaAmauta
+  const { empresas, propuestaAmauta, participacionAmauta, costoDetalleAmauta, ...resto } = data
+  const soloAmauta = empresas.length > 0 && !empresas.includes("fyo")
+  if (soloAmauta) {
+    if (propuestaAmauta) resto.propuesta = propuestaAmauta
+    resto.participacion = participacionAmauta
+    resto.costoDetalle = costoDetalleAmauta
+  } else {
+    // Los costos de Amauta no se pueden guardar todavía: el total queda solo con fyo.
+    resto.costoDirecto = sumar(resto.costoDetalle.directos)
+    resto.costoIndirecto = sumar(resto.costoDetalle.indirectos)
+    const total = resto.costoDirecto + resto.costoIndirecto
+    if (total > 0) resto.costoTotal = total
   }
   return resto
 }

@@ -17,7 +17,30 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Check, ChevronDown, Plus, Trash2 } from "lucide-react"
-import type { Evento, DiaEvento } from "@/lib/eventos-data"
+import {
+  costosDe,
+  tiposParticipacionDe,
+  type CostoDetalle,
+  type Evento,
+  type DiaEvento,
+} from "@/lib/eventos-data"
+import { EmpresaSwitch } from "@/components/evento/empresa-switch"
+
+interface CostosForm {
+  directos: Record<string, number>
+  indirectos: Record<string, number>
+  dirSel: string[]
+  indSel: string[]
+}
+
+// Las líneas que ya tienen monto arrancan agregadas.
+function costosIniciales(d?: CostoDetalle): CostosForm {
+  const directos = { ...(d?.directos ?? {}) }
+  const indirectos = { ...(d?.indirectos ?? {}) }
+  const conMonto = (r: Record<string, number>) =>
+    Object.entries(r).filter(([, v]) => Number(v) > 0).map(([k]) => k)
+  return { directos, indirectos, dirSel: conMonto(directos), indSel: conMonto(indirectos) }
+}
 import { createEvento, updateEvento } from "@/app/actions/eventos"
 import {
   CATEGORIAS_FORM,
@@ -58,10 +81,11 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
   const [open, setOpen] = useState(false)
   const [isPending, startTransition] = useTransition()
 
-  // Participación (multi-select)
-  const [participacion, setParticipacion] = useState<string[]>(
-    evento?.participacion ?? [],
-  )
+  // Tipos de participación de cada empresa (multi-select)
+  const [tipos, setTipos] = useState<Record<Empresa, string[]>>(() => ({
+    fyo: evento ? tiposParticipacionDe(evento, "fyo") : [],
+    amauta: evento ? tiposParticipacionDe(evento, "amauta") : [],
+  }))
   const [partOpen, setPartOpen] = useState(false)
 
   // Cronograma día por día (fecha + horario de inicio y fin de cada día)
@@ -120,6 +144,11 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
   const conFyo = empresas.includes("fyo")
   const conAmauta = empresas.includes("amauta")
 
+  // Empresa cuya información se está cargando (participación y costos).
+  const [vista, setVista] = useState<Empresa>(marca)
+  const vistaEf: Empresa = empresas.includes(vista) ? vista : empresas[0]
+  const vistaLabel = vistaEf === "amauta" ? "Amauta" : "fyo"
+
   // Categoría principal (9 opciones) + tipo para "Eventos del sector" y "Webinars".
   const catInicial = evento?.primaryCat ?? defaultCat ?? ""
   const [grupo, setGrupo] = useState<string>(() => grupoDeCategoria(catInicial))
@@ -154,37 +183,47 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
   })
   const contactoIdx = CONTACTOS_FIJOS.findIndex((c) => c.email === contacto.email)
 
-  // Detalle de costos línea por línea (fuente de verdad del total 24-25)
-  const [directos, setDirectos] = useState<Record<string, number>>(
-    () => ({ ...(evento?.costoDetalle?.directos ?? {}) }),
-  )
-  const [indirectos, setIndirectos] = useState<Record<string, number>>(
-    () => ({ ...(evento?.costoDetalle?.indirectos ?? {}) }),
-  )
-  // Líneas de costo agregadas al evento (las que tienen monto arrancan agregadas).
-  const [dirSel, setDirSel] = useState<string[]>(() =>
-    Object.entries(evento?.costoDetalle?.directos ?? {})
-      .filter(([, v]) => Number(v) > 0)
-      .map(([k]) => k),
-  )
-  const [indSel, setIndSel] = useState<string[]>(() =>
-    Object.entries(evento?.costoDetalle?.indirectos ?? {})
-      .filter(([, v]) => Number(v) > 0)
-      .map(([k]) => k),
-  )
-  // Los totales suman solo las líneas visibles del esquema de la categoría.
-  const totalDirectos = scheme.directos
-    .filter((it) => dirSel.includes(it.key))
-    .reduce((a, it) => a + (directos[it.key] || 0), 0)
-  const totalIndirectos = scheme.indirectos
-    .filter((it) => indSel.includes(it.key))
-    .reduce((a, it) => a + (indirectos[it.key] || 0), 0)
-  const totalEvento = totalDirectos + totalIndirectos
+  // Detalle de costos de cada empresa, línea por línea.
+  const [costos, setCostos] = useState<Record<Empresa, CostosForm>>(() => ({
+    fyo: costosIniciales(evento ? costosDe(evento, "fyo").detalle : undefined),
+    amauta: costosIniciales(evento ? costosDe(evento, "amauta").detalle : undefined),
+  }))
+  function patchCostos(fn: (c: CostosForm) => CostosForm) {
+    setCostos((prev) => ({ ...prev, [vistaEf]: fn(prev[vistaEf]) }))
+  }
+  // Solo cuentan las líneas agregadas que existen en el esquema de la categoría.
+  function limpiar(c: CostosForm) {
+    const pick = (items: { key: string }[], sel: string[], vals: Record<string, number>) => {
+      const out: Record<string, number> = {}
+      for (const it of items) if (sel.includes(it.key) && vals[it.key] > 0) out[it.key] = vals[it.key]
+      return out
+    }
+    return {
+      directos: pick(scheme.directos, c.dirSel, c.directos),
+      indirectos: pick(scheme.indirectos, c.indSel, c.indirectos),
+    }
+  }
+  const sumar = (r: Record<string, number>) => Object.values(r).reduce((a, b) => a + b, 0)
+  const detalleFyo = conFyo ? limpiar(costos.fyo) : { directos: {}, indirectos: {} }
+  const detalleAmauta = conAmauta ? limpiar(costos.amauta) : { directos: {}, indirectos: {} }
+  const detalleVista = vistaEf === "amauta" ? detalleAmauta : detalleFyo
+  const cv = costos[vistaEf]
+  const totalDirectos = sumar(detalleVista.directos)
+  const totalIndirectos = sumar(detalleVista.indirectos)
+  const totalEmpresa = totalDirectos + totalIndirectos
+  const totalEvento =
+    sumar(detalleFyo.directos) + sumar(detalleFyo.indirectos) +
+    sumar(detalleAmauta.directos) + sumar(detalleAmauta.indirectos)
 
+  const tiposVista = tipos[vistaEf]
   function togglePart(op: string) {
-    setParticipacion((prev) =>
-      prev.includes(op) ? prev.filter((p) => p !== op) : [...prev, op],
-    )
+    setTipos((prev) => {
+      const actual = prev[vistaEf]
+      return {
+        ...prev,
+        [vistaEf]: actual.includes(op) ? actual.filter((p) => p !== op) : [...actual, op],
+      }
+    })
   }
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -225,7 +264,14 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-5">
           {/* Hidden inputs para multi-select, contacto y cronograma */}
-          <input type="hidden" name="participacion" value={participacion.join(", ")} />
+          <input type="hidden" name="participacion" value={conFyo ? tipos.fyo.join(", ") : ""} />
+          <input
+            type="hidden"
+            name="participacionAmauta"
+            value={conAmauta ? tipos.amauta.join(", ") : ""}
+          />
+          <input type="hidden" name="costoDetalleFyo" value={JSON.stringify(detalleFyo)} />
+          <input type="hidden" name="costoDetalleAmauta" value={JSON.stringify(detalleAmauta)} />
           <input type="hidden" name="contactoNombre" value={contacto.nombre} />
           <input type="hidden" name="contactoEmail" value={contacto.email} />
           <input type="hidden" name="contactoCargo" value={contacto.cargo} />
@@ -391,85 +437,15 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
               </span>
             </div>
 
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="ubicacion">Ubicación</Label>
-              <Input
-                id="ubicacion"
-                name="ubicacion"
-                defaultValue={evento?.ubicacion ?? ""}
-                placeholder="Ej: San Nicolás, Buenos Aires"
-              />
-            </div>
-
-            {/* Tipo de participación (multi-select) */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="flex flex-col gap-2">
-                <Label>Tipo de participación</Label>
-                <div className="relative">
-                  <button
-                    type="button"
-                    onClick={() => setPartOpen((o) => !o)}
-                    className={`${fieldCls} flex items-center justify-between text-left`}
-                  >
-                    <span
-                      className={
-                        participacion.length ? "text-foreground" : "text-fyo-gray"
-                      }
-                    >
-                      {participacion.length
-                        ? `${participacion.length} seleccionada${participacion.length > 1 ? "s" : ""}`
-                        : "Seleccionar…"}
-                    </span>
-                    <ChevronDown className="size-4 shrink-0 text-fyo-gray" />
-                  </button>
-                  {partOpen && (
-                    <>
-                      <button
-                        type="button"
-                        className="fixed inset-0 z-10 cursor-default"
-                        aria-hidden="true"
-                        tabIndex={-1}
-                        onClick={() => setPartOpen(false)}
-                      />
-                      <div className="absolute z-20 mt-1 w-full overflow-hidden rounded-lg border border-border bg-popover shadow-md">
-                        {PARTICIPACION_OPCIONES.map((op) => {
-                          const on = participacion.includes(op)
-                          return (
-                            <button
-                              key={op}
-                              type="button"
-                              onClick={() => togglePart(op)}
-                              className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-muted"
-                            >
-                              <span
-                                className={`flex size-4 items-center justify-center rounded border ${
-                                  on
-                                    ? "border-fyo bg-fyo text-white"
-                                    : "border-input"
-                                }`}
-                              >
-                                {on && <Check className="size-3" />}
-                              </span>
-                              {op}
-                            </button>
-                          )
-                        })}
-                      </div>
-                    </>
-                  )}
-                </div>
-                {participacion.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {participacion.map((p) => (
-                      <span
-                        key={p}
-                        className="rounded-full bg-fyo-light px-2 py-0.5 text-xs font-medium text-fyo-dark"
-                      >
-                        {p}
-                      </span>
-                    ))}
-                  </div>
-                )}
+                <Label htmlFor="ubicacion">Ubicación</Label>
+                <Input
+                  id="ubicacion"
+                  name="ubicacion"
+                  defaultValue={evento?.ubicacion ?? ""}
+                  placeholder="Ej: San Nicolás, Buenos Aires"
+                />
               </div>
 
               <div className="flex flex-col gap-2">
@@ -543,30 +519,6 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
               <Label htmlFor="descripcion">Descripción del evento</Label>
               <Textarea id="descripcion" name="descripcion" rows={2} defaultValue={evento?.descripcion ?? ""} />
             </div>
-            {/* Los campos de la empresa no marcada se ocultan pero conservan su valor. */}
-            <div className={conFyo ? "flex flex-col gap-2" : "hidden"}>
-              <Label htmlFor="propuesta">Participación fyo</Label>
-              <Textarea
-                id="propuesta"
-                name="propuesta"
-                rows={2}
-                defaultValue={evento?.propuesta ?? ""}
-                placeholder={
-                  esWebinar({ primaryCat, cats: [] })
-                    ? "En webinars: disertantes (nombre y cargo)"
-                    : undefined
-                }
-              />
-            </div>
-            <div className={conAmauta ? "flex flex-col gap-2" : "hidden"}>
-              <Label htmlFor="propuestaAmauta">Participación Amauta</Label>
-              <Textarea
-                id="propuestaAmauta"
-                name="propuestaAmauta"
-                rows={2}
-                defaultValue={propuestaAmautaInicial}
-              />
-            </div>
             <input type="hidden" name="perfilAsistentes" value={evento?.perfilAsistentes ?? ""} />
             <div className="flex flex-col gap-2">
               <Label htmlFor="auspiciantes">Sponsors confirmados</Label>
@@ -586,11 +538,109 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
             <input type="hidden" name="powerBiLink" value={evento?.powerBiLink ?? ""} />
           </fieldset>
 
-          {/* ── Costos ── */}
-          <fieldset className="flex flex-col gap-4">
-            <legend className="mb-1 text-xs font-semibold uppercase tracking-wide text-fyo">
-              Costos del evento
+          {/* ── Información por empresa: participación y costos ── */}
+          <fieldset className="flex flex-col gap-4 rounded-xl border border-fyo/30 bg-fyo-light/20 p-4">
+            <legend className="px-1 text-xs font-semibold uppercase tracking-wide text-fyo">
+              {`Participación y costos de ${vistaLabel}`}
             </legend>
+
+            {conFyo && conAmauta ? (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs text-fyo-gray">
+                  Cargá la información de cada empresa por separado.
+                </span>
+                <EmpresaSwitch value={vistaEf} onChange={setVista} label="Cargar información de" />
+              </div>
+            ) : null}
+
+            {/* Los textos de ambas empresas quedan montados para conservar su valor. */}
+            <div className={vistaEf === "fyo" ? "flex flex-col gap-2" : "hidden"}>
+              <Label htmlFor="propuesta">Participación fyo</Label>
+              <Textarea
+                id="propuesta"
+                name="propuesta"
+                rows={2}
+                defaultValue={evento?.propuesta ?? ""}
+                placeholder={
+                  esWebinar({ primaryCat, cats: [] })
+                    ? "En webinars: disertantes (nombre y cargo)"
+                    : undefined
+                }
+              />
+            </div>
+            <div className={vistaEf === "amauta" ? "flex flex-col gap-2" : "hidden"}>
+              <Label htmlFor="propuestaAmauta">Participación Amauta</Label>
+              <Textarea
+                id="propuestaAmauta"
+                name="propuestaAmauta"
+                rows={2}
+                defaultValue={propuestaAmautaInicial}
+              />
+            </div>
+
+            {/* Tipo de participación (multi-select) */}
+            <div className="flex flex-col gap-2">
+              <Label>{`Tipo de participación ${vistaLabel}`}</Label>
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setPartOpen((o) => !o)}
+                  className={`${fieldCls} flex items-center justify-between text-left`}
+                >
+                  <span className={tiposVista.length ? "text-foreground" : "text-fyo-gray"}>
+                    {tiposVista.length
+                      ? `${tiposVista.length} seleccionada${tiposVista.length > 1 ? "s" : ""}`
+                      : "Seleccionar…"}
+                  </span>
+                  <ChevronDown className="size-4 shrink-0 text-fyo-gray" />
+                </button>
+                {partOpen && (
+                  <>
+                    <button
+                      type="button"
+                      className="fixed inset-0 z-10 cursor-default"
+                      aria-hidden="true"
+                      tabIndex={-1}
+                      onClick={() => setPartOpen(false)}
+                    />
+                    <div className="absolute z-20 mt-1 w-full overflow-hidden rounded-lg border border-border bg-popover shadow-md">
+                      {PARTICIPACION_OPCIONES.map((op) => {
+                        const on = tiposVista.includes(op)
+                        return (
+                          <button
+                            key={op}
+                            type="button"
+                            onClick={() => togglePart(op)}
+                            className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-muted"
+                          >
+                            <span
+                              className={`flex size-4 items-center justify-center rounded border ${
+                                on ? "border-fyo bg-fyo text-white" : "border-input"
+                              }`}
+                            >
+                              {on && <Check className="size-3" />}
+                            </span>
+                            {op}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </>
+                )}
+              </div>
+              {tiposVista.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {tiposVista.map((p) => (
+                    <span
+                      key={p}
+                      className="rounded-full bg-fyo-light px-2 py-0.5 text-xs font-medium text-fyo-dark"
+                    >
+                      {p}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
 
             <div className="flex flex-col gap-2">
               <Label htmlFor="ejercicioCostos">Ejercicio de los costos</Label>
@@ -624,14 +674,19 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
               <CostoLineas
                 prefijo="dir"
                 items={scheme.directos}
-                seleccionados={dirSel}
-                valores={directos}
-                onAgregar={(k) => setDirSel((p) => [...p, k])}
-                onQuitar={(k) => {
-                  setDirSel((p) => p.filter((x) => x !== k))
-                  setDirectos((p) => ({ ...p, [k]: 0 }))
-                }}
-                onCambiar={(k, v) => setDirectos((p) => ({ ...p, [k]: v }))}
+                seleccionados={cv.dirSel}
+                valores={cv.directos}
+                onAgregar={(k) => patchCostos((c) => ({ ...c, dirSel: [...c.dirSel, k] }))}
+                onQuitar={(k) =>
+                  patchCostos((c) => ({
+                    ...c,
+                    dirSel: c.dirSel.filter((x) => x !== k),
+                    directos: { ...c.directos, [k]: 0 },
+                  }))
+                }
+                onCambiar={(k, v) =>
+                  patchCostos((c) => ({ ...c, directos: { ...c.directos, [k]: v } }))
+                }
               />
             </div>
 
@@ -649,21 +704,36 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
               <CostoLineas
                 prefijo="ind"
                 items={scheme.indirectos}
-                seleccionados={indSel}
-                valores={indirectos}
-                onAgregar={(k) => setIndSel((p) => [...p, k])}
-                onQuitar={(k) => {
-                  setIndSel((p) => p.filter((x) => x !== k))
-                  setIndirectos((p) => ({ ...p, [k]: 0 }))
-                }}
-                onCambiar={(k, v) => setIndirectos((p) => ({ ...p, [k]: v }))}
+                seleccionados={cv.indSel}
+                valores={cv.indirectos}
+                onAgregar={(k) => patchCostos((c) => ({ ...c, indSel: [...c.indSel, k] }))}
+                onQuitar={(k) =>
+                  patchCostos((c) => ({
+                    ...c,
+                    indSel: c.indSel.filter((x) => x !== k),
+                    indirectos: { ...c.indirectos, [k]: 0 },
+                  }))
+                }
+                onCambiar={(k, v) =>
+                  patchCostos((c) => ({ ...c, indirectos: { ...c.indirectos, [k]: v } }))
+                }
               />
             </div>
             )}
 
-            {/* Total del evento (calculado) */}
+            {/* Totales (calculados) */}
+            {conFyo && conAmauta ? (
+              <div className="flex items-center justify-between rounded-lg border border-fyo/40 px-4 py-2.5">
+                <span className="text-sm font-semibold text-foreground">{`Total ${vistaLabel}`}</span>
+                <span className="text-base font-bold tabular-nums text-foreground">
+                  {formatARS(totalEmpresa)}
+                </span>
+              </div>
+            ) : null}
             <div className="flex items-center justify-between rounded-lg bg-fyo px-4 py-3 text-white">
-              <span className="text-sm font-semibold">Total del evento</span>
+              <span className="text-sm font-semibold">
+                {conFyo && conAmauta ? "Total del evento (fyo + Amauta)" : "Total del evento"}
+              </span>
               <span className="text-lg font-bold tabular-nums">
                 {formatARS(totalEvento)}
               </span>

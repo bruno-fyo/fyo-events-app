@@ -189,12 +189,23 @@ export const NAV: NavGroup[] = [
 
 // ── Opciones de participación ──────────────────────────────────────────────
 export const PARTICIPACION_OPCIONES = [
-  "Sponsoreo",
-  "Stand",
+  "Sponsoreo con stand",
+  "Auspicio",
   "Disertación",
   "Merchandising",
-  "Caminantes",
+  "Caminante",
 ] as const
+
+// Los eventos cargados antes usaban "Sponsoreo", "Stand" y "Caminantes".
+const PARTICIPACION_VIEJA: Record<string, string> = {
+  Sponsoreo: "Sponsoreo con stand",
+  Stand: "Sponsoreo con stand",
+  Caminantes: "Caminante",
+}
+
+export function normalizarParticipacion(tipos: string[]): string[] {
+  return Array.from(new Set(tipos.map((t) => PARTICIPACION_VIEJA[t] ?? t)))
+}
 
 // ── Contactos responsables (lista fija del equipo de Marketing) ────────────
 export interface ContactoFijo {
