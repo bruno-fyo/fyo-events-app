@@ -47,7 +47,7 @@ export const CATEGORIAS: Record<string, CategoriaMeta> = {
   },
   fyocapital: { label: "Sector fyoCapital", main: "#4A7FAA", dark: "#2F618E", light: "#DDE9F5", imagen: "/images/categorias/sector-fyocapital.png", imagenPos: "center 70%" },
   capacitaciones: { label: "Capacitaciones especiales", main: "#D4845A", dark: "#B8663E", light: "#FAE8DE", imagen: "/images/categorias/capacitaciones.jpg" },
-  "charlas-clientes": { label: "Charlas a clientes", main: "#5B8FD4", dark: "#3D70B8", light: "#E0EBFA", imagen: "/images/categorias/charlas-clientes.jpg" },
+  "charlas-clientes": { label: "Charlas de mercado", main: "#5B8FD4", dark: "#3D70B8", light: "#E0EBFA", imagen: "/images/categorias/charlas-clientes.jpg" },
 }
 
 export const DEFAULT_CAT: CategoriaMeta = {
@@ -92,6 +92,7 @@ export interface NavItem {
   cat?: string // categoría asociada (para el punto de color y filtro)
   kind: "home" | "category" | "report"
   locked?: boolean // reservado para gating futuro por rol
+  section?: string // subtítulo dentro del grupo del sidebar
 }
 
 export interface NavGroup {
@@ -142,28 +143,28 @@ export const NAV: NavGroup[] = [
     items: [{ id: "inicio", label: "Inicio", kind: "home" }],
   },
   {
-    title: "Eventos del Sector",
+    title: "Acciones con clientes",
     items: [
-      { id: "sector", label: "Eventos del sector fyo", cat: "sector", kind: "category" },
-      { id: "amauta", label: "Eventos del sector Amauta", cat: "amauta", kind: "category" },
-      { id: "fyofoods", label: "Eventos del sector fyoFoods", cat: "fyofoods", kind: "category" },
-      { id: "fyocapital", label: "Eventos del sector fyoCapital", cat: "fyocapital", kind: "category" },
-      { id: "charlas", label: "Charlas en el marco del congreso", cat: "charlas", kind: "category" },
+      { id: "sector", label: "Eventos del sector fyo", cat: "sector", kind: "category", section: "Eventos presenciales" },
+      { id: "amauta", label: "Eventos del sector Amauta", cat: "amauta", kind: "category", section: "Eventos presenciales" },
+      { id: "fyofoods", label: "Eventos del sector fyoFoods", cat: "fyofoods", kind: "category", section: "Eventos presenciales" },
+      { id: "fyocapital", label: "Eventos del sector fyoCapital", cat: "fyocapital", kind: "category", section: "Eventos presenciales" },
+      { id: "charlas", label: "Charlas en el marco del congreso", cat: "charlas", kind: "category", section: "Eventos presenciales" },
+      { id: "webinars-mercado", label: "Webinars Análisis de Mercado", cat: "webinars-mercado", kind: "category", section: "Eventos digitales" },
+      { id: "webinars-capital", label: "Webinars fyoCapital", cat: "webinars-capital", kind: "category", section: "Eventos digitales" },
+      { id: "webinars-foods", label: "Webinars fyoFoods", cat: "webinars-foods", kind: "category", section: "Eventos digitales" },
+      { id: "talleres", label: "Talleres", cat: "talleres", kind: "category", section: "Capacitaciones" },
+      { id: "jjunior", label: "Jornadas Junior", cat: "jjunior", kind: "category", section: "Capacitaciones" },
+      { id: "jsenior", label: "Jornadas Senior", cat: "jsenior", kind: "category", section: "Capacitaciones" },
+      { id: "capacitaciones", label: "Capacitaciones especiales", cat: "capacitaciones", kind: "category", section: "Capacitaciones" },
+      { id: "charlas-clientes", label: "Charlas de mercado", cat: "charlas-clientes", kind: "category", section: "Capacitaciones" },
     ],
   },
   {
-    title: "Eventos Propios y Capacitaciones",
+    title: "Acciones para colaboradores",
     items: [
-      { id: "talleres", label: "Talleres", cat: "talleres", kind: "category" },
-      { id: "jjunior", label: "Jornadas Junior", cat: "jjunior", kind: "category" },
-      { id: "jsenior", label: "Jornadas Senior", cat: "jsenior", kind: "category" },
-      { id: "internos", label: "Eventos Internos", cat: "internos", kind: "category" },
-      { id: "institucionales", label: "Eventos Institucionales", cat: "institucionales", kind: "category" },
-      { id: "webinars-mercado", label: "Webinars Análisis de Mercado", cat: "webinars-mercado", kind: "category" },
-      { id: "webinars-capital", label: "Webinars fyoCapital", cat: "webinars-capital", kind: "category" },
-      { id: "webinars-foods", label: "Webinars fyoFoods", cat: "webinars-foods", kind: "category" },
-      { id: "capacitaciones", label: "Capacitaciones especiales", cat: "capacitaciones", kind: "category" },
-      { id: "charlas-clientes", label: "Charlas a clientes", cat: "charlas-clientes", kind: "category" },
+      { id: "internos", label: "Eventos internos", cat: "internos", kind: "category" },
+      { id: "institucionales", label: "Eventos institucionales", cat: "institucionales", kind: "category" },
     ],
   },
   {
