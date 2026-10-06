@@ -149,6 +149,8 @@ export function AppShell({
             />
           ) : (
             <InicioView
+              key={current}
+              marca={esAmauta ? "amauta" : "fyo"}
               eventos={eventosVista}
               showBanner={current === "inicio"}
               titulo={current === "inicio" ? "Inicio" : labelDe(current)}

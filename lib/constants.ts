@@ -101,6 +101,35 @@ export interface NavGroup {
 
 export const CATEGORIAS_AMAUTA = new Set(["sector", "amauta", "internos", "institucionales"])
 
+// ── Línea de servicio (derivada de la categoría, sin columna en la base) ──
+export type LineaServicio = "fyofoods" | "granos" | "fyocapital" | "amauta"
+
+export const LINEAS_SERVICIO: { value: LineaServicio; label: string }[] = [
+  { value: "fyofoods", label: "fyoFoods" },
+  { value: "granos", label: "Granos" },
+  { value: "fyocapital", label: "fyoCapital" },
+  { value: "amauta", label: "Amauta" },
+]
+
+const LINEA_POR_CATEGORIA: Record<string, LineaServicio> = {
+  fyofoods: "fyofoods",
+  "webinars-foods": "fyofoods",
+  fyocapital: "fyocapital",
+  "webinars-capital": "fyocapital",
+  amauta: "amauta",
+}
+
+// Todo lo que no es fyoFoods, fyoCapital ni Amauta pertenece a Granos.
+export function lineasDeEvento(e: { primaryCat: string; cats: string[] }): Set<LineaServicio> {
+  const cats = [e.primaryCat, ...e.cats].filter(Boolean)
+  if (cats.length === 0) return new Set(["granos"])
+  return new Set(cats.map((c) => LINEA_POR_CATEGORIA[c] ?? "granos"))
+}
+
+export function lineasPorDefecto(marca: "fyo" | "amauta"): LineaServicio[] {
+  return marca === "amauta" ? ["amauta"] : ["fyofoods", "granos", "fyocapital"]
+}
+
 // Sector de la otra marca: visible desde la barra lateral pero oculto en Inicio.
 export const SECTOR_AJENO_EN_INICIO: Record<"fyo" | "amauta", string> = {
   fyo: "amauta",
