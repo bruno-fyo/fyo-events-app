@@ -88,8 +88,7 @@ export default function LoginPage() {
             Sitio de Eventos
           </h1>
           <p className="mt-4 text-pretty text-base leading-relaxed text-white/85">
-            Accedé a todos los eventos de las empresas del grupo, siempre
-            actualizados y listos para agendarlos.
+            Accedé a todos los eventos de las empresas del grupo.
           </p>
           <ul className="mt-6 flex flex-col gap-3 text-sm text-white/95 lg:text-base">
             {[
@@ -113,10 +112,10 @@ export default function LoginPage() {
       <section className="flex flex-1 items-center justify-center px-6 py-12 sm:px-12">
         <div className="w-full max-w-sm">
           <h2 className="text-2xl font-bold text-fyo-darkbg lg:text-3xl">
-            Bienvenido de nuevo
+            ¡Bienvenido!
           </h2>
           <p className="mt-2 text-pretty text-sm leading-relaxed text-fyo-muted lg:text-base">
-            Iniciá sesión con tu cuenta corporativa para acceder.
+            Accedé al Sitio de Eventos con tu cuenta corporativa
           </p>
 
           <div className="mt-8">
@@ -136,7 +135,7 @@ export default function LoginPage() {
           <div className="mt-8 flex items-center gap-3 rounded-xl border border-[#E2E8EC] bg-white/60 px-5 py-4 text-sm leading-relaxed text-fyo-muted">
             <ShieldCheck className="size-5 shrink-0 text-fyo" aria-hidden="true" />
             <p>
-              Acceso seguro con tu cuenta corporativa{" "}
+              Acceso seguro con tu cuenta{" "}
               <span className="font-semibold text-fyo-darkbg">@fyo.com</span> o{" "}
               <span className="font-semibold text-fyo-darkbg">@amauta.ag</span>
             </p>
