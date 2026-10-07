@@ -133,6 +133,10 @@ function EventoModalContenido({
   }
   const tab = disponibles[tabElegida] ? tabElegida : "evento"
   const vistaLabel = EMPRESA_LABEL[vistaEfectiva]
+  const tema = vistaEfectiva === "amauta" ? catMeta("amauta") : meta
+  const empresas = empresasDeEvento(evento)
+  const etiquetaHeader =
+    empresas.includes("fyo") && empresas.includes("amauta") ? "fyo y Amauta" : meta.label
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -140,11 +144,11 @@ function EventoModalContenido({
         showCloseButton={false}
         className="block w-[calc(100%-2rem)] max-w-3xl gap-0 overflow-hidden p-0 sm:max-w-3xl"
         style={
-          evento.primaryCat === "amauta"
+          evento.primaryCat === "amauta" || vistaEfectiva === "amauta"
             ? ({
-                "--fyo": meta.main,
-                "--fyo-dark": meta.dark,
-                "--fyo-light": meta.light,
+                "--fyo": tema.main,
+                "--fyo-dark": tema.dark,
+                "--fyo-light": tema.light,
               } as React.CSSProperties)
             : undefined
         }
@@ -188,7 +192,7 @@ function EventoModalContenido({
           <p
             className="pr-44 text-xs font-medium uppercase tracking-wide text-white/70"
           >
-            {meta.label}
+            {etiquetaHeader}
           </p>
           <h2 className="mt-1 max-w-[85%] text-pretty text-2xl font-bold">
             {evento.nombre}
@@ -211,7 +215,7 @@ function EventoModalContenido({
               target="_blank"
               rel="noopener noreferrer"
               className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-sm font-semibold"
-              style={{ color: meta.dark }}
+              style={{ color: tema.dark }}
             >
               <CalendarPlus className="size-4" />
               Agendar en Outlook
@@ -337,7 +341,7 @@ function EventoModalContenido({
                   <div className="flex items-center gap-3">
                     <span
                       className="flex size-10 items-center justify-center rounded-full text-sm font-semibold text-white"
-                      style={{ backgroundColor: meta.main }}
+                      style={{ backgroundColor: tema.main }}
                     >
                       {iniciales(contacto.nombre)}
                     </span>
@@ -354,7 +358,7 @@ function EventoModalContenido({
                         <a
                           href={`mailto:${contacto.email}`}
                           className="inline-flex items-center gap-1 text-xs font-medium hover:underline"
-                          style={{ color: meta.main }}
+                          style={{ color: tema.main }}
                         >
                           <Mail className="size-3" />
                           {contacto.email}
@@ -372,7 +376,7 @@ function EventoModalContenido({
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold text-white transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
-                    style={{ backgroundColor: meta.main }}
+                    style={{ backgroundColor: tema.main }}
                   >
                     <Globe className="size-4" />
                     Acceder al sitio
@@ -398,7 +402,7 @@ function EventoModalContenido({
                         <span
                           key={op}
                           className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-white"
-                          style={{ backgroundColor: meta.main }}
+                          style={{ backgroundColor: tema.main }}
                         >
                           <Check className="size-3.5" />
                           {op}
