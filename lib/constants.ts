@@ -26,7 +26,7 @@ export interface CategoriaMeta {
 }
 
 export const CATEGORIAS: Record<string, CategoriaMeta> = {
-  sector: { label: "Sector fyo", main: "#3B9AB8", dark: "#2A7A96", light: "#DCF0F7", imagen: "/images/categorias/sector.jpg", imagenPos: "center 55%" },
+  sector: { label: "Fyo", main: "#3B9AB8", dark: "#2A7A96", light: "#DCF0F7", imagen: "/images/categorias/sector.jpg", imagenPos: "center 55%" },
   amauta: { label: "Amauta", main: "#8B6E5A", dark: "#6B5144", light: "#F0E8E3", imagen: "/images/categorias/amauta.jpg" },
   talleres: { label: "Talleres", main: "#C4A84F", dark: "#A08A35", light: "#FBF5DC", imagen: "/images/categorias/talleres.jpg", imagenPos: "center 15%" },
   jjunior: { label: "Jornadas Junior", main: "#5B8FD4", dark: "#3D70B8", light: "#E0EBFA", imagen: "/images/categorias/jjunior.jpg" },
