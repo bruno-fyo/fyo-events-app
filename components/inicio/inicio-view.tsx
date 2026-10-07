@@ -51,7 +51,8 @@ function EstadoBadge({ code }: { code: string }) {
   )
 }
 
-function AyudaCard() {
+function AyudaCard({ marca }: { marca: "fyo" | "amauta" }) {
+  const email = marca === "amauta" ? "marketing@amauta.ag" : "marketing@fyo.com"
   return (
     <section
       aria-labelledby="ayuda-titulo"
@@ -72,11 +73,11 @@ function AyudaCard() {
         </div>
       </div>
       <a
-        href="mailto:marketing@fyo.com"
+        href={`mailto:${email}`}
         className="inline-flex shrink-0 items-center justify-center gap-2 self-start rounded-lg bg-fyo px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-fyo-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fyo focus-visible:ring-offset-2 sm:self-auto"
       >
         <Mail className="size-4" aria-hidden="true" />
-        marketing@fyo.com
+        {email}
       </a>
     </section>
   )
@@ -318,7 +319,7 @@ export function InicioView({
         </div>
       )}
 
-      {showBanner && <AyudaCard />}
+      {showBanner && <AyudaCard marca={marca} />}
     </div>
   )
 }

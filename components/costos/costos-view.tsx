@@ -14,13 +14,20 @@ import {
 import { ChevronRight, Search } from "lucide-react"
 import type { Evento } from "@/lib/eventos-data"
 import { deriveMetricas, deriveCostoEventos } from "@/lib/eventos-data"
-import { EJERCICIOS, CATEGORIAS } from "@/lib/constants"
+import { EJERCICIOS, CATEGORIAS, empresasDeEvento } from "@/lib/constants"
 import { formatARS, formatARSCompact } from "@/lib/format"
 
 // Un color por ejercicio, según la marca del usuario.
 const COLORES_POR_MARCA: Record<"fyo" | "amauta", Record<string, string>> = {
   fyo: { "24-25": "#97999B", "25-26": "#008EAA", "26-27": "#004A54" },
   amauta: { "24-25": "#A0785F", "25-26": "#623B2A", "26-27": "#1D1B16" },
+}
+
+// Un evento compartido cuenta tanto en su categoría principal como en "Amauta".
+function catsDeEvento(e: Evento): Set<string> {
+  const set = new Set([e.primaryCat, ...e.cats].filter(Boolean))
+  if (empresasDeEvento(e).includes("amauta")) set.add("amauta")
+  return set
 }
 
 type Orden = "inv-desc" | "inv-asc" | "nombre"
@@ -45,7 +52,7 @@ export function CostosView({
   const catsConCosto = useMemo(() => {
     const set = new Set<string>()
     for (const e of eventos) {
-      if (e.costoTotal > 0 && e.primaryCat) set.add(e.primaryCat)
+      if (e.costoTotal > 0) for (const c of catsDeEvento(e)) set.add(c)
     }
     return Object.keys(CATEGORIAS).filter((k) => set.has(k))
   }, [eventos])
@@ -54,7 +61,7 @@ export function CostosView({
     () =>
       catFiltro === "todos"
         ? eventos
-        : eventos.filter((e) => e.primaryCat === catFiltro),
+        : eventos.filter((e) => catsDeEvento(e).has(catFiltro)),
     [eventos, catFiltro],
   )
 
