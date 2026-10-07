@@ -140,10 +140,9 @@ function EventoModalContenido({
   const usaTemaAmauta = evento.primaryCat === "amauta" || (empresas.has("amauta") && vista === "amauta")
   const tema = usaTemaAmauta ? catMeta("amauta") : meta
   const etiquetaHeader = compartido ? "Fyo - Amauta" : empresas.has("amauta") ? "Amauta" : "Fyo"
-  const imagenHeader = usaTemaAmauta
-    ? { src: "/images/categorias/amauta-campo.jpg", pos: "center 60%" }
-    : compartido
-      ? { src: catMeta("amauta").imagen, pos: catMeta("amauta").imagenPos ?? "center" }
+  const imagenHeader =
+    compartido && vista === "amauta"
+      ? { src: "/images/categorias/amauta-campo.jpg", pos: "center 60%" }
       : meta.imagen
         ? { src: meta.imagen, pos: meta.imagenPos ?? "center" }
         : null
