@@ -143,12 +143,6 @@ export function lineasPorDefecto(marca: "fyo" | "amauta"): LineaServicio[] {
   return marca === "amauta" ? ["amauta"] : ["fyofoods", "granos", "fyocapital"]
 }
 
-// Sector de la otra marca: visible desde la barra lateral pero oculto en Inicio.
-export const SECTOR_AJENO_EN_INICIO: Record<"fyo" | "amauta", string> = {
-  fyo: "amauta",
-  amauta: "sector",
-}
-
 export const NAV: NavGroup[] = [
   {
     title: "",
