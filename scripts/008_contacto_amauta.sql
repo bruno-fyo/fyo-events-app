@@ -7,7 +7,7 @@ ALTER TABLE eventos
 -- Eventos solo de Amauta: su responsable estaba en "contacto". Se copia a la columna nueva.
 UPDATE eventos
 SET contacto_amauta = contacto
-WHERE NOT ('fyo' = ANY (empresas))
-  AND 'amauta' = ANY (empresas)
+WHERE empresas ? 'amauta'
+  AND NOT (empresas ? 'fyo')
   AND (contacto_amauta->>'nombre' = '' AND contacto_amauta->>'email' = '')
   AND (coalesce(contacto->>'nombre', '') <> '' OR coalesce(contacto->>'email', '') <> '');
