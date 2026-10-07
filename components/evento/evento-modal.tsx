@@ -160,9 +160,11 @@ function EventoModalContenido({
         <div
           className="relative isolate overflow-hidden p-6 text-white"
           style={
-            meta.imagen
-              ? { backgroundColor: meta.dark }
-              : { background: `linear-gradient(120deg, ${meta.dark} 0%, ${meta.main} 100%)` }
+            usaTemaAmauta
+              ? { background: `linear-gradient(120deg, ${tema.dark} 0%, ${tema.main} 100%)` }
+              : meta.imagen
+                ? { backgroundColor: meta.dark }
+                : { background: `linear-gradient(120deg, ${meta.dark} 0%, ${meta.main} 100%)` }
           }
         >
           {meta.imagen && (

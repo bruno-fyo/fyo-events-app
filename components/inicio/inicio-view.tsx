@@ -6,6 +6,7 @@ import type { Evento } from "@/lib/eventos-data"
 import { cumpleFiltroCategoria, deriveInicioStats, diaDeEvento } from "@/lib/eventos-data"
 import {
   catMeta,
+  empresasDeEvento,
   filtroDeNav,
   estadoMeta,
   mesesDeEjercicio,
@@ -280,7 +281,12 @@ export function InicioView({
               </h3>
               <div className="flex flex-col gap-2">
                 {items.map((e) => {
-                  const meta = catMeta(e.primaryCat)
+                  const participaAmauta =
+                    e.primaryCat === "amauta" ||
+                    e.cats.includes("amauta") ||
+                    empresasDeEvento(e).includes("amauta")
+                  const meta =
+                    marca === "amauta" && participaAmauta ? catMeta("amauta") : catMeta(e.primaryCat)
                   return (
                     <button
                       key={e.id}
