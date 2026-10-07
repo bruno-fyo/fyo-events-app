@@ -7,6 +7,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import { EmpresaSwitch } from "@/components/evento/empresa-switch"
 import {
   participacionDe,
+  comunicacionDe,
   tiposParticipacionDe,
   costosDe,
   contactoDe,
@@ -31,6 +32,9 @@ import {
   CalendarCheck,
   Globe,
   Images,
+  ImageDown,
+  Share2,
+  Newspaper,
   Camera,
   Megaphone,
   ClipboardList,
@@ -119,7 +123,14 @@ function EventoModalContenido({
   const contacto = contactoDe(evento, vistaEfectiva)
 
   const hasParticipacion = !!textoPart || tiposVisibles.length > 0
-  const hasComunicacion = !!evento.spLink
+  const comunic = comunicacionDe(evento, vistaEfectiva)
+  const linksComunicacion = [
+    { icon: ImageDown, label: "Placas", href: comunic.placas },
+    { icon: Images, label: "Flyers", href: comunic.flyers },
+    { icon: Share2, label: "Redes sociales", href: comunic.redes },
+    { icon: Newspaper, label: "Prensa", href: comunic.prensa },
+  ].filter((l) => l.href)
+  const hasComunicacion = linksComunicacion.length > 0 || !!evento.spLink
   const hasLeads = !!(evento.formsLink || evento.powerBiLink)
   const hasCostos = puedeVerCostos && costos.total > 0
 
@@ -246,7 +257,7 @@ function EventoModalContenido({
               )}
               {hasComunicacion && (
                 <TabsTrigger value="comunicacion" className="flex-none">
-                  Comunicación
+                  Comunicaciones
                 </TabsTrigger>
               )}
               {hasLeads && (
@@ -430,11 +441,19 @@ function EventoModalContenido({
             {/* 3. COMUNICACIÓN */}
             {hasComunicacion && (
               <TabsContent value="comunicacion">
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <ComunicacionBtn icon={Images} label="Flyers" href={evento.spLink} />
-                  <ComunicacionBtn icon={Camera} label="Fotos" href={evento.spLink} />
-                  <ComunicacionBtn icon={Megaphone} label="Prensa y Redes" href={evento.spLink} />
-                </div>
+                {linksComunicacion.length > 0 ? (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    {linksComunicacion.map((l) => (
+                      <ComunicacionBtn key={l.label} icon={l.icon} label={l.label} href={l.href} />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <ComunicacionBtn icon={Images} label="Flyers" href={evento.spLink} />
+                    <ComunicacionBtn icon={Camera} label="Fotos" href={evento.spLink} />
+                    <ComunicacionBtn icon={Megaphone} label="Prensa y Redes" href={evento.spLink} />
+                  </div>
+                )}
               </TabsContent>
             )}
 

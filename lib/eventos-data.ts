@@ -5,9 +5,10 @@
 
 import type { EstadoCode, FiltroCategoria } from "@/lib/constants"
 import { EJERCICIOS, categoriasDeNav, empresasDeEvento } from "@/lib/constants"
-import type { Contacto, CostoDetalle, Lead, DiaEvento } from "@/lib/db/schema"
+import type { Contacto, CostoDetalle, Lead, DiaEvento, Comunicaciones, ComunicacionLinks } from "@/lib/db/schema"
+import { COMUNICACION_VACIA } from "@/lib/db/schema"
 
-export type { EstadoCode, Contacto, CostoDetalle, Lead, DiaEvento }
+export type { EstadoCode, Contacto, CostoDetalle, Lead, DiaEvento, Comunicaciones, ComunicacionLinks }
 
 export interface Evento {
   id: number
@@ -51,6 +52,7 @@ export interface Evento {
   formsLink: string
   spLink: string
   powerBiLink: string
+  comunicaciones: Comunicaciones // links de placas, flyers, redes y prensa por empresa
   leads: Lead[]
   encuestasRespuestas: string[]
   orden: number
@@ -101,6 +103,15 @@ export function tiposParticipacionDe(e: Evento, marca: "fyo" | "amauta"): string
   return soloAmauta(e) ? e.participacion : []
 }
 
+// Links de comunicación de cada empresa.
+export function comunicacionDe(e: Evento, marca: "fyo" | "amauta"): ComunicacionLinks {
+  return { ...COMUNICACION_VACIA, ...(e.comunicaciones?.[marca] ?? {}) }
+}
+
+export function tieneComunicacion(e: Evento, marca: "fyo" | "amauta"): boolean {
+  return Object.values(comunicacionDe(e, marca)).some(Boolean)
+}
+
 // Responsable de cada empresa. Los eventos viejos solo de Amauta lo tienen en `contacto`.
 export function contactoDe(e: Evento, marca: "fyo" | "amauta"): Contacto {
   const vacio: Contacto = { nombre: "", email: "" }
@@ -138,6 +149,7 @@ export function tieneInfoDe(e: Evento, marca: "fyo" | "amauta", conCostos: boole
   return (
     !!participacionDe(e, marca) ||
     tiposParticipacionDe(e, marca).length > 0 ||
+    tieneComunicacion(e, marca) ||
     (conCostos && costosDe(e, marca).total > 0)
   )
 }

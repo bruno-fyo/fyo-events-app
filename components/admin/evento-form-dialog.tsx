@@ -21,11 +21,20 @@ import {
   costosDe,
   contactoDe,
   tiposParticipacionDe,
+  comunicacionDe,
+  type ComunicacionLinks,
   type CostoDetalle,
   type Evento,
   type DiaEvento,
 } from "@/lib/eventos-data"
 import { EmpresaSwitch } from "@/components/evento/empresa-switch"
+
+const COMUNICACION_CAMPOS: { key: keyof ComunicacionLinks; label: string }[] = [
+  { key: "placas", label: "Placas" },
+  { key: "flyers", label: "Flyers" },
+  { key: "redes", label: "Redes sociales" },
+  { key: "prensa", label: "Prensa" },
+]
 
 interface CostosForm {
   directos: Record<string, number>
@@ -202,6 +211,15 @@ export function EventoFormDialog({
       return { fyo: de("fyo"), amauta: de("amauta") }
     },
   )
+  // Links de comunicación de cada empresa (placas, flyers, redes, prensa).
+  const [comunic, setComunic] = useState<Record<Empresa, ComunicacionLinks>>(() => ({
+    fyo: evento ? comunicacionDe(evento, "fyo") : { placas: "", flyers: "", redes: "", prensa: "" },
+    amauta: evento ? comunicacionDe(evento, "amauta") : { placas: "", flyers: "", redes: "", prensa: "" },
+  }))
+  function patchComunic(k: keyof ComunicacionLinks, v: string) {
+    setComunic((prev) => ({ ...prev, [vistaEf]: { ...prev[vistaEf], [k]: v } }))
+  }
+
   const contactoFyo = conFyo ? contactos.fyo : { nombre: "", email: "", cargo: "" }
   const contactoAmauta = conAmauta ? contactos.amauta : { nombre: "", email: "", cargo: "" }
 
@@ -298,6 +316,7 @@ export function EventoFormDialog({
           <input type="hidden" name="contactoAmautaEmail" value={contactoAmauta.email} />
           <input type="hidden" name="contactoAmautaCargo" value={contactoAmauta.cargo} />
           <input type="hidden" name="dias" value={JSON.stringify(dias)} />
+          <input type="hidden" name="comunicaciones" value={JSON.stringify(comunic)} />
           <input type="hidden" name="ejercicioCostos" value={ejercicioCostos} />
           {/* Fallback: conserva el total previo si aún no se cargó el detalle */}
           <input type="hidden" name="costoTotalPrev" value={evento?.costoTotal ?? 0} />
@@ -596,7 +615,7 @@ export function EventoFormDialog({
           {/* ── Información por empresa: participación y costos ── */}
           <fieldset className="flex flex-col gap-4 rounded-xl border border-fyo/30 bg-fyo-light/20 p-4">
             <legend className="px-1 text-xs font-semibold uppercase tracking-wide text-fyo">
-              {`Participación y costos de ${vistaLabel}`}
+              {`Participación, comunicaciones y costos de ${vistaLabel}`}
             </legend>
 
             {conFyo && conAmauta ? (
@@ -695,6 +714,34 @@ export function EventoFormDialog({
                   ))}
                 </div>
               )}
+            </div>
+
+            {/* Comunicaciones — links de OneDrive / SharePoint / redes */}
+            <div className="flex flex-col gap-3 rounded-lg border border-border p-3">
+              <div className="flex flex-col gap-0.5">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  {`Comunicaciones ${vistaLabel}`}
+                </p>
+                <span className="text-xs text-fyo-gray">
+                  Pegá el link compartido de OneDrive o SharePoint de cada material.
+                </span>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {COMUNICACION_CAMPOS.map((c) => (
+                  <div key={c.key} className="flex flex-col gap-1.5">
+                    <Label htmlFor={`com-${c.key}`}>{c.label}</Label>
+                    <Input
+                      id={`com-${c.key}`}
+                      type="url"
+                      inputMode="url"
+                      value={comunic[vistaEf][c.key]}
+                      onChange={(e) => patchComunic(c.key, e.target.value)}
+                      placeholder="https://..."
+                      autoComplete="off"
+                    />
+                  </div>
+                ))}
+              </div>
             </div>
 
             <div className="flex flex-col gap-2">

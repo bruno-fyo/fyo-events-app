@@ -27,6 +27,18 @@ export interface DiaEvento {
   horaFin: string // "HH:MM"
 }
 
+// Links de comunicación de una empresa (OneDrive / SharePoint / redes).
+export interface ComunicacionLinks {
+  placas: string
+  flyers: string
+  redes: string
+  prensa: string
+}
+
+export type Comunicaciones = Record<"fyo" | "amauta", ComunicacionLinks>
+
+export const COMUNICACION_VACIA: ComunicacionLinks = { placas: "", flyers: "", redes: "", prensa: "" }
+
 export interface Lead {
   nombre: string
   empresa?: string
@@ -96,6 +108,13 @@ export const eventos = pgTable("eventos", {
   formsLink: text("forms_link").notNull().default(""),
   spLink: text("sp_link").notNull().default(""),
   powerBiLink: text("power_bi_link").notNull().default(""),
+  comunicaciones: jsonb("comunicaciones")
+    .$type<Comunicaciones>()
+    .notNull()
+    .default({
+      fyo: { placas: "", flyers: "", redes: "", prensa: "" },
+      amauta: { placas: "", flyers: "", redes: "", prensa: "" },
+    }),
   leads: jsonb("leads").$type<Lead[]>().notNull().default([]),
   encuestasRespuestas: jsonb("encuestas_respuestas")
     .$type<string[]>()
