@@ -133,10 +133,13 @@ function EventoModalContenido({
   }
   const tab = disponibles[tabElegida] ? tabElegida : "evento"
   const vistaLabel = EMPRESA_LABEL[vistaEfectiva]
-  const tema = vistaEfectiva === "amauta" ? catMeta("amauta") : meta
-  const empresas = empresasDeEvento(evento)
-  const etiquetaHeader =
-    empresas.includes("fyo") && empresas.includes("amauta") ? "fyo y Amauta" : meta.label
+  const empresas = new Set<Empresa>(empresasDeEvento(evento))
+  if (evento.primaryCat === "amauta" || evento.cats.includes("amauta")) empresas.add("amauta")
+  const compartido = empresas.has("fyo") && empresas.has("amauta")
+  // El color sigue a la empresa elegida en el switch, aunque se muestre info de la otra.
+  const usaTemaAmauta = evento.primaryCat === "amauta" || (empresas.has("amauta") && vista === "amauta")
+  const tema = usaTemaAmauta ? catMeta("amauta") : meta
+  const etiquetaHeader = compartido ? "fyo y Amauta" : meta.label
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -144,7 +147,7 @@ function EventoModalContenido({
         showCloseButton={false}
         className="block w-[calc(100%-2rem)] max-w-3xl gap-0 overflow-hidden p-0 sm:max-w-3xl"
         style={
-          evento.primaryCat === "amauta" || vistaEfectiva === "amauta"
+          usaTemaAmauta
             ? ({
                 "--fyo": tema.main,
                 "--fyo-dark": tema.dark,
