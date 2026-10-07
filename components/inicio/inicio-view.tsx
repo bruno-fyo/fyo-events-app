@@ -104,10 +104,8 @@ export function InicioView({
   // en las vistas por categoría mostramos todo para no ocultar eventos.
   const ejInicial = EJERCICIOS.includes(ejercicioActual() as never)
     ? ejercicioActual()
-    : "25-26"
-  const [ejercicio, setEjercicio] = useState<string>(
-    showBanner ? ejInicial : "25-26",
-  )
+    : EJERCICIOS[EJERCICIOS.length - 1]
+  const [ejercicio, setEjercicio] = useState<string>(ejInicial)
   const [mes, setMes] = useState<string>(showBanner ? MES_DESDE_ACTUAL : "all")
   const [estado, setEstado] = useState<string>(showBanner ? "planned" : "all")
   const [lineas, setLineas] = useState<LineaServicio[]>(

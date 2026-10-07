@@ -353,7 +353,8 @@ function EventoModalContenido({
                       {contacto.email && (
                         <a
                           href={`mailto:${contacto.email}`}
-                          className="inline-flex items-center gap-1 text-xs text-fyo hover:underline"
+                          className="inline-flex items-center gap-1 text-xs font-medium hover:underline"
+                          style={{ color: meta.main }}
                         >
                           <Mail className="size-3" />
                           {contacto.email}
@@ -370,7 +371,8 @@ function EventoModalContenido({
                     href={evento.web}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-fyo px-3 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-fyo-dark"
+                    className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold text-white transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                    style={{ backgroundColor: meta.main }}
                   >
                     <Globe className="size-4" />
                     Acceder al sitio
