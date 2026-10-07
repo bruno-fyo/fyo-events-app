@@ -11,7 +11,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts"
-import { Search } from "lucide-react"
+import { ChevronRight, Search } from "lucide-react"
 import type { Evento } from "@/lib/eventos-data"
 import { deriveMetricas, deriveCostoEventos } from "@/lib/eventos-data"
 import { EJERCICIOS, CATEGORIAS } from "@/lib/constants"
@@ -253,15 +253,19 @@ export function CostosView({
           </div>
         ) : (
           grupos.map((g) => (
-            <div
+            <details
               key={g.ejercicio}
-              className="overflow-hidden rounded-xl border border-border bg-card"
+              className="group overflow-hidden rounded-xl border border-border bg-card"
             >
-              <div
-                className="flex items-center justify-between border-b border-border px-5 py-3"
+              <summary
+                className="flex cursor-pointer list-none items-center justify-between px-5 py-3 hover:bg-muted/50 group-open:border-b group-open:border-border [&::-webkit-details-marker]:hidden"
                 style={{ borderLeft: `4px solid ${COLOR_EJERCICIO[g.ejercicio] ?? "#97999B"}` }}
               >
                 <div className="flex items-center gap-2">
+                  <ChevronRight
+                    className="size-4 text-fyo-gray transition-transform group-open:rotate-90"
+                    aria-hidden="true"
+                  />
                   <span
                     className="size-3 rounded-sm"
                     style={{ backgroundColor: COLOR_EJERCICIO[g.ejercicio] }}
@@ -277,7 +281,7 @@ export function CostosView({
                 <span className="text-sm font-semibold tabular-nums text-foreground">
                   {formatARS(g.subtotal)}
                 </span>
-              </div>
+              </summary>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
@@ -311,7 +315,7 @@ export function CostosView({
                   </tbody>
                 </table>
               </div>
-            </div>
+            </details>
           ))
         )}
       </div>
