@@ -17,10 +17,38 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Check, ChevronDown, Plus, Trash2 } from "lucide-react"
-import type { Evento, DiaEvento } from "@/lib/eventos-data"
+import {
+  costosDe,
+  contactoDe,
+  tiposParticipacionDe,
+  type CostoDetalle,
+  type Evento,
+  type DiaEvento,
+} from "@/lib/eventos-data"
+import { EmpresaSwitch } from "@/components/evento/empresa-switch"
+
+interface CostosForm {
+  directos: Record<string, number>
+  indirectos: Record<string, number>
+  dirSel: string[]
+  indSel: string[]
+}
+
+// Las líneas que ya tienen monto arrancan agregadas.
+function costosIniciales(d?: CostoDetalle): CostosForm {
+  const directos = { ...(d?.directos ?? {}) }
+  const indirectos = { ...(d?.indirectos ?? {}) }
+  const conMonto = (r: Record<string, number>) =>
+    Object.entries(r).filter(([, v]) => Number(v) > 0).map(([k]) => k)
+  return { directos, indirectos, dirSel: conMonto(directos), indSel: conMonto(indirectos) }
+}
 import { createEvento, updateEvento } from "@/app/actions/eventos"
 import {
-  CATEGORIAS,
+  CATEGORIAS_FORM,
+  EMPRESAS,
+  empresasDeEvento,
+  grupoDeCategoria,
+  type Empresa,
   ESTADO_META,
   ESTADO_CODES,
   PARTICIPACION_OPCIONES,
@@ -29,6 +57,7 @@ import {
   costScheme,
   EJERCICIOS,
   esWebinar,
+  subtipoDeCategoria,
 } from "@/lib/constants"
 import { formatARS } from "@/lib/format"
 
@@ -40,6 +69,8 @@ interface Props {
   defaultCat?: string
   // Nombres de eventos ya cargados, para autocompletar y mantener consistencia.
   nombresSugeridos?: string[]
+  // Ubicaciones ya usadas, para autocompletar.
+  ubicacionesSugeridas?: string[]
   marca?: "fyo" | "amauta"
 }
 
@@ -50,14 +81,23 @@ const fieldCls =
 // para que se lean en modo oscuro y claro (evita blanco sobre blanco).
 const selectCls = `${fieldCls} [&>option]:bg-popover [&>option]:text-popover-foreground`
 
-export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSugeridos, marca = "fyo" }: Props) {
+export function EventoFormDialog({
+  mode,
+  evento,
+  trigger,
+  defaultCat,
+  nombresSugeridos,
+  ubicacionesSugeridas,
+  marca = "fyo",
+}: Props) {
   const [open, setOpen] = useState(false)
   const [isPending, startTransition] = useTransition()
 
-  // Participación (multi-select)
-  const [participacion, setParticipacion] = useState<string[]>(
-    evento?.participacion ?? [],
-  )
+  // Tipos de participación de cada empresa (multi-select)
+  const [tipos, setTipos] = useState<Record<Empresa, string[]>>(() => ({
+    fyo: evento ? tiposParticipacionDe(evento, "fyo") : [],
+    amauta: evento ? tiposParticipacionDe(evento, "amauta") : [],
+  }))
   const [partOpen, setPartOpen] = useState(false)
 
   // Cronograma día por día (fecha + horario de inicio y fin de cada día)
@@ -100,42 +140,109 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
     evento?.ejercicioCostos || evento?.ejercicio || "25-26",
   )
 
-  // Categoría principal (controla qué líneas de costo se muestran)
-  const [primaryCat, setPrimaryCat] = useState<string>(
-    evento?.primaryCat ?? defaultCat ?? "",
+  // Empresas que participan: un mismo evento se carga una sola vez para fyo y Amauta.
+  const [empresas, setEmpresas] = useState<Empresa[]>(() =>
+    evento ? empresasDeEvento(evento) : [marca],
   )
+  function toggleEmpresa(emp: Empresa) {
+    setEmpresas((prev) =>
+      prev.includes(emp)
+        ? prev.length > 1
+          ? prev.filter((x) => x !== emp)
+          : prev
+        : [...prev, emp],
+    )
+  }
+  const conFyo = empresas.includes("fyo")
+  const conAmauta = empresas.includes("amauta")
+
+  // Empresa cuya información se está cargando (participación y costos).
+  const [vista, setVista] = useState<Empresa>(marca)
+  const vistaEf: Empresa = empresas.includes(vista) ? vista : empresas[0]
+  const vistaLabel = vistaEf === "amauta" ? "Amauta" : "fyo"
+
+  // Categoría principal (9 opciones) + tipo para "Eventos del sector" y "Webinars".
+  const catInicial = evento?.primaryCat ?? defaultCat ?? ""
+  const [grupo, setGrupo] = useState<string>(() => grupoDeCategoria(catInicial))
+  const [sub, setSub] = useState<string>(() => {
+    if (catInicial === "amauta") {
+      return evento?.cats.find((c) => c !== "amauta" && grupoDeCategoria(c) === "sector") ?? "sector"
+    }
+    return catInicial
+  })
+  const grupoMeta = CATEGORIAS_FORM.find((c) => c.value === grupo)
+  const subs = grupoMeta?.subs ?? []
+  const subValido = subs.some((s) => s.key === sub) ? sub : (subs[0]?.key ?? "")
+
+  // Key que se guarda (la usan la barra lateral, los filtros y la agenda).
+  let primaryCat = grupo
+  if (subs.length > 0) primaryCat = subValido
+  if (grupo === "sector" && !conFyo) primaryCat = "amauta"
+  const cats =
+    grupo === "sector" && conFyo && conAmauta ? [primaryCat, "amauta"] : primaryCat ? [primaryCat] : []
   const scheme = costScheme(primaryCat)
 
-  // Contacto responsable (lista fija)
-  const [contacto, setContacto] = useState({
-    nombre: evento?.contacto?.nombre ?? "",
-    email: evento?.contacto?.email ?? "",
-    cargo: evento?.contacto?.cargo ?? "",
-  })
-  const contactoIdx = CONTACTOS_FIJOS.findIndex((c) => c.email === contacto.email)
+  // Tipo / localidad / modalidad, solo en las categorías que lo usan.
+  const subtipoCfg = subtipoDeCategoria(grupo)
+  const [subtipo, setSubtipo] = useState<string>(evento?.subtipo ?? "")
+  const subtipoEf = subtipoCfg?.opciones.includes(subtipo) ? subtipo : ""
 
-  // Detalle de costos línea por línea (fuente de verdad del total 24-25)
-  const [directos, setDirectos] = useState<Record<string, number>>(
-    () => ({ ...(evento?.costoDetalle?.directos ?? {}) }),
-  )
-  const [indirectos, setIndirectos] = useState<Record<string, number>>(
-    () => ({ ...(evento?.costoDetalle?.indirectos ?? {}) }),
-  )
-  // Los totales suman solo las líneas visibles del esquema de la categoría.
-  const totalDirectos = scheme.directos.reduce(
-    (a, it) => a + (directos[it.key] || 0),
-    0,
-  )
-  const totalIndirectos = scheme.indirectos.reduce(
-    (a, it) => a + (indirectos[it.key] || 0),
-    0,
-  )
-  const totalEvento = totalDirectos + totalIndirectos
+  // Participación de Amauta: los eventos viejos solo de Amauta la tienen en `propuesta`.
+  const propuestaAmautaInicial =
+    evento?.propuestaAmauta ||
+    (evento && !empresasDeEvento(evento).includes("fyo") ? evento.propuesta : "")
 
+  // Contacto responsable de cada empresa (lista fija)
+  const [contactos, setContactos] = useState<Record<Empresa, { nombre: string; email: string; cargo: string }>>(
+    () => {
+      const de = (emp: Empresa) => {
+        const c = evento ? contactoDe(evento, emp) : null
+        return { nombre: c?.nombre ?? "", email: c?.email ?? "", cargo: c?.cargo ?? "" }
+      }
+      return { fyo: de("fyo"), amauta: de("amauta") }
+    },
+  )
+  const contactoFyo = conFyo ? contactos.fyo : { nombre: "", email: "", cargo: "" }
+  const contactoAmauta = conAmauta ? contactos.amauta : { nombre: "", email: "", cargo: "" }
+
+  // Detalle de costos de cada empresa, línea por línea.
+  const [costos, setCostos] = useState<Record<Empresa, CostosForm>>(() => ({
+    fyo: costosIniciales(evento ? costosDe(evento, "fyo").detalle : undefined),
+    amauta: costosIniciales(evento ? costosDe(evento, "amauta").detalle : undefined),
+  }))
+  function patchCostos(fn: (c: CostosForm) => CostosForm) {
+    setCostos((prev) => ({ ...prev, [vistaEf]: fn(prev[vistaEf]) }))
+  }
+  // Solo cuentan las líneas agregadas que existen en el esquema de la categoría.
+  function limpiar(c: CostosForm) {
+    const pick = (items: { key: string }[], sel: string[], vals: Record<string, number>) => {
+      const out: Record<string, number> = {}
+      for (const it of items) if (sel.includes(it.key) && vals[it.key] > 0) out[it.key] = vals[it.key]
+      return out
+    }
+    return {
+      directos: pick(scheme.directos, c.dirSel, c.directos),
+      indirectos: pick(scheme.indirectos, c.indSel, c.indirectos),
+    }
+  }
+  const sumar = (r: Record<string, number>) => Object.values(r).reduce((a, b) => a + b, 0)
+  const detalleFyo = conFyo ? limpiar(costos.fyo) : { directos: {}, indirectos: {} }
+  const detalleAmauta = conAmauta ? limpiar(costos.amauta) : { directos: {}, indirectos: {} }
+  const detalleVista = vistaEf === "amauta" ? detalleAmauta : detalleFyo
+  const cv = costos[vistaEf]
+  const totalDirectos = sumar(detalleVista.directos)
+  const totalIndirectos = sumar(detalleVista.indirectos)
+  const totalEmpresa = totalDirectos + totalIndirectos
+
+  const tiposVista = tipos[vistaEf]
   function togglePart(op: string) {
-    setParticipacion((prev) =>
-      prev.includes(op) ? prev.filter((p) => p !== op) : [...prev, op],
-    )
+    setTipos((prev) => {
+      const actual = prev[vistaEf]
+      return {
+        ...prev,
+        [vistaEf]: actual.includes(op) ? actual.filter((p) => p !== op) : [...actual, op],
+      }
+    })
   }
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -152,18 +259,14 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
           ? await createEvento(formData)
           : await updateEvento(evento!.id, formData)
       if (res?.ok) {
-        toast.success(
-          mode === "create" ? "Evento creado." : "Evento actualizado.",
-        )
+        if (res.aviso) toast.warning(res.aviso)
+        else toast.success(mode === "create" ? "Evento creado." : "Evento actualizado.")
         setOpen(false)
       } else {
         toast.error(res?.error ?? "Ocurrió un error.")
       }
     })
   }
-
-  // "webinars" genérico no está en la barra lateral: se oculta del desplegable.
-  const catKeys = Object.keys(CATEGORIAS).filter((k) => k !== "webinars")
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -180,14 +283,65 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-5">
           {/* Hidden inputs para multi-select, contacto y cronograma */}
-          <input type="hidden" name="participacion" value={participacion.join(", ")} />
-          <input type="hidden" name="contactoNombre" value={contacto.nombre} />
-          <input type="hidden" name="contactoEmail" value={contacto.email} />
-          <input type="hidden" name="contactoCargo" value={contacto.cargo} />
+          <input type="hidden" name="participacion" value={conFyo ? tipos.fyo.join(", ") : ""} />
+          <input
+            type="hidden"
+            name="participacionAmauta"
+            value={conAmauta ? tipos.amauta.join(", ") : ""}
+          />
+          <input type="hidden" name="costoDetalleFyo" value={JSON.stringify(detalleFyo)} />
+          <input type="hidden" name="costoDetalleAmauta" value={JSON.stringify(detalleAmauta)} />
+          <input type="hidden" name="contactoNombre" value={contactoFyo.nombre} />
+          <input type="hidden" name="contactoEmail" value={contactoFyo.email} />
+          <input type="hidden" name="contactoCargo" value={contactoFyo.cargo} />
+          <input type="hidden" name="contactoAmautaNombre" value={contactoAmauta.nombre} />
+          <input type="hidden" name="contactoAmautaEmail" value={contactoAmauta.email} />
+          <input type="hidden" name="contactoAmautaCargo" value={contactoAmauta.cargo} />
           <input type="hidden" name="dias" value={JSON.stringify(dias)} />
           <input type="hidden" name="ejercicioCostos" value={ejercicioCostos} />
           {/* Fallback: conserva el total previo si aún no se cargó el detalle */}
           <input type="hidden" name="costoTotalPrev" value={evento?.costoTotal ?? 0} />
+          <input type="hidden" name="empresas" value={empresas.join(", ")} />
+          <input type="hidden" name="primaryCat" value={primaryCat} />
+          <input type="hidden" name="subtipo" value={subtipoEf} />
+          <input type="hidden" name="cats" value={cats.join(", ")} />
+
+          {/* ── Empresa ── */}
+          <fieldset className="flex flex-col gap-2">
+            <legend className="mb-1 text-xs font-semibold uppercase tracking-wide text-fyo">
+              Empresa
+            </legend>
+            <div className="flex flex-wrap gap-2">
+              {EMPRESAS.map((emp) => {
+                const on = empresas.includes(emp.value)
+                return (
+                  <button
+                    key={emp.value}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => toggleEmpresa(emp.value)}
+                    className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors ${
+                      on
+                        ? "border-fyo bg-fyo text-white"
+                        : "border-input text-foreground hover:bg-muted"
+                    }`}
+                  >
+                    <span
+                      className={`flex size-4 items-center justify-center rounded border ${
+                        on ? "border-white" : "border-input"
+                      }`}
+                    >
+                      {on && <Check className="size-3" />}
+                    </span>
+                    {emp.label}
+                  </button>
+                )
+              })}
+            </div>
+            <span className="text-xs text-fyo-gray">
+              Si participan las dos empresas, marcá ambas: el evento se carga una sola vez.
+            </span>
+          </fieldset>
 
           {/* ── Datos generales ── */}
           <fieldset className="flex flex-col gap-4">
@@ -306,85 +460,29 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
               </span>
             </div>
 
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="ubicacion">Ubicación</Label>
-              <Input
-                id="ubicacion"
-                name="ubicacion"
-                defaultValue={evento?.ubicacion ?? ""}
-                placeholder="Ej: San Nicolás, Buenos Aires"
-              />
-            </div>
-
-            {/* Tipo de participación (multi-select) */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="flex flex-col gap-2">
-                <Label>Tipo de participación</Label>
-                <div className="relative">
-                  <button
-                    type="button"
-                    onClick={() => setPartOpen((o) => !o)}
-                    className={`${fieldCls} flex items-center justify-between text-left`}
-                  >
-                    <span
-                      className={
-                        participacion.length ? "text-foreground" : "text-fyo-gray"
-                      }
-                    >
-                      {participacion.length
-                        ? `${participacion.length} seleccionada${participacion.length > 1 ? "s" : ""}`
-                        : "Seleccionar…"}
+                <Label htmlFor="ubicacion">Ubicación</Label>
+                <Input
+                  id="ubicacion"
+                  name="ubicacion"
+                  defaultValue={evento?.ubicacion ?? ""}
+                  autoComplete="off"
+                  list={ubicacionesSugeridas?.length ? "ubicaciones-eventos" : undefined}
+                  placeholder="Ej: San Nicolás, Buenos Aires"
+                />
+                {ubicacionesSugeridas?.length ? (
+                  <>
+                    <datalist id="ubicaciones-eventos">
+                      {ubicacionesSugeridas.map((u) => (
+                        <option key={u} value={u} />
+                      ))}
+                    </datalist>
+                    <span className="text-xs text-fyo-gray">
+                      Al escribir aparecen los lugares ya usados.
                     </span>
-                    <ChevronDown className="size-4 shrink-0 text-fyo-gray" />
-                  </button>
-                  {partOpen && (
-                    <>
-                      <button
-                        type="button"
-                        className="fixed inset-0 z-10 cursor-default"
-                        aria-hidden="true"
-                        tabIndex={-1}
-                        onClick={() => setPartOpen(false)}
-                      />
-                      <div className="absolute z-20 mt-1 w-full overflow-hidden rounded-lg border border-border bg-popover shadow-md">
-                        {PARTICIPACION_OPCIONES.map((op) => {
-                          const on = participacion.includes(op)
-                          return (
-                            <button
-                              key={op}
-                              type="button"
-                              onClick={() => togglePart(op)}
-                              className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-muted"
-                            >
-                              <span
-                                className={`flex size-4 items-center justify-center rounded border ${
-                                  on
-                                    ? "border-fyo bg-fyo text-white"
-                                    : "border-input"
-                                }`}
-                              >
-                                {on && <Check className="size-3" />}
-                              </span>
-                              {op}
-                            </button>
-                          )
-                        })}
-                      </div>
-                    </>
-                  )}
-                </div>
-                {participacion.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {participacion.map((p) => (
-                      <span
-                        key={p}
-                        className="rounded-full bg-fyo-light px-2 py-0.5 text-xs font-medium text-fyo-dark"
-                      >
-                        {p}
-                      </span>
-                    ))}
-                  </div>
-                )}
+                  </>
+                ) : null}
               </div>
 
               <div className="flex flex-col gap-2">
@@ -410,22 +508,60 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
             <legend className="mb-1 text-xs font-semibold uppercase tracking-wide text-fyo">
               Categoría
             </legend>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="primaryCat">Categoría principal</Label>
-              <select
-                id="primaryCat"
-                name="primaryCat"
-                value={primaryCat}
-                onChange={(e) => setPrimaryCat(e.target.value)}
-                className={selectCls}
-              >
-                <option value="">— Sin categoría —</option>
-                {catKeys.map((k) => (
-                  <option key={k} value={k}>
-                    {CATEGORIAS[k].label}
-                  </option>
-                ))}
-              </select>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="grupoCat">Categoría principal</Label>
+                <select
+                  id="grupoCat"
+                  value={grupo}
+                  onChange={(e) => setGrupo(e.target.value)}
+                  className={selectCls}
+                >
+                  <option value="">— Sin categoría —</option>
+                  {CATEGORIAS_FORM.map((c) => (
+                    <option key={c.value} value={c.value}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {subs.length > 0 && !(grupo === "sector" && !conFyo) && (
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="subCat">
+                    {grupo === "sector" ? "Línea de fyo" : "Tipo de webinar"}
+                  </Label>
+                  <select
+                    id="subCat"
+                    value={subValido}
+                    onChange={(e) => setSub(e.target.value)}
+                    className={selectCls}
+                  >
+                    {subs.map((s) => (
+                      <option key={s.key} value={s.key}>
+                        {s.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              {subtipoCfg && (
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="subtipo">{subtipoCfg.label}</Label>
+                  <select
+                    id="subtipo"
+                    value={subtipoEf}
+                    onChange={(e) => setSubtipo(e.target.value)}
+                    className={selectCls}
+                  >
+                    <option value="">— Elegir —</option>
+                    {subtipoCfg.opciones.map((o) => (
+                      <option key={o} value={o}>
+                        {o}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
             </div>
           </fieldset>
 
@@ -437,22 +573,6 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
             <div className="flex flex-col gap-2">
               <Label htmlFor="descripcion">Descripción del evento</Label>
               <Textarea id="descripcion" name="descripcion" rows={2} defaultValue={evento?.descripcion ?? ""} />
-            </div>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="propuesta">
-              {marca === "amauta" ? "Participación Amauta" : "Participación fyo"}
-            </Label>
-              <Textarea
-                id="propuesta"
-                name="propuesta"
-                rows={2}
-                defaultValue={evento?.propuesta ?? ""}
-                placeholder={
-                  esWebinar({ primaryCat, cats: [] })
-                    ? "En webinars: disertantes (nombre y cargo)"
-                    : undefined
-                }
-              />
             </div>
             <input type="hidden" name="perfilAsistentes" value={evento?.perfilAsistentes ?? ""} />
             <div className="flex flex-col gap-2">
@@ -473,11 +593,109 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
             <input type="hidden" name="powerBiLink" value={evento?.powerBiLink ?? ""} />
           </fieldset>
 
-          {/* ── Costos ── */}
-          <fieldset className="flex flex-col gap-4">
-            <legend className="mb-1 text-xs font-semibold uppercase tracking-wide text-fyo">
-              Costos del evento
+          {/* ── Información por empresa: participación y costos ── */}
+          <fieldset className="flex flex-col gap-4 rounded-xl border border-fyo/30 bg-fyo-light/20 p-4">
+            <legend className="px-1 text-xs font-semibold uppercase tracking-wide text-fyo">
+              {`Participación y costos de ${vistaLabel}`}
             </legend>
+
+            {conFyo && conAmauta ? (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs text-fyo-gray">
+                  Cargá la información de cada empresa por separado.
+                </span>
+                <EmpresaSwitch value={vistaEf} onChange={setVista} label="Cargar información de" />
+              </div>
+            ) : null}
+
+            {/* Los textos de ambas empresas quedan montados para conservar su valor. */}
+            <div className={vistaEf === "fyo" ? "flex flex-col gap-2" : "hidden"}>
+              <Label htmlFor="propuesta">Participación fyo</Label>
+              <Textarea
+                id="propuesta"
+                name="propuesta"
+                rows={2}
+                defaultValue={evento?.propuesta ?? ""}
+                placeholder={
+                  esWebinar({ primaryCat, cats: [] })
+                    ? "En webinars: disertantes (nombre y cargo)"
+                    : undefined
+                }
+              />
+            </div>
+            <div className={vistaEf === "amauta" ? "flex flex-col gap-2" : "hidden"}>
+              <Label htmlFor="propuestaAmauta">Participación Amauta</Label>
+              <Textarea
+                id="propuestaAmauta"
+                name="propuestaAmauta"
+                rows={2}
+                defaultValue={propuestaAmautaInicial}
+              />
+            </div>
+
+            {/* Tipo de participación (multi-select) */}
+            <div className="flex flex-col gap-2">
+              <Label>{`Tipo de participación ${vistaLabel}`}</Label>
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setPartOpen((o) => !o)}
+                  className={`${fieldCls} flex items-center justify-between text-left`}
+                >
+                  <span className={tiposVista.length ? "text-foreground" : "text-fyo-gray"}>
+                    {tiposVista.length
+                      ? `${tiposVista.length} seleccionada${tiposVista.length > 1 ? "s" : ""}`
+                      : "Seleccionar…"}
+                  </span>
+                  <ChevronDown className="size-4 shrink-0 text-fyo-gray" />
+                </button>
+                {partOpen && (
+                  <>
+                    <button
+                      type="button"
+                      className="fixed inset-0 z-10 cursor-default"
+                      aria-hidden="true"
+                      tabIndex={-1}
+                      onClick={() => setPartOpen(false)}
+                    />
+                    <div className="absolute z-20 mt-1 w-full overflow-hidden rounded-lg border border-border bg-popover shadow-md">
+                      {PARTICIPACION_OPCIONES.map((op) => {
+                        const on = tiposVista.includes(op)
+                        return (
+                          <button
+                            key={op}
+                            type="button"
+                            onClick={() => togglePart(op)}
+                            className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-muted"
+                          >
+                            <span
+                              className={`flex size-4 items-center justify-center rounded border ${
+                                on ? "border-fyo bg-fyo text-white" : "border-input"
+                              }`}
+                            >
+                              {on && <Check className="size-3" />}
+                            </span>
+                            {op}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </>
+                )}
+              </div>
+              {tiposVista.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {tiposVista.map((p) => (
+                    <span
+                      key={p}
+                      className="rounded-full bg-fyo-light px-2 py-0.5 text-xs font-medium text-fyo-dark"
+                    >
+                      {p}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
 
             <div className="flex flex-col gap-2">
               <Label htmlFor="ejercicioCostos">Ejercicio de los costos</Label>
@@ -508,30 +726,23 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
                   {formatARS(totalDirectos)}
                 </span>
               </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {scheme.directos.map((it) => (
-                  <div key={it.key} className="flex flex-col gap-1.5">
-                    <Label htmlFor={`dir_${it.key}`} className="text-xs">
-                      {it.label}
-                    </Label>
-                    <Input
-                      id={`dir_${it.key}`}
-                      name={`dir_${it.key}`}
-                      type="number"
-                      min="0"
-                      step="1"
-                      value={directos[it.key] ?? ""}
-                      placeholder="0"
-                      onChange={(e) =>
-                        setDirectos((prev) => ({
-                          ...prev,
-                          [it.key]: Math.max(0, Math.round(Number(e.target.value) || 0)),
-                        }))
-                      }
-                    />
-                  </div>
-                ))}
-              </div>
+              <CostoLineas
+                prefijo="dir"
+                items={scheme.directos}
+                seleccionados={cv.dirSel}
+                valores={cv.directos}
+                onAgregar={(k) => patchCostos((c) => ({ ...c, dirSel: [...c.dirSel, k] }))}
+                onQuitar={(k) =>
+                  patchCostos((c) => ({
+                    ...c,
+                    dirSel: c.dirSel.filter((x) => x !== k),
+                    directos: { ...c.directos, [k]: 0 },
+                  }))
+                }
+                onCambiar={(k, v) =>
+                  patchCostos((c) => ({ ...c, directos: { ...c.directos, [k]: v } }))
+                }
+              />
             </div>
 
             {/* Costos Indirectos — solo para esquemas que los usan */}
@@ -545,44 +756,37 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
                   {formatARS(totalIndirectos)}
                 </span>
               </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {scheme.indirectos.map((it) => (
-                  <div key={it.key} className="flex flex-col gap-1.5">
-                    <Label htmlFor={`ind_${it.key}`} className="text-xs">
-                      {it.label}
-                    </Label>
-                    <Input
-                      id={`ind_${it.key}`}
-                      name={`ind_${it.key}`}
-                      type="number"
-                      min="0"
-                      step="1"
-                      value={indirectos[it.key] ?? ""}
-                      placeholder="0"
-                      onChange={(e) =>
-                        setIndirectos((prev) => ({
-                          ...prev,
-                          [it.key]: Math.max(0, Math.round(Number(e.target.value) || 0)),
-                        }))
-                      }
-                    />
-                  </div>
-                ))}
-              </div>
+              <CostoLineas
+                prefijo="ind"
+                items={scheme.indirectos}
+                seleccionados={cv.indSel}
+                valores={cv.indirectos}
+                onAgregar={(k) => patchCostos((c) => ({ ...c, indSel: [...c.indSel, k] }))}
+                onQuitar={(k) =>
+                  patchCostos((c) => ({
+                    ...c,
+                    indSel: c.indSel.filter((x) => x !== k),
+                    indirectos: { ...c.indirectos, [k]: 0 },
+                  }))
+                }
+                onCambiar={(k, v) =>
+                  patchCostos((c) => ({ ...c, indirectos: { ...c.indirectos, [k]: v } }))
+                }
+              />
             </div>
             )}
 
-            {/* Total del evento (calculado) */}
+            {/* Totales (calculados) */}
             <div className="flex items-center justify-between rounded-lg bg-fyo px-4 py-3 text-white">
-              <span className="text-sm font-semibold">Total del evento</span>
+              <span className="text-sm font-semibold">{`Total ${vistaLabel}`}</span>
               <span className="text-lg font-bold tabular-nums">
-                {formatARS(totalEvento)}
+                {formatARS(totalEmpresa)}
               </span>
             </div>
 
             <p className="text-xs text-fyo-gray">
-              Los costos van en pesos, sin puntos ni símbolos. El total se
-              calcula sumando las líneas de detalle.
+              Los costos van en pesos, sin puntos ni símbolos. Cada empresa
+              tiene su propio total: no se suman entre sí.
             </p>
           </fieldset>
 
@@ -591,32 +795,43 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
             <legend className="mb-1 text-xs font-semibold uppercase tracking-wide text-fyo">
               Contacto
             </legend>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="contactoSelect">Contacto responsable</Label>
-              <select
-                id="contactoSelect"
-                value={contactoIdx >= 0 ? String(contactoIdx) : ""}
-                onChange={(e) => {
-                  const i = Number(e.target.value)
-                  const c = CONTACTOS_FIJOS[i]
-                  if (c) setContacto({ nombre: c.nombre, email: c.email, cargo: c.cargo })
-                  else setContacto({ nombre: "", email: "", cargo: "" })
-                }}
-                className={selectCls}
-              >
-                <option value="">— Seleccionar responsable —</option>
-                {CONTACTOS_FIJOS.map((c, i) => (
-                  <option key={c.email} value={i}>
-                    {c.nombre} · {c.cargo}
-                  </option>
-                ))}
-              </select>
-              {contacto.email && (
-                <span className="text-xs text-fyo-gray">
-                  {contacto.nombre} — {contacto.email}
-                  {contacto.cargo ? ` · ${contacto.cargo}` : ""}
-                </span>
-              )}
+            <div className={`grid grid-cols-1 gap-4 ${empresas.length > 1 ? "sm:grid-cols-2" : ""}`}>
+              {empresas.map((emp) => {
+                const actual = contactos[emp]
+                const idx = CONTACTOS_FIJOS.findIndex((c) => c.email === actual.email)
+                const label = emp === "amauta" ? "Amauta" : "fyo"
+                const id = `contactoSelect-${emp}`
+                return (
+                  <div key={emp} className="flex flex-col gap-2">
+                    <Label htmlFor={id}>{`Contacto responsable ${label}`}</Label>
+                    <select
+                      id={id}
+                      value={idx >= 0 ? String(idx) : ""}
+                      onChange={(e) => {
+                        const c = CONTACTOS_FIJOS[Number(e.target.value)]
+                        const nuevo = c
+                          ? { nombre: c.nombre, email: c.email, cargo: c.cargo }
+                          : { nombre: "", email: "", cargo: "" }
+                        setContactos((prev) => ({ ...prev, [emp]: nuevo }))
+                      }}
+                      className={selectCls}
+                    >
+                      <option value="">— Seleccionar responsable —</option>
+                      {CONTACTOS_FIJOS.map((c, i) => (
+                        <option key={c.email} value={i}>
+                          {c.nombre} · {c.cargo}
+                        </option>
+                      ))}
+                    </select>
+                    {actual.email && (
+                      <span className="text-xs text-fyo-gray">
+                        {actual.nombre} — {actual.email}
+                        {actual.cargo ? ` · ${actual.cargo}` : ""}
+                      </span>
+                    )}
+                  </div>
+                )
+              })}
             </div>
           </fieldset>
 
@@ -639,5 +854,78 @@ export function EventoFormDialog({ mode, evento, trigger, defaultCat, nombresSug
         </form>
       </DialogContent>
     </Dialog>
+  )
+}
+
+// Desplegable para sumar líneas de costo + lista de las agregadas con su monto.
+function CostoLineas({
+  prefijo,
+  items,
+  seleccionados,
+  valores,
+  onAgregar,
+  onQuitar,
+  onCambiar,
+}: {
+  prefijo: "dir" | "ind"
+  items: { key: string; label: string }[]
+  seleccionados: string[]
+  valores: Record<string, number>
+  onAgregar: (key: string) => void
+  onQuitar: (key: string) => void
+  onCambiar: (key: string, valor: number) => void
+}) {
+  const agregados = items.filter((it) => seleccionados.includes(it.key))
+  const disponibles = items.filter((it) => !seleccionados.includes(it.key))
+
+  return (
+    <div className="flex flex-col gap-2">
+      {agregados.length === 0 && (
+        <p className="text-xs text-fyo-gray">Todavía no agregaste costos.</p>
+      )}
+      {agregados.map((it) => (
+        <div key={it.key} className="flex items-center gap-2">
+          <Label htmlFor={`${prefijo}_${it.key}`} className="min-w-0 flex-1 text-sm">
+            {it.label}
+          </Label>
+          <Input
+            id={`${prefijo}_${it.key}`}
+            name={`${prefijo}_${it.key}`}
+            type="number"
+            min="0"
+            step="1"
+            value={valores[it.key] || ""}
+            placeholder="0"
+            className="w-36 tabular-nums"
+            onChange={(e) =>
+              onCambiar(it.key, Math.max(0, Math.round(Number(e.target.value) || 0)))
+            }
+          />
+          <button
+            type="button"
+            onClick={() => onQuitar(it.key)}
+            className="flex h-9 items-center justify-center rounded-lg border border-border px-2.5 text-fyo-gray transition-colors hover:border-rose-300 hover:text-rose-600"
+            aria-label={`Quitar ${it.label}`}
+          >
+            <Trash2 className="size-4" />
+          </button>
+        </div>
+      ))}
+      {disponibles.length > 0 && (
+        <select
+          value=""
+          onChange={(e) => e.target.value && onAgregar(e.target.value)}
+          className={`${selectCls} border-dashed text-fyo`}
+          aria-label="Agregar costo"
+        >
+          <option value="">+ Agregar costo…</option>
+          {disponibles.map((it) => (
+            <option key={it.key} value={it.key}>
+              {it.label}
+            </option>
+          ))}
+        </select>
+      )}
+    </div>
   )
 }

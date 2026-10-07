@@ -150,6 +150,7 @@ export function AppShell({
           ) : (
             <InicioView
               key={current}
+              navId={current}
               marca={esAmauta ? "amauta" : "fyo"}
               eventos={eventosVista}
               showBanner={current === "inicio"}

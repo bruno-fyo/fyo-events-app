@@ -61,12 +61,21 @@ export function Sidebar({
               </p>
             )}
             <ul className="flex flex-col gap-0.5">
-              {group.items.map((item) => {
+              {group.items.map((item, idx) => {
                 const active = current === item.id
                 const meta = item.cat ? catMeta(item.cat) : null
                 const isReport = item.kind === "report"
+                const nuevaSeccion =
+                  item.section && item.section !== group.items[idx - 1]?.section
                 return (
                   <li key={item.id}>
+                    {nuevaSeccion && (
+                      <p
+                        className={`px-3 pb-1 text-[12px] font-semibold text-white/60 ${idx > 0 ? "pt-3" : ""}`}
+                      >
+                        {item.section}
+                      </p>
+                    )}
                     <button
                       type="button"
                       onClick={() => onSelect(item)}

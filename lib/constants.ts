@@ -47,7 +47,8 @@ export const CATEGORIAS: Record<string, CategoriaMeta> = {
   },
   fyocapital: { label: "Sector fyoCapital", main: "#4A7FAA", dark: "#2F618E", light: "#DDE9F5", imagen: "/images/categorias/sector-fyocapital.png", imagenPos: "center 70%" },
   capacitaciones: { label: "Capacitaciones especiales", main: "#D4845A", dark: "#B8663E", light: "#FAE8DE", imagen: "/images/categorias/capacitaciones.jpg" },
-  "charlas-clientes": { label: "Charlas a clientes", main: "#5B8FD4", dark: "#3D70B8", light: "#E0EBFA", imagen: "/images/categorias/charlas-clientes.jpg" },
+  propios: { label: "Eventos propios", main: "#2E9E8F", dark: "#1F7A6E", light: "#DDF2EF", imagen: "/images/categorias/internos.jpg", imagenPos: "center 80%" },
+  "charlas-clientes": { label: "Charlas solicitadas por clientes", main: "#5B8FD4", dark: "#3D70B8", light: "#E0EBFA", imagen: "/images/categorias/charlas-clientes.jpg" },
 }
 
 export const DEFAULT_CAT: CategoriaMeta = {
@@ -92,6 +93,7 @@ export interface NavItem {
   cat?: string // categoría asociada (para el punto de color y filtro)
   kind: "home" | "category" | "report"
   locked?: boolean // reservado para gating futuro por rol
+  section?: string // subtítulo dentro del grupo del sidebar
 }
 
 export interface NavGroup {
@@ -120,10 +122,21 @@ const LINEA_POR_CATEGORIA: Record<string, LineaServicio> = {
 }
 
 // Todo lo que no es fyoFoods, fyoCapital ni Amauta pertenece a Granos.
-export function lineasDeEvento(e: { primaryCat: string; cats: string[] }): Set<LineaServicio> {
+export function lineasDeEvento(e: {
+  primaryCat: string
+  cats: string[]
+  empresas?: string[] | null
+}): Set<LineaServicio> {
   const cats = [e.primaryCat, ...e.cats].filter(Boolean)
-  if (cats.length === 0) return new Set(["granos"])
-  return new Set(cats.map((c) => LINEA_POR_CATEGORIA[c] ?? "granos"))
+  const out = new Set<LineaServicio>(
+    cats.length === 0 ? ["granos"] : cats.map((c) => LINEA_POR_CATEGORIA[c] ?? "granos"),
+  )
+  // Un evento compartido (o solo de Amauta) cargado en otra categoría también es de Amauta.
+  if (e.empresas?.includes("amauta")) out.add("amauta")
+  if (e.empresas && e.empresas.length > 0 && !e.empresas.includes("fyo") && cats.some((c) => c !== "amauta")) {
+    out.delete("granos")
+  }
+  return out
 }
 
 export function lineasPorDefecto(marca: "fyo" | "amauta"): LineaServicio[] {
@@ -142,28 +155,23 @@ export const NAV: NavGroup[] = [
     items: [{ id: "inicio", label: "Inicio", kind: "home" }],
   },
   {
-    title: "Eventos del Sector",
+    title: "Acciones con clientes",
     items: [
-      { id: "sector", label: "Eventos del sector fyo", cat: "sector", kind: "category" },
-      { id: "amauta", label: "Eventos del sector Amauta", cat: "amauta", kind: "category" },
-      { id: "fyofoods", label: "Eventos del sector fyoFoods", cat: "fyofoods", kind: "category" },
-      { id: "fyocapital", label: "Eventos del sector fyoCapital", cat: "fyocapital", kind: "category" },
-      { id: "charlas", label: "Charlas en el marco del congreso", cat: "charlas", kind: "category" },
-    ],
-  },
-  {
-    title: "Eventos Propios y Capacitaciones",
-    items: [
+      { id: "sector", label: "Eventos del sector", cat: "sector", kind: "category" },
+      { id: "webinars", label: "Webinars", cat: "webinars", kind: "category" },
       { id: "talleres", label: "Talleres", cat: "talleres", kind: "category" },
       { id: "jjunior", label: "Jornadas Junior", cat: "jjunior", kind: "category" },
       { id: "jsenior", label: "Jornadas Senior", cat: "jsenior", kind: "category" },
-      { id: "internos", label: "Eventos Internos", cat: "internos", kind: "category" },
-      { id: "institucionales", label: "Eventos Institucionales", cat: "institucionales", kind: "category" },
-      { id: "webinars-mercado", label: "Webinars Análisis de Mercado", cat: "webinars-mercado", kind: "category" },
-      { id: "webinars-capital", label: "Webinars fyoCapital", cat: "webinars-capital", kind: "category" },
-      { id: "webinars-foods", label: "Webinars fyoFoods", cat: "webinars-foods", kind: "category" },
       { id: "capacitaciones", label: "Capacitaciones especiales", cat: "capacitaciones", kind: "category" },
-      { id: "charlas-clientes", label: "Charlas a clientes", cat: "charlas-clientes", kind: "category" },
+      { id: "charlas", label: "Charlas", cat: "charlas", kind: "category" },
+      { id: "propios", label: "Eventos propios", cat: "propios", kind: "category" },
+    ],
+  },
+  {
+    title: "Acciones para colaboradores",
+    items: [
+      { id: "internos", label: "Eventos internos", cat: "internos", kind: "category" },
+      { id: "institucionales", label: "Eventos institucionales", cat: "institucionales", kind: "category" },
     ],
   },
   {
@@ -175,14 +183,85 @@ export const NAV: NavGroup[] = [
   },
 ]
 
+// Ítems de la barra lateral que juntan varias categorías guardadas.
+export const NAV_CATEGORIAS: Record<string, string[]> = {
+  sector: ["sector", "amauta", "fyofoods", "fyocapital"],
+  webinars: ["webinars", "webinars-mercado", "webinars-capital", "webinars-foods"],
+  charlas: ["charlas", "charlas-clientes"],
+}
+
+export function categoriasDeNav(id: string): string[] {
+  return NAV_CATEGORIAS[id] ?? [id]
+}
+
+// ── Subtipo del evento (tipo / localidad / modalidad según la categoría) ──
+export interface SubtipoConfig {
+  label: string
+  opciones: string[]
+}
+
+const MODALIDAD: SubtipoConfig = { label: "Tipo", opciones: ["Presencial", "Online"] }
+
+export const SUBTIPOS: Record<string, SubtipoConfig> = {
+  propios: { label: "Tipo", opciones: ["Cocktails", "Viajes", "Inauguración de oficina"] },
+  talleres: {
+    label: "Localidad",
+    opciones: [
+      "Bahía Blanca", "Buenos Aires", "Charata", "Córdoba", "Entre Ríos",
+      "Necochea", "Río Cuarto", "Tucumán", "Villa María",
+    ],
+  },
+  jjunior: MODALIDAD,
+  capacitaciones: MODALIDAD,
+}
+
+export function subtipoDeCategoria(cat: string | null | undefined): SubtipoConfig | null {
+  return (cat && SUBTIPOS[cat]) || null
+}
+
+// Filtro extra que aparece solo dentro de cada categoría de la barra lateral.
+// "cats" filtra por la categoría guardada; "subtipo" por el campo subtipo.
+export interface FiltroCategoria {
+  label: string
+  fuente: "cats" | "subtipo"
+  opciones: { value: string; label: string }[]
+}
+
+export function filtroDeNav(id: string): FiltroCategoria | null {
+  if (id === "charlas") {
+    return {
+      label: "Tipo",
+      fuente: "cats",
+      opciones: [
+        { value: "charlas", label: "En congresos" },
+        { value: "charlas-clientes", label: "Solicitadas por clientes" },
+      ],
+    }
+  }
+  const sub = SUBTIPOS[id]
+  if (!sub) return null
+  return { label: sub.label, fuente: "subtipo", opciones: sub.opciones.map((o) => ({ value: o, label: o })) }
+}
+
 // ── Opciones de participación ──────────────────────────────────────────────
 export const PARTICIPACION_OPCIONES = [
-  "Sponsoreo",
-  "Stand",
+  "Sponsoreo con stand",
+  "Auspicio",
   "Disertación",
   "Merchandising",
-  "Caminantes",
+  "Caminante",
 ] as const
+
+// Los eventos cargados antes usaban "Sponsoreo", "Stand" y "Caminantes".
+const PARTICIPACION_VIEJA: Record<string, string> = {
+  Sponsoreo: "Sponsoreo con stand",
+  Stand: "Sponsoreo con stand",
+  Caminantes: "Caminante",
+}
+
+export function normalizarParticipacion(tipos: string[]): string[] {
+  return Array.from(new Set(tipos.map((t) => PARTICIPACION_VIEJA[t] ?? t)))
+}
 
 // ── Contactos responsables (lista fija del equipo de Marketing) ────────────
 export interface ContactoFijo {
@@ -348,6 +427,81 @@ export function esWebinar(e: { primaryCat: string; cats: string[] }): boolean {
 
 export function esJornada(e: { primaryCat: string; cats: string[] }): boolean {
   return [e.primaryCat, ...e.cats].some((c) => c === "jjunior" || c === "jsenior")
+}
+
+// ── Empresas que participan de un evento (fyo / Amauta / ambas) ───────────
+export type Empresa = "fyo" | "amauta"
+
+export const EMPRESAS: { value: Empresa; label: string }[] = [
+  { value: "fyo", label: "fyo" },
+  { value: "amauta", label: "Amauta" },
+]
+
+// Si la columna `empresas` aún no está cargada, se deduce de la categoría.
+export function empresasDeEvento(e: {
+  primaryCat: string
+  cats: string[]
+  empresas?: string[] | null
+}): Empresa[] {
+  const guardadas = (e.empresas ?? []).filter(
+    (x): x is Empresa => x === "fyo" || x === "amauta",
+  )
+  if (guardadas.length > 0) return guardadas
+  const cats = [e.primaryCat, ...e.cats].filter(Boolean)
+  const out: Empresa[] = []
+  if (cats.length === 0 || cats.some((c) => c !== "amauta")) out.push("fyo")
+  if (cats.includes("amauta")) out.push("amauta")
+  return out
+}
+
+// ── Categorías del panel de administración ────────────────────────────────
+// Las 9 categorías principales. "Eventos del sector" y "Webinars" tienen un
+// tipo que se guarda con la misma key de siempre (sector, fyofoods,
+// webinars-mercado…), así la barra lateral y los filtros siguen funcionando.
+export interface CategoriaForm {
+  value: string
+  label: string
+  subs?: { key: string; label: string }[]
+}
+
+export const CATEGORIAS_FORM: CategoriaForm[] = [
+  {
+    value: "sector",
+    label: "Eventos del sector",
+    subs: [
+      { key: "sector", label: "Granos" },
+      { key: "fyofoods", label: "fyoFoods" },
+      { key: "fyocapital", label: "fyoCapital" },
+      { key: "charlas", label: "Charlas en el marco del congreso" },
+    ],
+  },
+  {
+    value: "webinars",
+    label: "Webinars",
+    subs: [
+      { key: "webinars-mercado", label: "Análisis de Mercado" },
+      { key: "webinars-capital", label: "fyoCapital" },
+      { key: "webinars-foods", label: "fyoFoods" },
+    ],
+  },
+  { value: "talleres", label: "Talleres" },
+  { value: "jjunior", label: "Jornadas Junior" },
+  { value: "jsenior", label: "Jornadas Senior" },
+  { value: "capacitaciones", label: "Capacitaciones especiales" },
+  { value: "charlas-clientes", label: "Charlas de mercado" },
+  { value: "propios", label: "Eventos propios" },
+  { value: "internos", label: "Eventos internos" },
+  { value: "institucionales", label: "Eventos institucionales" },
+]
+
+// Categoría del panel a la que pertenece una key guardada ("fyofoods" → "sector").
+export function grupoDeCategoria(key: string | null | undefined): string {
+  if (!key) return ""
+  if (key === "amauta") return "sector"
+  const g = CATEGORIAS_FORM.find(
+    (c) => c.value === key || c.subs?.some((s) => s.key === key),
+  )
+  return g?.value ?? ""
 }
 
 // ── Ejercicios y meses ─────────────────────────────────────────────────────

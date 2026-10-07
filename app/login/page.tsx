@@ -88,11 +88,11 @@ export default function LoginPage() {
             Sitio de Eventos
           </h1>
           <p className="mt-4 text-pretty text-base leading-relaxed text-white/85">
-            Accedé a todos los eventos de las empresas del grupo.
+            Conocé todos los eventos de las empresas del grupo.
           </p>
           <ul className="mt-6 flex flex-col gap-3 text-sm text-white/95 lg:text-base">
             {[
-              "Información del evento",
+              "Información general",
               "Participación de fyo y Amauta",
               "Comunicaciones, flyers y material audiovisual",
             ].map((item) => (

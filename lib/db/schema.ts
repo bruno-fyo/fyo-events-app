@@ -52,6 +52,7 @@ export const eventos = pgTable("eventos", {
   ubicacion: text("ubicacion").notNull().default(""),
   tipoAccion: text("tipo_accion").notNull().default(""),
   participacion: jsonb("participacion").$type<string[]>().notNull().default([]),
+  participacionAmauta: jsonb("participacion_amauta").$type<string[]>().notNull().default([]),
   // bigint with mode "number" so costs come back as JS numbers
   costoTotal: bigint("costo_total", { mode: "number" }).notNull().default(0),
   costoDirecto: bigint("costo_directo", { mode: "number" })
@@ -67,16 +68,27 @@ export const eventos = pgTable("eventos", {
     .$type<CostoDetalle>()
     .notNull()
     .default({ directos: {}, indirectos: {} }),
+  costoDetalleAmauta: jsonb("costo_detalle_amauta")
+    .$type<CostoDetalle>()
+    .notNull()
+    .default({ directos: {}, indirectos: {} }),
   web: text("web").notNull().default(""),
   estado: text("estado").notNull().default("planned"),
   cats: jsonb("cats").$type<string[]>().notNull().default([]),
   primaryCat: text("primary_cat").notNull().default(""),
   descripcion: text("descripcion").notNull().default(""),
   propuesta: text("propuesta").notNull().default(""),
+  propuestaAmauta: text("propuesta_amauta").notNull().default(""),
+  empresas: jsonb("empresas").$type<string[]>().notNull().default([]),
+  subtipo: text("subtipo").notNull().default(""),
   perfilAsistentes: text("perfil_asistentes").notNull().default(""),
   auspiciantes: text("auspiciantes").notNull().default(""),
 
   contacto: jsonb("contacto")
+    .$type<Contacto>()
+    .notNull()
+    .default({ nombre: "", email: "" }),
+  contactoAmauta: jsonb("contacto_amauta")
     .$type<Contacto>()
     .notNull()
     .default({ nombre: "", email: "" }),
