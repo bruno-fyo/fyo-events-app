@@ -26,7 +26,7 @@ export interface CategoriaMeta {
 }
 
 export const CATEGORIAS: Record<string, CategoriaMeta> = {
-  sector: { label: "Sector fyo", main: "#3B9AB8", dark: "#2A7A96", light: "#DCF0F7", imagen: "/images/categorias/sector.jpg", imagenPos: "center 55%" },
+  sector: { label: "Fyo", main: "#3B9AB8", dark: "#2A7A96", light: "#DCF0F7", imagen: "/images/categorias/sector.jpg", imagenPos: "center 55%" },
   amauta: { label: "Amauta", main: "#8B6E5A", dark: "#6B5144", light: "#F0E8E3", imagen: "/images/categorias/amauta.jpg" },
   talleres: { label: "Talleres", main: "#C4A84F", dark: "#A08A35", light: "#FBF5DC", imagen: "/images/categorias/talleres.jpg", imagenPos: "center 15%" },
   jjunior: { label: "Jornadas Junior", main: "#5B8FD4", dark: "#3D70B8", light: "#E0EBFA", imagen: "/images/categorias/jjunior.jpg" },
@@ -39,13 +39,13 @@ export const CATEGORIAS: Record<string, CategoriaMeta> = {
   "webinars-capital": { label: "Webinars fyoCapital", main: "#4A7FAA", dark: "#2F618E", light: "#DDE9F5", imagen: "/images/categorias/webinars-capital.jpg" },
   "webinars-foods": { label: "Webinars fyoFoods", main: "#6BAF7E", dark: "#4D9062", light: "#E2F3E8", imagen: "/images/categorias/webinars-foods.jpg" },
   fyofoods: {
-    label: "Sector fyoFoods",
+    label: "fyoFoods",
     main: "#6BAF7E",
     dark: "#4D9062",
     light: "#E2F3E8",
     imagen: "/images/categorias/fyofoods.jpg",
   },
-  fyocapital: { label: "Sector fyoCapital", main: "#4A7FAA", dark: "#2F618E", light: "#DDE9F5", imagen: "/images/categorias/sector-fyocapital.png", imagenPos: "center 70%" },
+  fyocapital: { label: "fyoCapital", main: "#4A7FAA", dark: "#2F618E", light: "#DDE9F5", imagen: "/images/categorias/sector-fyocapital.png", imagenPos: "center 70%" },
   capacitaciones: { label: "Capacitaciones especiales", main: "#D4845A", dark: "#B8663E", light: "#FAE8DE", imagen: "/images/categorias/capacitaciones.jpg" },
   propios: { label: "Eventos propios", main: "#2E9E8F", dark: "#1F7A6E", light: "#DDF2EF", imagen: "/images/categorias/internos.jpg", imagenPos: "center 80%" },
   "charlas-clientes": { label: "Charlas solicitadas por clientes", main: "#5B8FD4", dark: "#3D70B8", light: "#E0EBFA", imagen: "/images/categorias/charlas-clientes.jpg" },

@@ -140,6 +140,12 @@ function EventoModalContenido({
   const usaTemaAmauta = evento.primaryCat === "amauta" || (empresas.has("amauta") && vista === "amauta")
   const tema = usaTemaAmauta ? catMeta("amauta") : meta
   const etiquetaHeader = compartido ? "Fyo - Amauta" : empresas.has("amauta") ? "Amauta" : "Fyo"
+  const imagenHeader =
+    compartido && vista === "amauta"
+      ? { src: "/images/categorias/amauta-campo.jpg", pos: "center 60%" }
+      : meta.imagen
+        ? { src: meta.imagen, pos: meta.imagenPos ?? "center" }
+        : null
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -167,15 +173,16 @@ function EventoModalContenido({
                 : { background: `linear-gradient(120deg, ${meta.dark} 0%, ${meta.main} 100%)` }
           }
         >
-          {meta.imagen && (
+          {imagenHeader?.src && (
             <>
               <Image
-                src={meta.imagen}
+                key={imagenHeader.src}
+                src={imagenHeader.src}
                 alt=""
                 fill
                 sizes="(max-width: 768px) 100vw, 768px"
                 className="-z-20 object-cover"
-                style={{ objectPosition: meta.imagenPos ?? "center" }}
+                style={{ objectPosition: imagenHeader.pos }}
                 priority
               />
               {/* Velo para que el texto blanco se lea sobre cualquier foto */}
