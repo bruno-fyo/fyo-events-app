@@ -139,7 +139,7 @@ function EventoModalContenido({
   // El color sigue a la empresa elegida en el switch, aunque se muestre info de la otra.
   const usaTemaAmauta = evento.primaryCat === "amauta" || (empresas.has("amauta") && vista === "amauta")
   const tema = usaTemaAmauta ? catMeta("amauta") : meta
-  const etiquetaHeader = compartido ? "fyo y Amauta" : empresas.has("amauta") ? "Amauta" : "fyo"
+  const etiquetaHeader = compartido ? "Fyo - Amauta" : empresas.has("amauta") ? "Amauta" : "Fyo"
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -195,7 +195,7 @@ function EventoModalContenido({
             </DialogClose>
           </div>
           <p
-            className="pr-44 text-xs font-medium uppercase tracking-wide text-white/70"
+            className="pr-44 text-xs font-medium tracking-wide text-white/70"
           >
             {etiquetaHeader}
           </p>
