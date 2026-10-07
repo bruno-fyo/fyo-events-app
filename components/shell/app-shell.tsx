@@ -17,7 +17,6 @@ import {
   NAV,
   catMeta,
   CATEGORIAS_AMAUTA,
-  SECTOR_AJENO_EN_INICIO,
   type NavItem,
 } from "@/lib/constants"
 
@@ -111,15 +110,7 @@ export function AppShell({
   const esCategoria = current !== "inicio" && current !== "costos"
 
   const eventosVista = useMemo(() => {
-    if (current === "inicio") {
-      const ajeno = SECTOR_AJENO_EN_INICIO[esAmauta ? "amauta" : "fyo"]
-      return buscados.filter((e) => {
-        const cats = new Set([e.primaryCat, ...e.cats])
-        if (!cats.has(ajeno)) return true
-        if (!esAmauta) return false
-        return [...cats].some((c) => c !== ajeno && CATEGORIAS_AMAUTA.has(c))
-      })
-    }
+    // In Inicio the other brand's events are hidden by the default "Línea" filter, not removed here.
     if (esCategoria) return eventosDeCategoria(buscados, current)
     return buscados
   }, [buscados, current, esCategoria, esAmauta])
