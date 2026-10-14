@@ -4,6 +4,7 @@ import { TEMAS, esc, footerHtml, safeUrl, type MarcaAgenda } from "@/lib/agenda-
 const DIA_SEMANA = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"]
 
 export const DIAS_HABILES_DISPONIBLE = 2
+export const DIAS_HABILES_EXTENSION = 1
 
 export type TipoMailFeedback = "original" | "recordatorio"
 
@@ -23,6 +24,11 @@ export function sumarDiasHabiles(fecha: string, dias: number): string {
 // "2026-03-13" (viernes) → "2026-03-17" (martes): fin del evento + 2 días hábiles.
 export function fechaLimiteFeedback(fechaBase: string): string {
   return sumarDiasHabiles(fechaBase, DIAS_HABILES_DISPONIBLE)
+}
+
+// Feriados no se descuentan por ahora: solo se saltean sábados y domingos.
+export function fechaLimiteRecordatorio(limiteOriginal: string): string {
+  return sumarDiasHabiles(limiteOriginal, DIAS_HABILES_EXTENSION)
 }
 
 export function formatFechaLarga(fecha: string): string {

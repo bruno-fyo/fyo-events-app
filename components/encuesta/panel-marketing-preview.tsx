@@ -4,12 +4,17 @@ import { useState } from "react"
 import { Download, Lock, RotateCw, Send, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { asuntoFeedback, fechaLimiteFeedback, formatFechaLarga } from "@/lib/encuesta-mail-html"
+import {
+  asuntoFeedback,
+  fechaLimiteFeedback,
+  fechaLimiteRecordatorio,
+  formatFechaLarga,
+} from "@/lib/encuesta-mail-html"
 import { cn } from "@/lib/utils"
 
 const EVENTO_DEMO = { nombre: "Expoagro 2026", fechaFin: "2026-03-13" }
 const LIMITE_ORIGINAL = fechaLimiteFeedback(EVENTO_DEMO.fechaFin)
-const LIMITE_RECORDATORIO = fechaLimiteFeedback(LIMITE_ORIGINAL)
+const LIMITE_RECORDATORIO = fechaLimiteRecordatorio(LIMITE_ORIGINAL)
 
 type Envio = { email: string; estado: "respondido" | "pendiente" }
 
@@ -135,8 +140,8 @@ export function PanelMarketingPreview({ embebido = false }: { embebido?: boolean
         <div className="flex flex-col gap-1">
           <h3 className="font-semibold">Reenviar a los que no respondieron</h3>
           <p className="text-sm leading-relaxed text-muted-foreground">
-            Se habilita cuando vence el primer plazo. Sale con otro asunto y otro texto, y el link se extiende 2 días
-            hábiles más (hasta el {formatFechaLarga(LIMITE_RECORDATORIO)}).
+            Se habilita cuando vence el primer plazo. Sale con otro asunto y otro texto, y el link se extiende 1 día
+            hábil más (hasta el {formatFechaLarga(LIMITE_RECORDATORIO)}).
           </p>
         </div>
 

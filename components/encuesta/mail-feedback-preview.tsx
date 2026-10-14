@@ -6,6 +6,7 @@ import {
   asuntoFeedback,
   buildEncuestaMailHtml,
   fechaLimiteFeedback,
+  fechaLimiteRecordatorio,
   type TipoMailFeedback,
 } from "@/lib/encuesta-mail-html"
 
@@ -18,7 +19,7 @@ const EJEMPLO = {
 }
 
 const LIMITE_ORIGINAL = fechaLimiteFeedback(EJEMPLO.fechaFin)
-const LIMITE_RECORDATORIO = fechaLimiteFeedback(LIMITE_ORIGINAL)
+const LIMITE_RECORDATORIO = fechaLimiteRecordatorio(LIMITE_ORIGINAL)
 
 const MARCAS: { id: MarcaAgenda; label: string }[] = [
   { id: "fyo", label: "fyo" },
