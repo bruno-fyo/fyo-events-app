@@ -3,17 +3,38 @@ import { TEMAS, esc, footerHtml, safeUrl, type MarcaAgenda } from "@/lib/agenda-
 
 const DIA_SEMANA = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"]
 
-export const DIAS_DISPONIBLE = 2
+export const DIAS_HABILES_DISPONIBLE = 2
 
-// fechaFin "2026-03-13" → "domingo 15 de Marzo de 2026" (fin del evento + 2 días).
-export function fechaLimiteFeedback(fechaFin: string): string {
-  const [y, m, d] = fechaFin.split("-").map(Number)
-  const limite = new Date(Date.UTC(y, m - 1, d + DIAS_DISPONIBLE))
-  return `${DIA_SEMANA[limite.getUTCDay()]} ${limite.getUTCDate()} de ${MES_LARGO[limite.getUTCMonth()]} de ${limite.getUTCFullYear()}`
+export type TipoMailFeedback = "original" | "recordatorio"
+
+// Suma días hábiles (saltea sábado y domingo). Fechas en "AAAA-MM-DD".
+export function sumarDiasHabiles(fecha: string, dias: number): string {
+  const [y, m, d] = fecha.split("-").map(Number)
+  const actual = new Date(Date.UTC(y, m - 1, d))
+  let restantes = dias
+  while (restantes > 0) {
+    actual.setUTCDate(actual.getUTCDate() + 1)
+    const dow = actual.getUTCDay()
+    if (dow !== 0 && dow !== 6) restantes--
+  }
+  return actual.toISOString().slice(0, 10)
 }
 
-export function asuntoFeedback(eventoNombre: string): string {
-  return `Feedback del evento: ${eventoNombre}`
+// "2026-03-13" (viernes) → "2026-03-17" (martes): fin del evento + 2 días hábiles.
+export function fechaLimiteFeedback(fechaBase: string): string {
+  return sumarDiasHabiles(fechaBase, DIAS_HABILES_DISPONIBLE)
+}
+
+export function formatFechaLarga(fecha: string): string {
+  const [y, m, d] = fecha.split("-").map(Number)
+  const f = new Date(Date.UTC(y, m - 1, d))
+  return `${DIA_SEMANA[f.getUTCDay()]} ${f.getUTCDate()} de ${MES_LARGO[f.getUTCMonth()]} de ${f.getUTCFullYear()}`
+}
+
+export function asuntoFeedback(eventoNombre: string, tipo: TipoMailFeedback = "original"): string {
+  return tipo === "recordatorio"
+    ? `Recordatorio: tu feedback de ${eventoNombre} sigue pendiente`
+    : `Feedback del evento: ${eventoNombre}`
 }
 
 type Datos = {
@@ -21,22 +42,42 @@ type Datos = {
   eventoNombre: string
   fechaEvento: string
   lugar?: string
-  fechaFin: string
+  // Fecha límite del link en "AAAA-MM-DD" (ya calculada en días hábiles).
+  fechaLimite: string
   link: string
+  tipo?: TipoMailFeedback
 }
 
-export function buildEncuestaMailHtml({ marca, eventoNombre, fechaEvento, lugar, fechaFin, link }: Datos): string {
+export function buildEncuestaMailHtml({
+  marca,
+  eventoNombre,
+  fechaEvento,
+  lugar,
+  fechaLimite,
+  link,
+  tipo = "original",
+}: Datos): string {
   const tema = TEMAS[marca]
   const href = safeUrl(link)
-  const limite = fechaLimiteFeedback(fechaFin)
+  const limite = formatFechaLarga(fechaLimite)
   const donde = lugar ? ` en ${esc(lugar)}` : ""
+  const esRecordatorio = tipo === "recordatorio"
+  const etiqueta = esRecordatorio ? "Recordatorio · Feedback pendiente" : "Feedback de colaboradores"
+  const intro = esRecordatorio
+    ? `Todavía no recibimos tu feedback sobre <b style="color:#2c3940;">${esc(eventoNombre)}</b> (${esc(fechaEvento)}${donde}).<br><br>
+                Tu opinión y el registro de los clientes con los que te encontraste nos ayudan a medir el resultado del evento. Te pedimos que lo completes antes de la nueva fecha límite.`
+    : `Gracias por participar en <b style="color:#2c3940;">${esc(eventoNombre)}</b> el ${esc(fechaEvento)}${donde}.<br><br>
+                Nos importa conocer tu opinión sobre el evento y saber con qué clientes te encontraste. Te lleva un par de minutos.`
+  const disponible = esRecordatorio
+    ? `Extendimos el plazo: disponible hasta el <b>${esc(limite)}</b>.`
+    : `Disponible hasta el <b>${esc(limite)}</b>.`
 
   return `<!DOCTYPE html>
 <html lang="es" xmlns="http://www.w3.org/1999/xhtml">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>${esc(asuntoFeedback(eventoNombre))}</title>${
+<title>${esc(asuntoFeedback(eventoNombre, tipo))}</title>${
     tema.fuenteUrl
       ? `
 <!--[if !mso]><!--><link href="${tema.fuenteUrl}" rel="stylesheet" type="text/css"><!--<![endif]-->`
@@ -72,7 +113,7 @@ export function buildEncuestaMailHtml({ marca, eventoNombre, fechaEvento, lugar,
           <tr>
             <td class="hero-pad" bgcolor="${tema.heroBase}" style="background-color:${tema.heroBase}; background-image:${tema.heroGradiente}; padding:44px 40px 40px 40px; border-radius:24px 24px 0 0;">
               <img src="${tema.logo}" alt="${tema.nombre}" height="${tema.logoAlto}" style="display:block; height:${tema.logoAlto}px; width:auto; border:0;">
-              <div class="fallback-font" style="font-family:${tema.fuente}; font-size:11px; font-weight:600; letter-spacing:3px; text-transform:uppercase; color:${tema.heroEtiqueta}; padding:34px 0 10px 0;">Feedback de colaboradores</div>
+              <div class="fallback-font" style="font-family:${tema.fuente}; font-size:11px; font-weight:600; letter-spacing:3px; text-transform:uppercase; color:${tema.heroEtiqueta}; padding:34px 0 10px 0;">${etiqueta}</div>
               <div class="headline fallback-font" style="font-family:${tema.fuente}; font-size:30px; line-height:1.15; font-weight:700; color:#ffffff;">${esc(eventoNombre)}</div>
             </td>
           </tr>
@@ -83,8 +124,7 @@ export function buildEncuestaMailHtml({ marca, eventoNombre, fechaEvento, lugar,
 
               <div class="fallback-font" style="font-family:${tema.fuente}; font-size:14px; line-height:1.6; color:#54626a;">
                 <b style="color:#2c3940;">¡Hola!</b><br>
-                Gracias por participar en <b style="color:#2c3940;">${esc(eventoNombre)}</b> el ${esc(fechaEvento)}${donde}.<br><br>
-                Nos importa conocer tu opinión sobre el evento y saber con qué clientes te encontraste. Te lleva un par de minutos.
+                ${intro}
               </div>
 
               <!-- CARD FORMULARIO -->
@@ -93,7 +133,7 @@ export function buildEncuestaMailHtml({ marca, eventoNombre, fechaEvento, lugar,
                   <td style="padding:22px 24px 20px 24px;">
                     <div class="fallback-font" style="font-family:${tema.fuente}; font-size:16px; font-weight:700; color:${tema.principal}; text-transform:uppercase; padding-bottom:8px;">Formulario de feedback</div>
                     <div class="fallback-font" style="font-family:${tema.fuente}; font-size:14px; line-height:1.55; color:#1A2B35;">
-                      Disponible hasta el <b>${esc(limite)}</b>.
+                      ${disponible}
                     </div>
                     <div class="fallback-font" style="font-family:${tema.fuente}; font-size:13px; line-height:1.55; color:#97999B; padding-top:4px;">
                       El link es personal y se puede responder una sola vez.

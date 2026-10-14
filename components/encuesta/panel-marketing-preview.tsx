@@ -1,10 +1,15 @@
 "use client"
 
 import { useState } from "react"
-import { Download, Lock, Send, X } from "lucide-react"
+import { Download, Lock, RotateCw, Send, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { asuntoFeedback, fechaLimiteFeedback, formatFechaLarga } from "@/lib/encuesta-mail-html"
 import { cn } from "@/lib/utils"
+
+const EVENTO_DEMO = { nombre: "Expoagro 2026", fechaFin: "2026-03-13" }
+const LIMITE_ORIGINAL = fechaLimiteFeedback(EVENTO_DEMO.fechaFin)
+const LIMITE_RECORDATORIO = fechaLimiteFeedback(LIMITE_ORIGINAL)
 
 type Envio = { email: string; estado: "respondido" | "pendiente" }
 
@@ -45,6 +50,7 @@ export function PanelMarketingPreview({ embebido = false }: { embebido?: boolean
   }
 
   const respondidos = ENVIOS_DEMO.filter((e) => e.estado === "respondido").length
+  const pendientes = ENVIOS_DEMO.filter((e) => e.estado === "pendiente")
 
   return (
     <div className={cn("flex w-full flex-col", embebido ? "gap-5" : "mx-auto max-w-4xl gap-6 px-4 py-10")}>
@@ -117,6 +123,40 @@ export function PanelMarketingPreview({ embebido = false }: { embebido?: boolean
           <Button disabled={!destinatarios.length} className="bg-fyo text-primary-foreground hover:bg-fyo-hover">
             <Send data-icon="inline-start" />
             Enviar formulario
+          </Button>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          El link vence 2 días hábiles después del evento (sin contar sábados ni domingos): hasta el{" "}
+          <span className="font-medium text-foreground">{formatFechaLarga(LIMITE_ORIGINAL)}</span>.
+        </p>
+      </section>
+
+      <section className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5">
+        <div className="flex flex-col gap-1">
+          <h3 className="font-semibold">Reenviar a los que no respondieron</h3>
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            Se habilita cuando vence el primer plazo. Sale con otro asunto y otro texto, y el link se extiende 2 días
+            hábiles más (hasta el {formatFechaLarga(LIMITE_RECORDATORIO)}).
+          </p>
+        </div>
+
+        <div className="flex flex-col gap-2 rounded-lg bg-muted p-3 text-sm">
+          <p>
+            <span className="font-medium">Asunto:</span> {asuntoFeedback(EVENTO_DEMO.nombre, "recordatorio")}
+          </p>
+          <p className="text-muted-foreground">
+            <span className="font-medium text-foreground">Va a:</span>{" "}
+            {pendientes.map((p) => p.email).join(", ")}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span className="text-sm text-muted-foreground">
+            {pendientes.length} pendientes · habilitado desde el {formatFechaLarga(LIMITE_ORIGINAL)}
+          </span>
+          <Button variant="outline" disabled={!pendientes.length}>
+            <RotateCw data-icon="inline-start" />
+            Reenviar a pendientes
           </Button>
         </div>
       </section>
