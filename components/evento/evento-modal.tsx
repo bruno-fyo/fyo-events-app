@@ -5,6 +5,7 @@ import Image from "next/image"
 import { Dialog, DialogContent, DialogClose } from "@/components/ui/dialog"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import { EmpresaSwitch } from "@/components/evento/empresa-switch"
+import { PanelMarketingPreview } from "@/components/encuesta/panel-marketing-preview"
 import {
   participacionDe,
   comunicacionDe,
@@ -265,6 +266,9 @@ function EventoModalContenido({
                   Costos
                 </TabsTrigger>
               )}
+              <TabsTrigger value="feedback" className="flex-none">
+                Feedback
+              </TabsTrigger>
             </TabsList>
           </div>
 
@@ -497,6 +501,11 @@ function EventoModalContenido({
                 </div>
               </TabsContent>
             )}
+
+            {/* 6. FEEDBACK (preview con datos de ejemplo) */}
+            <TabsContent value="feedback">
+              <PanelMarketingPreview embebido />
+            </TabsContent>
           </div>
         </Tabs>
       </DialogContent>

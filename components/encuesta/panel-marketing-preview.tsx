@@ -23,7 +23,7 @@ const RESPUESTAS_DEMO = [
 
 const EMAIL_VALIDO = /^[^\s@]+@(fyo\.com|amauta\.ag)$/i
 
-export function PanelMarketingPreview() {
+export function PanelMarketingPreview({ embebido = false }: { embebido?: boolean }) {
   const [borrador, setBorrador] = useState("")
   const [destinatarios, setDestinatarios] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -43,13 +43,24 @@ export function PanelMarketingPreview() {
   const respondidos = ENVIOS_DEMO.filter((e) => e.estado === "respondido").length
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-10">
+    <div className={cn("flex w-full flex-col", embebido ? "gap-5" : "mx-auto max-w-4xl gap-6 px-4 py-10")}>
       <div className="flex flex-col gap-1">
         <p className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-fyo uppercase">
           <Lock className="size-3.5" aria-hidden="true" />
           Solo marketing · se habilita al finalizar el evento
         </p>
-        <h2 className="text-2xl font-semibold">Pestaña “Feedback” del evento</h2>
+        {embebido ? (
+          <a
+            href="/encuesta/preview"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-sm font-medium text-fyo underline-offset-4 hover:underline"
+          >
+            Ver cómo le llega el formulario al asistente
+          </a>
+        ) : (
+          <h2 className="text-2xl font-semibold">Pestaña “Feedback” del evento</h2>
+        )}
       </div>
 
       <section className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5">
