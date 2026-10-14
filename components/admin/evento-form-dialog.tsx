@@ -49,6 +49,7 @@ import {
   CATEGORIAS_FORM,
   EMPRESAS,
   empresasDeEvento,
+  PROVINCIAS_AR,
   grupoDeCategoria,
   type Empresa,
   ESTADO_META,
@@ -643,6 +644,22 @@ export function EventoFormDialog({
                 rows={2}
                 defaultValue={propuestaAmautaInicial}
               />
+            </div>
+            <div className={vistaEf === "amauta" ? "flex flex-col gap-2" : "hidden"}>
+              <Label htmlFor="provincia">Provincia</Label>
+              <select
+                id="provincia"
+                name="provincia"
+                defaultValue={evento?.provincia ?? ""}
+                className={fieldCls}
+              >
+                <option value="">Seleccionar…</option>
+                {PROVINCIAS_AR.map((p) => (
+                  <option key={p} value={p}>
+                    {p}
+                  </option>
+                ))}
+              </select>
             </div>
 
             {/* Tipo de participación (multi-select) */}

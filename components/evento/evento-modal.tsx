@@ -5,6 +5,7 @@ import Image from "next/image"
 import { Dialog, DialogContent, DialogClose } from "@/components/ui/dialog"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import { EmpresaSwitch } from "@/components/evento/empresa-switch"
+import { PanelMarketingPreview } from "@/components/encuesta/panel-marketing-preview"
 import {
   participacionDe,
   comunicacionDe,
@@ -135,9 +136,10 @@ function EventoModalContenido({
   const disponibles: Record<string, boolean> = {
     evento: true,
     participacion: hasParticipacion,
-    comunicacion: hasComunicacion,
+    comunicacion: true,
     leads: hasLeads,
     costos: hasCostos,
+    feedback: true,
   }
   const tab = disponibles[tabElegida] ? tabElegida : "evento"
   const vistaLabel = EMPRESA_LABEL[vistaEfectiva]
@@ -250,11 +252,9 @@ function EventoModalContenido({
                   Participación
                 </TabsTrigger>
               )}
-              {hasComunicacion && (
-                <TabsTrigger value="comunicacion" className="flex-none">
-                  Material de difusión
-                </TabsTrigger>
-              )}
+              <TabsTrigger value="comunicacion" className="flex-none">
+                Material de difusión
+              </TabsTrigger>
               {hasLeads && (
                 <TabsTrigger value="leads" className="flex-none">
                   Encuentro con clientes
@@ -265,6 +265,9 @@ function EventoModalContenido({
                   Costos
                 </TabsTrigger>
               )}
+              <TabsTrigger value="feedback" className="flex-none">
+                Feedback
+              </TabsTrigger>
             </TabsList>
           </div>
 
@@ -434,14 +437,25 @@ function EventoModalContenido({
             )}
 
             {/* 3. COMUNICACIÓN */}
-            {hasComunicacion && (
-              <TabsContent value="comunicacion" className="flex flex-col gap-3">
-                <p className="text-sm leading-relaxed text-muted-foreground">
-                  Encontrá todo el material para difundir con tus clientes en esta carpeta.
-                </p>
+            <TabsContent value="comunicacion" className="flex flex-col gap-3">
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                Encontrá todo el material para difundir con tus clientes en esta carpeta.
+              </p>
+              {hasComunicacion ? (
                 <ComunicacionBtn icon={FolderOpen} label="Abrir carpeta" href={carpetaDifusion} />
-              </TabsContent>
-            )}
+              ) : (
+                <div
+                  aria-disabled="true"
+                  className="flex flex-col items-center gap-2 rounded-lg border border-border p-5 opacity-60"
+                >
+                  <FolderOpen className="size-6 text-fyo" />
+                  <span className="text-sm font-semibold text-foreground">Abrir carpeta</span>
+                  <span className="text-xs text-muted-foreground">
+                    Todavía no se cargó el material de este evento
+                  </span>
+                </div>
+              )}
+            </TabsContent>
 
             {/* 4. ENCUESTA · CLIENTES · LEADS */}
             {hasLeads && (
@@ -497,6 +511,11 @@ function EventoModalContenido({
                 </div>
               </TabsContent>
             )}
+
+            {/* 6. FEEDBACK (preview con datos de ejemplo) */}
+            <TabsContent value="feedback">
+              <PanelMarketingPreview embebido />
+            </TabsContent>
           </div>
         </Tabs>
       </DialogContent>

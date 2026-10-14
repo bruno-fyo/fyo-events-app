@@ -1,0 +1,265 @@
+"use client"
+
+import { useState } from "react"
+import Image from "next/image"
+import { CheckCircle2, Plus, Trash2 } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
+import { cn } from "@/lib/utils"
+
+type Contacto = {
+  id: string
+  grupoEconomico: string
+  nombre: string
+  apellido: string
+  posicion: string
+}
+
+const COLUMNAS: { key: keyof Omit<Contacto, "id">; label: string; placeholder: string; obligatorio: boolean }[] = [
+  { key: "grupoEconomico", label: "Grupo económico", placeholder: "Ej: Agro del Sur S.A.", obligatorio: true },
+  { key: "nombre", label: "Nombre", placeholder: "Nombre", obligatorio: true },
+  { key: "apellido", label: "Apellido", placeholder: "Apellido", obligatorio: true },
+  { key: "posicion", label: "Posición", placeholder: "Ej: Gerente comercial (opcional)", obligatorio: false },
+]
+
+const nuevoContacto = (): Contacto => ({
+  id: crypto.randomUUID(),
+  grupoEconomico: "",
+  nombre: "",
+  apellido: "",
+  posicion: "",
+})
+
+const contactoCompleto = (c: Contacto) =>
+  COLUMNAS.every(({ key, obligatorio }) => !obligatorio || c[key].trim().length > 0)
+
+const contactoVacio = (c: Contacto) =>
+  COLUMNAS.every(({ key }) => c[key].trim().length === 0)
+
+type Props = {
+  eventoNombre: string
+  usuarioNombre: string
+}
+
+export function EncuestaForm({ eventoNombre, usuarioNombre }: Props) {
+  const [calificacion, setCalificacion] = useState<number | null>(null)
+  const [sinClientes, setSinClientes] = useState(false)
+  const [contactos, setContactos] = useState<Contacto[]>(() => [nuevoContacto()])
+  const [comentario, setComentario] = useState("")
+  const [intentoEnviar, setIntentoEnviar] = useState(false)
+  const [enviado, setEnviado] = useState(false)
+
+  const contactosCargados = contactos.filter((c) => !contactoVacio(c))
+  const hayIncompletos = contactosCargados.some((c) => !contactoCompleto(c))
+  const errorCalificacion = intentoEnviar && calificacion === null
+  const errorClientes =
+    intentoEnviar && !sinClientes && (contactosCargados.length === 0 || hayIncompletos)
+
+  function actualizar(id: string, key: keyof Omit<Contacto, "id">, valor: string) {
+    setContactos((prev) => prev.map((c) => (c.id === id ? { ...c, [key]: valor } : c)))
+  }
+
+  function quitar(id: string) {
+    setContactos((prev) => (prev.length === 1 ? [nuevoContacto()] : prev.filter((c) => c.id !== id)))
+  }
+
+  function enviar(e: React.FormEvent) {
+    e.preventDefault()
+    setIntentoEnviar(true)
+    const clientesOk = sinClientes || (contactosCargados.length > 0 && !hayIncompletos)
+    if (calificacion === null || !clientesOk) return
+    setEnviado(true)
+  }
+
+  return (
+    <div className="relative min-h-dvh overflow-hidden bg-fyo-dark bg-[url('/images/fondo-forms.png')] bg-cover bg-fixed bg-right-top px-4 py-10 md:py-16 lg:pt-36">
+
+      <main className="relative mx-auto flex w-full max-w-3xl flex-col rounded-2xl bg-card text-card-foreground shadow-2xl">
+        <header className="flex flex-col gap-3 border-b border-border px-6 py-8 md:px-10">
+          <Image
+            src="/images/logo-fyo.png"
+            alt="fyo"
+            width={96}
+            height={40}
+            className="h-auto w-20 lg:hidden"
+          />
+          <p className="text-xs font-semibold tracking-wide text-fyo uppercase">Feedback colaboradores</p>
+          <h1 className="text-2xl font-semibold text-balance md:text-3xl">{eventoNombre}</h1>
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            {"¡Nos importa conocer tu opinión! Muchas gracias."}
+          </p>
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            Hola, <span className="font-medium text-foreground">{usuarioNombre}</span>. Tu respuesta queda asociada a tu
+            nombre y correo. El link se puede usar una sola vez.
+          </p>
+        </header>
+
+        {enviado ? (
+          <section className="flex flex-col items-center gap-4 px-6 py-16 text-center md:px-10" aria-live="polite">
+            <CheckCircle2 className="size-12 text-fyo" aria-hidden="true" />
+            <h2 className="text-xl font-semibold">{"¡Gracias por tu respuesta!"}</h2>
+            <p className="max-w-md text-sm leading-relaxed text-muted-foreground">
+              Ya registramos tu feedback. Este link quedó deshabilitado y no se puede volver a completar.
+            </p>
+            <Button variant="outline" onClick={() => { setEnviado(false); setIntentoEnviar(false) }}>
+              Volver al formulario (solo en preview)
+            </Button>
+          </section>
+        ) : (
+          <form onSubmit={enviar} noValidate className="flex flex-col gap-10 px-6 py-8 md:px-10">
+            <p className="text-sm text-muted-foreground">
+              <span className="text-destructive">*</span> Obligatorio
+            </p>
+
+            <fieldset className="flex flex-col gap-4">
+              <legend className="mb-4 text-base font-medium">
+                {"1. En general, ¿cómo calificarías el evento?"} <span className="text-destructive">*</span>
+              </legend>
+              <div className="flex flex-col gap-2">
+                <div className="grid grid-cols-5 gap-2" role="radiogroup" aria-label="Calificación del 1 al 5">
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      role="radio"
+                      aria-checked={calificacion === n}
+                      onClick={() => setCalificacion(n)}
+                      className={cn(
+                        "h-12 rounded-lg border text-sm font-medium transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+                        calificacion === n
+                          ? "border-fyo bg-fyo text-primary-foreground"
+                          : "border-border bg-background hover:border-fyo hover:bg-fyo-tint hover:text-fyo-dark",
+                      )}
+                    >
+                      {n}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex justify-between text-xs text-muted-foreground">
+                  <span>Muy malo</span>
+                  <span>Muy bueno</span>
+                </div>
+              </div>
+              {errorCalificacion && <p className="text-sm text-destructive">Elegí una calificación.</p>}
+            </fieldset>
+
+            <fieldset className="flex flex-col gap-4">
+              <legend className="mb-1 text-base font-medium">
+                {"2. A lo largo del evento, ¿con qué clientes te encontraste?"}{" "}
+                <span className="text-destructive">*</span>
+              </legend>
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                Cargá una fila por persona. Si te encontraste con varias personas del mismo grupo, agregá una fila para
+                cada una.
+              </p>
+
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={sinClientes}
+                  onChange={(e) => setSinClientes(e.target.checked)}
+                  className="size-4 accent-fyo"
+                />
+                No me encontré con clientes
+              </label>
+
+              {!sinClientes && (
+                <div className="flex flex-col gap-3">
+                  <div className="hidden grid-cols-[1.4fr_1fr_1fr_1.2fr_2.25rem] gap-2 px-1 text-xs font-semibold text-muted-foreground uppercase md:grid">
+                    {COLUMNAS.map((col) => (
+                      <span key={col.key}>
+                        {col.label}
+                        {col.obligatorio ? (
+                          <span className="text-destructive"> *</span>
+                        ) : (
+                          <span className="font-normal normal-case"> (opcional)</span>
+                        )}
+                      </span>
+                    ))}
+                    <span className="sr-only">Acciones</span>
+                  </div>
+
+                  {contactos.map((c, i) => {
+                    const incompleto = intentoEnviar && !contactoVacio(c) && !contactoCompleto(c)
+                    return (
+                      <div
+                        key={c.id}
+                        className={cn(
+                          "grid grid-cols-2 gap-2 rounded-lg border border-border p-3 md:grid-cols-[1.4fr_1fr_1fr_1.2fr_2.25rem] md:border-0 md:p-0",
+                          incompleto && "border-destructive",
+                        )}
+                      >
+                        <span className="col-span-2 text-xs font-semibold text-muted-foreground md:hidden">
+                          Cliente {i + 1}
+                        </span>
+                        {COLUMNAS.map((col) => (
+                          <Input
+                            key={col.key}
+                            aria-label={`${col.label} del cliente ${i + 1}${col.obligatorio ? " (obligatorio)" : " (opcional)"}`}
+                            aria-required={col.obligatorio}
+                            placeholder={col.obligatorio ? `${col.placeholder} *` : col.placeholder}
+                            value={c[col.key]}
+                            onChange={(e) => actualizar(c.id, col.key, e.target.value)}
+                            aria-invalid={incompleto && col.obligatorio && !c[col.key].trim() ? true : undefined}
+                            className={cn("h-10 bg-background", col.key === "grupoEconomico" && "col-span-2 md:col-span-1")}
+                          />
+                        ))}
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => quitar(c.id)}
+                          className="col-span-2 h-10 w-full text-muted-foreground hover:text-destructive md:col-span-1 md:w-9"
+                          aria-label={`Quitar cliente ${i + 1}`}
+                        >
+                          <Trash2 />
+                          <span className="md:sr-only">Quitar</span>
+                        </Button>
+                      </div>
+                    )
+                  })}
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setContactos((prev) => [...prev, nuevoContacto()])}
+                    className="h-10 self-start border-dashed"
+                  >
+                    <Plus data-icon="inline-start" />
+                    Agregar cliente
+                  </Button>
+                </div>
+              )}
+
+              {errorClientes && (
+                <p className="text-sm text-destructive">
+                  {hayIncompletos
+                    ? "Completá Grupo económico, Nombre y Apellido de cada cliente (o borrá la fila)."
+                    : "Cargá al menos un cliente o marcá que no te encontraste con ninguno."}
+                </p>
+              )}
+            </fieldset>
+
+            <fieldset className="flex flex-col gap-3">
+              <legend className="mb-3 text-base font-medium">
+                {"3. ¿Algún comentario y/o sugerencia que quieras dejarnos?"}
+              </legend>
+              <Textarea
+                value={comentario}
+                onChange={(e) => setComentario(e.target.value)}
+                placeholder="Escribí tu respuesta"
+                aria-label="Comentarios y sugerencias"
+                className="min-h-28 bg-background"
+              />
+            </fieldset>
+
+            <Button type="submit" className="h-11 self-start bg-fyo px-8 text-primary-foreground hover:bg-fyo-hover">
+              Enviar
+            </Button>
+          </form>
+        )}
+      </main>
+    </div>
+  )
+}

@@ -84,6 +84,8 @@ function rowToEvento(row: EventoRow): Evento {
     empresas: Array.isArray(row.empresas) ? row.empresas : [],
     // Hasta que se corra el script 007 la columna no existe: queda vacía.
     subtipo: row.subtipo ?? "",
+    // Hasta que se corra el script 010 la columna no existe: queda vacía.
+    provincia: row.provincia ?? "",
     perfilAsistentes: row.perfilAsistentes,
     auspiciantes: row.auspiciantes,
     contacto: row.contacto ?? { nombre: "", email: "" },
@@ -298,6 +300,7 @@ function parseForm(formData: FormData) {
     propuestaAmauta: get("propuestaAmauta"),
     empresas: splitList(get("empresas")).filter((x) => x === "fyo" || x === "amauta"),
     subtipo: get("subtipo"),
+    provincia: splitList(get("empresas")).includes("amauta") ? get("provincia") : "",
     perfilAsistentes: get("perfilAsistentes"),
     auspiciantes: get("auspiciantes"),
     // Solo los webinars envían el campo: así el resto de los eventos se guarda
@@ -332,10 +335,10 @@ type DatosEvento = ReturnType<typeof parseForm>
 // Si la base todavía no tiene las columnas del script 005, se guarda sin ellas.
 // En eventos solo de Amauta la participación va a `propuesta` para no perderla.
 const AVISO_SIN_COLUMNAS =
-  "Guardado. Faltan correr los scripts 005 a 009 en la base para guardar la información de Amauta, el tipo/localidad y los links de comunicaciones."
+  "Guardado. Falta correr el script 009 en la base para guardar el link de material de difusión y la provincia."
 
 function faltanColumnasNuevas(msg: string) {
-  return /empresas|propuesta_amauta|participacion_amauta|costo_detalle_amauta|subtipo|contacto_amauta|comunicaciones/i.test(msg)
+  return /empresas|propuesta_amauta|participacion_amauta|costo_detalle_amauta|subtipo|contacto_amauta|comunicaciones|provincia/i.test(msg)
 }
 
 // Sin las columnas nuevas, en eventos solo de Amauta su info va a los campos generales.
@@ -350,6 +353,8 @@ function sinColumnasNuevas(data: DatosEvento) {
     subtipo,
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     comunicaciones,
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    provincia,
     ...resto
   } = data
   const soloAmauta = empresas.length > 0 && !empresas.includes("fyo")

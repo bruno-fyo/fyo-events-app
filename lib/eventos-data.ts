@@ -44,6 +44,7 @@ export interface Evento {
   propuestaAmauta: string // participación de Amauta
   empresas: string[] // "fyo" | "amauta" (vacío = se deduce de la categoría)
   subtipo: string // tipo / localidad / modalidad según la categoría (ver SUBTIPOS)
+  provincia: string // provincia del evento (se carga en la sección de Amauta)
   perfilAsistentes: string
   auspiciantes: string
   contacto: Contacto // responsable de fyo
