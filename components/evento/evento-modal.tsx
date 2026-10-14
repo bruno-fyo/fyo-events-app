@@ -136,10 +136,10 @@ function EventoModalContenido({
   const disponibles: Record<string, boolean> = {
     evento: true,
     participacion: hasParticipacion,
-    comunicacion: true,
+    comunicacion: hasComunicacion,
     leads: hasLeads,
     costos: hasCostos,
-    feedback: true,
+    feedback: realizado,
   }
   const tab = disponibles[tabElegida] ? tabElegida : "evento"
   const vistaLabel = EMPRESA_LABEL[vistaEfectiva]
@@ -252,9 +252,11 @@ function EventoModalContenido({
                   Participación
                 </TabsTrigger>
               )}
-              <TabsTrigger value="comunicacion" className="flex-none">
-                Material de difusión
-              </TabsTrigger>
+              {hasComunicacion && (
+                <TabsTrigger value="comunicacion" className="flex-none">
+                  Material de difusión
+                </TabsTrigger>
+              )}
               {hasLeads && (
                 <TabsTrigger value="leads" className="flex-none">
                   Encuentro con clientes
@@ -265,9 +267,11 @@ function EventoModalContenido({
                   Costos
                 </TabsTrigger>
               )}
-              <TabsTrigger value="feedback" className="flex-none">
-                Feedback
-              </TabsTrigger>
+              {realizado && (
+                <TabsTrigger value="feedback" className="flex-none">
+                  Feedback
+                </TabsTrigger>
+              )}
             </TabsList>
           </div>
 
@@ -514,7 +518,10 @@ function EventoModalContenido({
 
             {/* 6. FEEDBACK (preview con datos de ejemplo) */}
             <TabsContent value="feedback">
-              <PanelMarketingPreview embebido />
+                <PanelMarketingPreview
+                  embebido
+                  evento={{ nombre: evento.nombre, fechaFin: evento.fechaFin || evento.fechaInicio || "" }}
+                />
             </TabsContent>
           </div>
         </Tabs>

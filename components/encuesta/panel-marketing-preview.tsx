@@ -13,8 +13,6 @@ import {
 import { cn } from "@/lib/utils"
 
 const EVENTO_DEMO = { nombre: "Expoagro 2026", fechaFin: "2026-03-13" }
-const LIMITE_ORIGINAL = fechaLimiteFeedback(EVENTO_DEMO.fechaFin)
-const LIMITE_RECORDATORIO = fechaLimiteRecordatorio(LIMITE_ORIGINAL)
 
 type Envio = { email: string; estado: "respondido" | "pendiente" }
 
@@ -33,7 +31,19 @@ const RESPUESTAS_DEMO = [
 
 const EMAIL_VALIDO = /^[^\s@]+@(fyo\.com|amauta\.ag)$/i
 
-export function PanelMarketingPreview({ embebido = false }: { embebido?: boolean }) {
+export function PanelMarketingPreview({
+  embebido = false,
+  evento,
+}: {
+  embebido?: boolean
+  evento?: { nombre: string; fechaFin: string }
+}) {
+  const ev = evento ?? EVENTO_DEMO
+  const LIMITE_ORIGINAL = fechaLimiteFeedback(ev.fechaFin)
+  const LIMITE_RECORDATORIO = fechaLimiteRecordatorio(LIMITE_ORIGINAL)
+  // Dentro del evento real todavía no hay envíos ni respuestas guardadas: no mostrar ejemplos.
+  const envios: Envio[] = embebido ? [] : ENVIOS_DEMO
+  const respuestas = embebido ? [] : RESPUESTAS_DEMO
   const [borrador, setBorrador] = useState("")
   const [destinatarios, setDestinatarios] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -54,8 +64,8 @@ export function PanelMarketingPreview({ embebido = false }: { embebido?: boolean
     setBorrador(invalidos.join(", "))
   }
 
-  const respondidos = ENVIOS_DEMO.filter((e) => e.estado === "respondido").length
-  const pendientes = ENVIOS_DEMO.filter((e) => e.estado === "pendiente")
+  const respondidos = envios.filter((e) => e.estado === "respondido").length
+  const pendientes = envios.filter((e) => e.estado === "pendiente")
 
   return (
     <div className={cn("flex w-full flex-col", embebido ? "gap-5" : "mx-auto max-w-4xl gap-6 px-4 py-10")}>
@@ -147,11 +157,11 @@ export function PanelMarketingPreview({ embebido = false }: { embebido?: boolean
 
         <div className="flex flex-col gap-2 rounded-lg bg-muted p-3 text-sm">
           <p>
-            <span className="font-medium">Asunto:</span> {asuntoFeedback(EVENTO_DEMO.nombre, "recordatorio")}
+            <span className="font-medium">Asunto:</span> {asuntoFeedback(ev.nombre, "recordatorio")}
           </p>
           <p className="text-muted-foreground">
             <span className="font-medium text-foreground">Va a:</span>{" "}
-            {pendientes.map((p) => p.email).join(", ")}
+            {pendientes.length ? pendientes.map((p) => p.email).join(", ") : "Todavía no hay pendientes"}
           </p>
         </div>
 
@@ -171,17 +181,21 @@ export function PanelMarketingPreview({ embebido = false }: { embebido?: boolean
           <div className="flex flex-col gap-1">
             <h3 className="font-semibold">Respuestas</h3>
             <p className="text-sm text-muted-foreground">
-              {respondidos} de {ENVIOS_DEMO.length} respondieron (datos de ejemplo)
+              {envios.length
+                ? `${respondidos} de ${envios.length} respondieron${embebido ? "" : " (datos de ejemplo)"}`
+                : "Todavía no se envió el formulario."}
             </p>
           </div>
-          <Button variant="outline">
+          <Button variant="outline" disabled={!respuestas.length}>
             <Download data-icon="inline-start" />
             Descargar Excel
           </Button>
         </div>
 
+        {respuestas.length > 0 && (
+        <>
         <ul className="flex flex-wrap gap-2">
-          {ENVIOS_DEMO.map((e) => (
+          {envios.map((e) => (
             <li
               key={e.email}
               className={cn(
@@ -204,7 +218,7 @@ export function PanelMarketingPreview({ embebido = false }: { embebido?: boolean
               </tr>
             </thead>
             <tbody>
-              {RESPUESTAS_DEMO.map((r, i) => (
+              {respuestas.map((r, i) => (
                 <tr key={i} className="border-t border-border">
                   <td className="px-3 py-2 whitespace-nowrap">{r.email}</td>
                   <td className="px-3 py-2">{r.calificacion}</td>
@@ -217,6 +231,8 @@ export function PanelMarketingPreview({ embebido = false }: { embebido?: boolean
             </tbody>
           </table>
         </div>
+        </>
+        )}
       </section>
     </div>
   )
