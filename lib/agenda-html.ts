@@ -13,7 +13,7 @@ const LOGO_AMAUTA_BLANCO =
 
 export type MarcaAgenda = "fyo" | "amauta"
 
-type Tema = {
+export type Tema = {
   nombre: string
   fuente: string
   fuenteUrl?: string
@@ -27,7 +27,7 @@ type Tema = {
   logoAlto: number
 }
 
-const TEMAS: Record<MarcaAgenda, Tema> = {
+export const TEMAS: Record<MarcaAgenda, Tema> = {
   fyo: {
     nombre: "fyo",
     fuente: "'Poppins',Arial,sans-serif",
@@ -79,7 +79,7 @@ const REDES = [
   },
 ]
 
-function esc(s: string): string {
+export function esc(s: string): string {
   return (s || "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -88,7 +88,7 @@ function esc(s: string): string {
 }
 
 // Solo se permiten links http(s) en los botones, para no inyectar javascript: u otros esquemas.
-function safeUrl(url: string | undefined): string {
+export function safeUrl(url: string | undefined): string {
   if (!url) return ""
   return /^https?:\/\//i.test(url.trim()) ? url.trim() : ""
 }
@@ -193,28 +193,14 @@ function eventoCard(e: Evento, tema: Tema): string {
               <!-- /CARD EVENTO -->`
 }
 
-// mesNombre: "Septiembre". anio: "2026".
-export function buildAgendaHtml(
-  mesNombre: string,
-  anio: string,
-  eventos: Evento[],
-  marca: MarcaAgenda = "fyo",
-): string {
+export function footerHtml(marca: MarcaAgenda): string {
   const tema = TEMAS[marca]
-  const titulo = `${mesNombre} ${anio}`.trim()
-  const mesMinuscula = mesNombre.toLowerCase()
-  const cards = eventos.length
-    ? eventos.map((e) => eventoCard(e, tema)).join("")
-    : `
-              <div class="fallback-font" style="font-family:${tema.fuente}; font-size:14px; color:#97999B; padding:8px 2px 16px;">No hay eventos cargados para este mes.</div>`
-
   const redes = REDES.map(
     (r) =>
       `<td style="padding:0 6px;"><a href="${r.href}"><img src="${r.img}" alt="${r.alt}" width="38" height="38" style="display:block;width:38px;height:38px;"></a></td>`,
   ).join("\n                  ")
 
-  const footer =
-    marca === "amauta"
+  return     marca === "amauta"
       ? `
           <!-- FOOTER AMAUTA -->
           <tr>
@@ -262,6 +248,24 @@ export function buildAgendaHtml(
 
             </td>
           </tr>`
+}
+
+// mesNombre: "Septiembre". anio: "2026".
+export function buildAgendaHtml(
+  mesNombre: string,
+  anio: string,
+  eventos: Evento[],
+  marca: MarcaAgenda = "fyo",
+): string {
+  const tema = TEMAS[marca]
+  const titulo = `${mesNombre} ${anio}`.trim()
+  const mesMinuscula = mesNombre.toLowerCase()
+  const cards = eventos.length
+    ? eventos.map((e) => eventoCard(e, tema)).join("")
+    : `
+              <div class="fallback-font" style="font-family:${tema.fuente}; font-size:14px; color:#97999B; padding:8px 2px 16px;">No hay eventos cargados para este mes.</div>`
+
+  const footer = footerHtml(marca)
 
   return `<!DOCTYPE html>
 <html lang="es" xmlns="http://www.w3.org/1999/xhtml">
