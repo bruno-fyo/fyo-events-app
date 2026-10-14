@@ -17,6 +17,8 @@ import {
   NAV,
   catMeta,
   CATEGORIAS_AMAUTA,
+  CATEGORIAS_SOLO_AMAUTA,
+  esSoloAmauta,
   type NavItem,
 } from "@/lib/constants"
 
@@ -65,12 +67,10 @@ export function AppShell({
       return
     }
     if (item.id === "costos" && !permisos.verCostos) return
-    if (
-      item.kind === "category" &&
-      marcaDeEmail(usuario.email) === "amauta" &&
-      !CATEGORIAS_AMAUTA.has(item.id)
-    )
-      return
+    if (item.kind === "category") {
+      const amauta = marcaDeEmail(usuario.email) === "amauta"
+      if (amauta ? !CATEGORIAS_AMAUTA.has(item.id) : CATEGORIAS_SOLO_AMAUTA.has(item.id)) return
+    }
     setCurrent(item.id)
   }
 
@@ -78,7 +78,7 @@ export function AppShell({
   const esAmauta = marcaDeEmail(usuario.email) === "amauta"
 
   const eventosPermitidos = useMemo(() => {
-    if (!esAmauta) return eventos
+    if (!esAmauta) return eventos.filter((e) => !esSoloAmauta(e))
     return eventos.filter(
       (e) =>
         CATEGORIAS_AMAUTA.has(e.primaryCat) ||

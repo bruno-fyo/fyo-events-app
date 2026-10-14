@@ -49,6 +49,7 @@ export const CATEGORIAS: Record<string, CategoriaMeta> = {
   capacitaciones: { label: "Capacitaciones especiales", main: "#D4845A", dark: "#B8663E", light: "#FAE8DE", imagen: "/images/categorias/capacitaciones.jpg" },
   propios: { label: "Eventos propios", main: "#2E9E8F", dark: "#1F7A6E", light: "#DDF2EF", imagen: "/images/categorias/internos.jpg", imagenPos: "center 80%" },
   "charlas-clientes": { label: "Charlas solicitadas por clientes", main: "#5B8FD4", dark: "#3D70B8", light: "#E0EBFA", imagen: "/images/categorias/charlas-clientes.jpg" },
+  jornadas: { label: "Jornadas", main: "#A8834F", dark: "#7F6038", light: "#F5ECDF", imagen: "/images/categorias/amauta-campo.jpg", imagenPos: "center 60%" },
 }
 
 export const DEFAULT_CAT: CategoriaMeta = {
@@ -101,7 +102,17 @@ export interface NavGroup {
   items: NavItem[]
 }
 
-export const CATEGORIAS_AMAUTA = new Set(["sector", "amauta", "internos", "institucionales"])
+export const CATEGORIAS_AMAUTA = new Set([
+  "sector", "amauta", "internos", "institucionales",
+  "propios", "charlas", "charlas-clientes", "jornadas",
+])
+
+// Categorías que solo ve Amauta (fyo no las ve ni en la barra lateral ni en el inicio).
+export const CATEGORIAS_SOLO_AMAUTA = new Set(["jornadas"])
+
+export function esSoloAmauta(e: { primaryCat: string; cats: string[] }): boolean {
+  return CATEGORIAS_SOLO_AMAUTA.has(e.primaryCat) || e.cats.some((c) => CATEGORIAS_SOLO_AMAUTA.has(c))
+}
 
 // ── Línea de servicio (derivada de la categoría, sin columna en la base) ──
 export type LineaServicio = "fyofoods" | "granos" | "fyocapital" | "amauta"
@@ -119,6 +130,7 @@ const LINEA_POR_CATEGORIA: Record<string, LineaServicio> = {
   fyocapital: "fyocapital",
   "webinars-capital": "fyocapital",
   amauta: "amauta",
+  jornadas: "amauta",
 }
 
 // Todo lo que no es fyoFoods, fyoCapital ni Amauta pertenece a Granos.
@@ -149,24 +161,29 @@ export const NAV: NavGroup[] = [
     items: [{ id: "inicio", label: "Inicio", kind: "home" }],
   },
   {
-    title: "Acciones con clientes",
-    items: [
-      { id: "sector", label: "Eventos del sector", cat: "sector", kind: "category" },
-      { id: "webinars", label: "Webinars", cat: "webinars", kind: "category" },
-      { id: "talleres", label: "Talleres", cat: "talleres", kind: "category" },
-      { id: "jjunior", label: "Jornadas Junior", cat: "jjunior", kind: "category" },
-      { id: "jsenior", label: "Jornadas Senior", cat: "jsenior", kind: "category" },
-      { id: "capacitaciones", label: "Capacitaciones especiales", cat: "capacitaciones", kind: "category" },
-      { id: "charlas", label: "Charlas", cat: "charlas", kind: "category" },
-      { id: "propios", label: "Eventos propios", cat: "propios", kind: "category" },
-    ],
+    title: "Acciones para clientes",
+    items: (
+      [
+        { id: "sector", label: "Eventos del sector", cat: "sector", kind: "category" },
+        { id: "webinars", label: "Webinars", cat: "webinars", kind: "category" },
+        { id: "talleres", label: "Talleres", cat: "talleres", kind: "category" },
+        { id: "jornadas", label: "Jornadas", cat: "jornadas", kind: "category" },
+        { id: "jjunior", label: "Jornadas Junior", cat: "jjunior", kind: "category" },
+        { id: "jsenior", label: "Jornadas Senior", cat: "jsenior", kind: "category" },
+        { id: "capacitaciones", label: "Capacitaciones especiales", cat: "capacitaciones", kind: "category" },
+        { id: "charlas", label: "Charlas", cat: "charlas", kind: "category" },
+        { id: "propios", label: "Eventos propios", cat: "propios", kind: "category" },
+      ] satisfies NavItem[]
+    ).sort((a, b) => a.label.localeCompare(b.label, "es")),
   },
   {
     title: "Acciones para colaboradores",
-    items: [
-      { id: "internos", label: "Eventos internos", cat: "internos", kind: "category" },
-      { id: "institucionales", label: "Eventos institucionales", cat: "institucionales", kind: "category" },
-    ],
+    items: (
+      [
+        { id: "internos", label: "Eventos internos", cat: "internos", kind: "category" },
+        { id: "institucionales", label: "Eventos institucionales", cat: "institucionales", kind: "category" },
+      ] satisfies NavItem[]
+    ).sort((a, b) => a.label.localeCompare(b.label, "es")),
   },
   {
     title: "Reportes",
@@ -197,7 +214,8 @@ export interface SubtipoConfig {
 const MODALIDAD: SubtipoConfig = { label: "Tipo", opciones: ["Presencial", "Online"] }
 
 export const SUBTIPOS: Record<string, SubtipoConfig> = {
-  propios: { label: "Tipo", opciones: ["Cocktails", "Viajes", "Inauguración de oficina"] },
+  propios: { label: "Tipo", opciones: ["Cocktails", "Experiencias", "Inauguración de oficina", "Viajes"] },
+  jornadas: { label: "Tipo", opciones: ["A campo", "Con distribuidores"] },
   talleres: {
     label: "Localidad",
     opciones: [
@@ -484,6 +502,7 @@ export const CATEGORIAS_FORM: CategoriaForm[] = [
   { value: "capacitaciones", label: "Capacitaciones especiales" },
   { value: "charlas-clientes", label: "Charlas de mercado" },
   { value: "propios", label: "Eventos propios" },
+  { value: "jornadas", label: "Jornadas (solo Amauta)" },
   { value: "internos", label: "Eventos internos" },
   { value: "institucionales", label: "Eventos institucionales" },
 ]

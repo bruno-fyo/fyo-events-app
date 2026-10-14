@@ -4,7 +4,7 @@ import { getSesionConPermisos } from "@/lib/auth/permisos"
 import { marcaDeEmail } from "@/lib/auth/dominios"
 import { getEventos } from "@/app/actions/eventos"
 import { buildAgendaHtml } from "@/lib/agenda-html"
-import { CATEGORIAS_AMAUTA, mesNombreLargo } from "@/lib/constants"
+import { CATEGORIAS_AMAUTA, esSoloAmauta, mesNombreLargo } from "@/lib/constants"
 import { enviarMailHtml, graphConfigurado } from "@/lib/email/graph"
 
 type Resultado = { ok: true; destinatario: string } | { ok: false; error: string }
@@ -32,11 +32,10 @@ export async function enviarAgendaPorMail(
   const eventos = (await getEventos())
     .filter((e) => e.mes === mes && e.estado !== "no")
     .filter((e) => !idsExcluidos.has(String(e.id)))
-    .filter(
-      (e) =>
-        marca !== "amauta" ||
-        CATEGORIAS_AMAUTA.has(e.primaryCat) ||
-        e.cats.some((c) => CATEGORIAS_AMAUTA.has(c)),
+    .filter((e) =>
+      marca !== "amauta"
+        ? !esSoloAmauta(e)
+        : CATEGORIAS_AMAUTA.has(e.primaryCat) || e.cats.some((c) => CATEGORIAS_AMAUTA.has(c)),
     )
     .sort((a, b) => (a.fechaInicio ?? "").localeCompare(b.fechaInicio ?? ""))
   if (eventos.length === 0) return { ok: false, error: "No hay eventos para este mes." }

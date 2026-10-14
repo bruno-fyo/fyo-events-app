@@ -16,7 +16,7 @@ import { asc, eq } from "drizzle-orm"
 import { revalidatePath } from "next/cache"
 import type { Evento } from "@/lib/eventos-data"
 import { ESTADO_META, normalizarParticipacion, type EstadoCode } from "@/lib/constants"
-import type { CostoDetalle } from "@/lib/db/schema"
+import type { CostoDetalle, Comunicaciones, ComunicacionLinks } from "@/lib/db/schema"
 import { getSesionConPermisos } from "@/lib/auth/permisos"
 
 const SIN_PERMISO = { ok: false, error: "No tenés permiso para modificar eventos." }
@@ -93,6 +93,8 @@ function rowToEvento(row: EventoRow): Evento {
     formsLink: row.formsLink,
     spLink: row.spLink,
     powerBiLink: row.powerBiLink,
+    // Hasta que se corra el script 009 la columna no existe: queda vacía.
+    comunicaciones: parseComunicaciones(row.comunicaciones),
     leads: row.leads ?? [],
     encuestasRespuestas: row.encuestasRespuestas ?? [],
     orden: row.orden,
@@ -214,6 +216,31 @@ function parseCostoDetalle(raw: string): CostoDetalle {
   }
 }
 
+function linksDe(raw: unknown): ComunicacionLinks {
+  const o = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {}
+  const url = (v: unknown) => {
+    const t = typeof v === "string" ? v.trim() : ""
+    return /^https?:\/\//i.test(t) ? t : ""
+  }
+  // Los eventos cargados antes tenían placas / flyers / redes / prensa por separado.
+  return {
+    carpeta: url(o.carpeta) || url(o.placas) || url(o.flyers) || url(o.redes) || url(o.prensa),
+  }
+}
+
+function parseComunicaciones(raw: unknown): Comunicaciones {
+  let o: unknown = raw
+  if (typeof raw === "string") {
+    try {
+      o = JSON.parse(raw || "{}")
+    } catch {
+      o = {}
+    }
+  }
+  const r = o && typeof o === "object" ? (o as Record<string, unknown>) : {}
+  return { fyo: linksDe(r.fyo), amauta: linksDe(r.amauta) }
+}
+
 function parseForm(formData: FormData) {
   const get = (k: string) => String(formData.get(k) ?? "").trim()
   const num = (k: string) => Math.round(Number(formData.get(k) ?? 0)) || 0
@@ -289,6 +316,13 @@ function parseForm(formData: FormData) {
     formsLink: get("formsLink"),
     spLink: get("spLink"),
     powerBiLink: get("powerBiLink"),
+    comunicaciones: (() => {
+      const c = parseComunicaciones(get("comunicaciones"))
+      const emps = splitList(get("empresas"))
+      if (!emps.includes("fyo")) c.fyo = linksDe({})
+      if (!emps.includes("amauta")) c.amauta = linksDe({})
+      return c
+    })(),
   }
 }
 
@@ -298,10 +332,10 @@ type DatosEvento = ReturnType<typeof parseForm>
 // Si la base todavía no tiene las columnas del script 005, se guarda sin ellas.
 // En eventos solo de Amauta la participación va a `propuesta` para no perderla.
 const AVISO_SIN_COLUMNAS =
-  "Guardado. Faltan correr los scripts 005 a 008 en la base para guardar la información de Amauta y el tipo/localidad del evento."
+  "Guardado. Faltan correr los scripts 005 a 009 en la base para guardar la información de Amauta, el tipo/localidad y los links de comunicaciones."
 
 function faltanColumnasNuevas(msg: string) {
-  return /empresas|propuesta_amauta|participacion_amauta|costo_detalle_amauta|subtipo|contacto_amauta/i.test(msg)
+  return /empresas|propuesta_amauta|participacion_amauta|costo_detalle_amauta|subtipo|contacto_amauta|comunicaciones/i.test(msg)
 }
 
 // Sin las columnas nuevas, en eventos solo de Amauta su info va a los campos generales.
@@ -314,6 +348,8 @@ function sinColumnasNuevas(data: DatosEvento) {
     contactoAmauta,
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     subtipo,
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    comunicaciones,
     ...resto
   } = data
   const soloAmauta = empresas.length > 0 && !empresas.includes("fyo")

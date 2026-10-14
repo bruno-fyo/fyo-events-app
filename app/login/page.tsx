@@ -115,7 +115,7 @@ export default function LoginPage() {
             ¡Bienvenido!
           </h2>
           <p className="mt-2 text-pretty text-sm leading-relaxed text-fyo-muted lg:text-base">
-            Accedé al Sitio de Eventos con tu cuenta corporativa
+            Accedé al Sitio de Eventos con tu cuenta corporativa.
           </p>
 
           <div className="mt-8">
