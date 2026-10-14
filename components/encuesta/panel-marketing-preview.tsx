@@ -30,14 +30,18 @@ export function PanelMarketingPreview({ embebido = false }: { embebido?: boolean
 
   function agregar(texto: string) {
     const nuevos = texto
-      .split(/[\s,;]+/)
+      .split(",")
       .map((s) => s.trim().toLowerCase())
       .filter(Boolean)
     const invalidos = nuevos.filter((e) => !EMAIL_VALIDO.test(e))
     const validos = nuevos.filter((e) => EMAIL_VALIDO.test(e))
     setDestinatarios((prev) => Array.from(new Set([...prev, ...validos])))
-    setError(invalidos.length ? `Solo se aceptan casillas @fyo.com o @amauta.ag: ${invalidos.join(", ")}` : null)
-    setBorrador(invalidos.join(" "))
+    setError(
+      invalidos.length
+        ? `Revisá estas casillas (separalas solo con coma y que sean @fyo.com o @amauta.ag): ${invalidos.join(", ")}`
+        : null,
+    )
+    setBorrador(invalidos.join(", "))
   }
 
   const respondidos = ENVIOS_DEMO.filter((e) => e.estado === "respondido").length
@@ -67,8 +71,8 @@ export function PanelMarketingPreview({ embebido = false }: { embebido?: boolean
         <div className="flex flex-col gap-1">
           <h3 className="font-semibold">Enviar formulario a los asistentes</h3>
           <p className="text-sm leading-relaxed text-muted-foreground">
-            Pegá o escribí las casillas separadas por coma, espacio o Enter. Cada persona recibe un link único que vence
-            al responder.
+            Pegá o escribí las casillas separadas solo por coma. Cada persona recibe un link único que vence al
+            responder.
           </p>
         </div>
 
@@ -99,7 +103,7 @@ export function PanelMarketingPreview({ embebido = false }: { embebido?: boolean
             onBlur={() => borrador && agregar(borrador)}
             onPaste={(e) => {
               e.preventDefault()
-              agregar(borrador + " " + e.clipboardData.getData("text"))
+              agregar(`${borrador},${e.clipboardData.getData("text")}`)
             }}
             placeholder={destinatarios.length ? "" : "nombre@fyo.com, nombre@amauta.ag"}
             aria-label="Casillas de correo de los asistentes"

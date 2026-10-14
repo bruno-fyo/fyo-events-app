@@ -16,11 +16,11 @@ type Contacto = {
   posicion: string
 }
 
-const COLUMNAS: { key: keyof Omit<Contacto, "id">; label: string; placeholder: string }[] = [
-  { key: "grupoEconomico", label: "Grupo económico", placeholder: "Ej: Agro del Sur S.A." },
-  { key: "nombre", label: "Nombre", placeholder: "Nombre" },
-  { key: "apellido", label: "Apellido", placeholder: "Apellido" },
-  { key: "posicion", label: "Posición", placeholder: "Ej: Gerente comercial" },
+const COLUMNAS: { key: keyof Omit<Contacto, "id">; label: string; placeholder: string; obligatorio: boolean }[] = [
+  { key: "grupoEconomico", label: "Grupo económico", placeholder: "Ej: Agro del Sur S.A.", obligatorio: true },
+  { key: "nombre", label: "Nombre", placeholder: "Nombre", obligatorio: true },
+  { key: "apellido", label: "Apellido", placeholder: "Apellido", obligatorio: true },
+  { key: "posicion", label: "Posición", placeholder: "Ej: Gerente comercial (opcional)", obligatorio: false },
 ]
 
 const nuevoContacto = (): Contacto => ({
@@ -32,7 +32,7 @@ const nuevoContacto = (): Contacto => ({
 })
 
 const contactoCompleto = (c: Contacto) =>
-  COLUMNAS.every(({ key }) => c[key].trim().length > 0)
+  COLUMNAS.every(({ key, obligatorio }) => !obligatorio || c[key].trim().length > 0)
 
 const contactoVacio = (c: Contacto) =>
   COLUMNAS.every(({ key }) => c[key].trim().length === 0)
@@ -73,10 +73,7 @@ export function EncuestaForm({ eventoNombre, usuarioNombre }: Props) {
   }
 
   return (
-    <div className="relative min-h-dvh overflow-hidden bg-gradient-to-br from-fyo-dark via-fyo to-fyo-hover px-4 py-10 md:py-16">
-      <div className="pointer-events-none absolute top-8 right-8 hidden lg:block">
-        <Image src="/images/logo-fyo-blanco.png" alt="" width={180} height={80} className="h-auto w-44 opacity-90" />
-      </div>
+    <div className="relative min-h-dvh overflow-hidden bg-fyo-dark bg-[url('/images/fondo-forms.png')] bg-cover bg-fixed bg-right-top px-4 py-10 md:py-16 lg:pt-36">
 
       <main className="relative mx-auto flex w-full max-w-3xl flex-col rounded-2xl bg-card text-card-foreground shadow-2xl">
         <header className="flex flex-col gap-3 border-b border-border px-6 py-8 md:px-10">
@@ -171,7 +168,14 @@ export function EncuestaForm({ eventoNombre, usuarioNombre }: Props) {
                 <div className="flex flex-col gap-3">
                   <div className="hidden grid-cols-[1.4fr_1fr_1fr_1.2fr_2.25rem] gap-2 px-1 text-xs font-semibold text-muted-foreground uppercase md:grid">
                     {COLUMNAS.map((col) => (
-                      <span key={col.key}>{col.label}</span>
+                      <span key={col.key}>
+                        {col.label}
+                        {col.obligatorio ? (
+                          <span className="text-destructive"> *</span>
+                        ) : (
+                          <span className="font-normal normal-case"> (opcional)</span>
+                        )}
+                      </span>
                     ))}
                     <span className="sr-only">Acciones</span>
                   </div>
@@ -192,11 +196,12 @@ export function EncuestaForm({ eventoNombre, usuarioNombre }: Props) {
                         {COLUMNAS.map((col) => (
                           <Input
                             key={col.key}
-                            aria-label={`${col.label} del cliente ${i + 1}`}
-                            placeholder={col.placeholder}
+                            aria-label={`${col.label} del cliente ${i + 1}${col.obligatorio ? " (obligatorio)" : " (opcional)"}`}
+                            aria-required={col.obligatorio}
+                            placeholder={col.obligatorio ? `${col.placeholder} *` : col.placeholder}
                             value={c[col.key]}
                             onChange={(e) => actualizar(c.id, col.key, e.target.value)}
-                            aria-invalid={incompleto && !c[col.key].trim() ? true : undefined}
+                            aria-invalid={incompleto && col.obligatorio && !c[col.key].trim() ? true : undefined}
                             className={cn("h-10 bg-background", col.key === "grupoEconomico" && "col-span-2 md:col-span-1")}
                           />
                         ))}
@@ -230,7 +235,7 @@ export function EncuestaForm({ eventoNombre, usuarioNombre }: Props) {
               {errorClientes && (
                 <p className="text-sm text-destructive">
                   {hayIncompletos
-                    ? "Completá las 4 columnas de cada cliente (o borrá la fila)."
+                    ? "Completá Grupo económico, Nombre y Apellido de cada cliente (o borrá la fila)."
                     : "Cargá al menos un cliente o marcá que no te encontraste con ninguno."}
                 </p>
               )}
