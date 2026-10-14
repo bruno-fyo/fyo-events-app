@@ -139,6 +139,7 @@ function EventoModalContenido({
     comunicacion: hasComunicacion,
     leads: hasLeads,
     costos: hasCostos,
+    feedback: true,
   }
   const tab = disponibles[tabElegida] ? tabElegida : "evento"
   const vistaLabel = EMPRESA_LABEL[vistaEfectiva]
