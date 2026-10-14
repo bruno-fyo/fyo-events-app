@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogClose } from "@/components/ui/dialog"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import { EmpresaSwitch } from "@/components/evento/empresa-switch"
 import { PanelMarketingPreview } from "@/components/encuesta/panel-marketing-preview"
+import { ComunicacionPreview } from "@/components/evento/comunicacion-preview"
 import {
   participacionDe,
   comunicacionDe,
@@ -136,7 +137,7 @@ function EventoModalContenido({
   const disponibles: Record<string, boolean> = {
     evento: true,
     participacion: hasParticipacion,
-    comunicacion: hasComunicacion,
+    comunicacion: true,
     leads: hasLeads,
     costos: hasCostos,
     feedback: true,
@@ -252,11 +253,9 @@ function EventoModalContenido({
                   Participación
                 </TabsTrigger>
               )}
-              {hasComunicacion && (
-                <TabsTrigger value="comunicacion" className="flex-none">
-                  Material de difusión
-                </TabsTrigger>
-              )}
+              <TabsTrigger value="comunicacion" className="flex-none">
+                Material de difusión
+              </TabsTrigger>
               {hasLeads && (
                 <TabsTrigger value="leads" className="flex-none">
                   Encuentro con clientes
@@ -439,14 +438,18 @@ function EventoModalContenido({
             )}
 
             {/* 3. COMUNICACIÓN */}
-            {hasComunicacion && (
-              <TabsContent value="comunicacion" className="flex flex-col gap-3">
-                <p className="text-sm leading-relaxed text-muted-foreground">
-                  Encontrá todo el material para difundir con tus clientes en esta carpeta.
-                </p>
-                <ComunicacionBtn icon={FolderOpen} label="Abrir carpeta" href={carpetaDifusion} />
-              </TabsContent>
-            )}
+            <TabsContent value="comunicacion" className="flex flex-col gap-3">
+              {hasComunicacion ? (
+                <>
+                  <p className="text-sm leading-relaxed text-muted-foreground">
+                    Encontrá todo el material para difundir con tus clientes en esta carpeta.
+                  </p>
+                  <ComunicacionBtn icon={FolderOpen} label="Abrir carpeta" href={carpetaDifusion} />
+                </>
+              ) : (
+                <ComunicacionPreview />
+              )}
+            </TabsContent>
 
             {/* 4. ENCUESTA · CLIENTES · LEADS */}
             {hasLeads && (
