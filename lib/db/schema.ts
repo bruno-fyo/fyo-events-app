@@ -27,17 +27,14 @@ export interface DiaEvento {
   horaFin: string // "HH:MM"
 }
 
-// Links de comunicación de una empresa (OneDrive / SharePoint / redes).
+// Material de difusión de una empresa: un único link a la carpeta de OneDrive / SharePoint.
 export interface ComunicacionLinks {
-  placas: string
-  flyers: string
-  redes: string
-  prensa: string
+  carpeta: string
 }
 
 export type Comunicaciones = Record<"fyo" | "amauta", ComunicacionLinks>
 
-export const COMUNICACION_VACIA: ComunicacionLinks = { placas: "", flyers: "", redes: "", prensa: "" }
+export const COMUNICACION_VACIA: ComunicacionLinks = { carpeta: "" }
 
 export interface Lead {
   nombre: string
@@ -112,8 +109,8 @@ export const eventos = pgTable("eventos", {
     .$type<Comunicaciones>()
     .notNull()
     .default({
-      fyo: { placas: "", flyers: "", redes: "", prensa: "" },
-      amauta: { placas: "", flyers: "", redes: "", prensa: "" },
+      fyo: { carpeta: "" },
+      amauta: { carpeta: "" },
     }),
   leads: jsonb("leads").$type<Lead[]>().notNull().default([]),
   encuestasRespuestas: jsonb("encuestas_respuestas")

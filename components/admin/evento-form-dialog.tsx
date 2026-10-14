@@ -29,13 +29,6 @@ import {
 } from "@/lib/eventos-data"
 import { EmpresaSwitch } from "@/components/evento/empresa-switch"
 
-const COMUNICACION_CAMPOS: { key: keyof ComunicacionLinks; label: string }[] = [
-  { key: "placas", label: "Placas" },
-  { key: "flyers", label: "Flyers" },
-  { key: "redes", label: "Redes sociales" },
-  { key: "prensa", label: "Prensa" },
-]
-
 interface CostosForm {
   directos: Record<string, number>
   indirectos: Record<string, number>
@@ -211,10 +204,10 @@ export function EventoFormDialog({
       return { fyo: de("fyo"), amauta: de("amauta") }
     },
   )
-  // Links de comunicación de cada empresa (placas, flyers, redes, prensa).
+  // Carpeta de material de difusión de cada empresa.
   const [comunic, setComunic] = useState<Record<Empresa, ComunicacionLinks>>(() => ({
-    fyo: evento ? comunicacionDe(evento, "fyo") : { placas: "", flyers: "", redes: "", prensa: "" },
-    amauta: evento ? comunicacionDe(evento, "amauta") : { placas: "", flyers: "", redes: "", prensa: "" },
+    fyo: evento ? comunicacionDe(evento, "fyo") : { carpeta: "" },
+    amauta: evento ? comunicacionDe(evento, "amauta") : { carpeta: "" },
   }))
   function patchComunic(k: keyof ComunicacionLinks, v: string) {
     setComunic((prev) => ({ ...prev, [vistaEf]: { ...prev[vistaEf], [k]: v } }))
@@ -723,24 +716,21 @@ export function EventoFormDialog({
                   {`Comunicaciones ${vistaLabel}`}
                 </p>
                 <span className="text-xs text-fyo-gray">
-                  Pegá el link compartido de OneDrive o SharePoint de cada material.
+                  Pegá el link compartido de la carpeta de OneDrive o SharePoint con todo el
+                  material de difusión.
                 </span>
               </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {COMUNICACION_CAMPOS.map((c) => (
-                  <div key={c.key} className="flex flex-col gap-1.5">
-                    <Label htmlFor={`com-${c.key}`}>{c.label}</Label>
-                    <Input
-                      id={`com-${c.key}`}
-                      type="url"
-                      inputMode="url"
-                      value={comunic[vistaEf][c.key]}
-                      onChange={(e) => patchComunic(c.key, e.target.value)}
-                      placeholder="https://..."
-                      autoComplete="off"
-                    />
-                  </div>
-                ))}
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="com-carpeta">Material de difusión</Label>
+                <Input
+                  id="com-carpeta"
+                  type="url"
+                  inputMode="url"
+                  value={comunic[vistaEf].carpeta}
+                  onChange={(e) => patchComunic("carpeta", e.target.value)}
+                  placeholder="https://..."
+                  autoComplete="off"
+                />
               </div>
             </div>
 

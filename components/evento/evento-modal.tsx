@@ -31,12 +31,7 @@ import {
   CalendarPlus,
   CalendarCheck,
   Globe,
-  Images,
-  ImageDown,
-  Share2,
-  Newspaper,
-  Camera,
-  Megaphone,
+  FolderOpen,
   ClipboardList,
   Users,
   UserPlus,
@@ -109,7 +104,14 @@ function EventoModalContenido({
   const realizado = eventoRealizado(evento)
 
   // Cualquiera puede alternar fyo / Amauta; arranca en la empresa del usuario.
-  const [vista, setVista] = useState<Empresa>(marca)
+  const [vistaElegida, setVista] = useState<Empresa>(marca)
+  // El switch solo existe si en el admin se tildaron ambas empresas;
+  // si el evento es de una sola, se muestra siempre esa.
+  const empresasCargadas = empresasDeEvento(evento)
+  const ambasEmpresas = empresasCargadas.includes("fyo") && empresasCargadas.includes("amauta")
+  const vista: Empresa = ambasEmpresas
+    ? vistaElegida
+    : (empresasCargadas[0] ?? (evento.primaryCat === "amauta" ? "amauta" : marca))
   const conInfo = (e: Empresa) =>
     empresasDeEvento(evento).includes(e) && tieneInfoDe(evento, e, puedeVerCostos)
   const otra: Empresa = vista === "fyo" ? "amauta" : "fyo"
@@ -124,13 +126,8 @@ function EventoModalContenido({
 
   const hasParticipacion = !!textoPart || tiposVisibles.length > 0
   const comunic = comunicacionDe(evento, vistaEfectiva)
-  const linksComunicacion = [
-    { icon: ImageDown, label: "Placas", href: comunic.placas },
-    { icon: Images, label: "Flyers", href: comunic.flyers },
-    { icon: Share2, label: "Redes sociales", href: comunic.redes },
-    { icon: Newspaper, label: "Prensa", href: comunic.prensa },
-  ].filter((l) => l.href)
-  const hasComunicacion = linksComunicacion.length > 0 || !!evento.spLink
+  const carpetaDifusion = comunic.carpeta || evento.spLink || ""
+  const hasComunicacion = !!carpetaDifusion
   const hasLeads = !!(evento.formsLink || evento.powerBiLink)
   const hasCostos = puedeVerCostos && costos.total > 0
 
@@ -150,7 +147,6 @@ function EventoModalContenido({
   // El color sigue a la empresa elegida en el switch, aunque se muestre info de la otra.
   const usaTemaAmauta = evento.primaryCat === "amauta" || (empresas.has("amauta") && vista === "amauta")
   const tema = usaTemaAmauta ? catMeta("amauta") : meta
-  const etiquetaHeader = compartido ? "Fyo - Amauta" : empresas.has("amauta") ? "Amauta" : "Fyo"
   const imagenHeader =
     compartido && vista === "amauta"
       ? { src: "/images/categorias/amauta-campo.jpg", pos: "center 60%" }
@@ -204,7 +200,9 @@ function EventoModalContenido({
             </>
           )}
           <div className="absolute right-4 top-4 flex items-center gap-2">
-            <EmpresaSwitch value={vista} onChange={setVista} variant="sobreImagen" />
+            {ambasEmpresas && (
+              <EmpresaSwitch value={vista} onChange={setVista} variant="sobreImagen" />
+            )}
             <DialogClose
               className="rounded-full p-1.5 text-white/80 transition-colors hover:bg-white/20 hover:text-white"
               aria-label="Cerrar"
@@ -212,12 +210,9 @@ function EventoModalContenido({
               <X className="size-5" />
             </DialogClose>
           </div>
-          <p
-            className="pr-44 text-xs font-medium tracking-wide text-white/70"
+          <h2
+            className={`max-w-[85%] text-pretty text-2xl font-bold ${ambasEmpresas ? "pr-36" : "pr-8"}`}
           >
-            {etiquetaHeader}
-          </p>
-          <h2 className="mt-1 max-w-[85%] text-pretty text-2xl font-bold">
             {evento.nombre}
           </h2>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-white/85">
@@ -257,7 +252,7 @@ function EventoModalContenido({
               )}
               {hasComunicacion && (
                 <TabsTrigger value="comunicacion" className="flex-none">
-                  Comunicaciones
+                  Material de difusión
                 </TabsTrigger>
               )}
               {hasLeads && (
@@ -440,20 +435,11 @@ function EventoModalContenido({
 
             {/* 3. COMUNICACIÓN */}
             {hasComunicacion && (
-              <TabsContent value="comunicacion">
-                {linksComunicacion.length > 0 ? (
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    {linksComunicacion.map((l) => (
-                      <ComunicacionBtn key={l.label} icon={l.icon} label={l.label} href={l.href} />
-                    ))}
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                    <ComunicacionBtn icon={Images} label="Flyers" href={evento.spLink} />
-                    <ComunicacionBtn icon={Camera} label="Fotos" href={evento.spLink} />
-                    <ComunicacionBtn icon={Megaphone} label="Prensa y Redes" href={evento.spLink} />
-                  </div>
-                )}
+              <TabsContent value="comunicacion" className="flex flex-col gap-3">
+                <p className="text-sm leading-relaxed text-muted-foreground">
+                  Encontrá todo el material para difundir con tus clientes en esta carpeta.
+                </p>
+                <ComunicacionBtn icon={FolderOpen} label="Abrir carpeta" href={carpetaDifusion} />
               </TabsContent>
             )}
 
@@ -489,7 +475,7 @@ function EventoModalContenido({
               <TabsContent value="costos" className="flex flex-col gap-5">
                 <CostoSeccion titulo="Costos Directos" valores={costos.detalle.directos} />
                 <CostoSeccion titulo="Costos Indirectos" valores={costos.detalle.indirectos} />
-                <div className="flex flex-col gap-2">
+                <div className="mt-6 flex flex-col gap-2 border-t border-border pt-6">
                   <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
                     <span className="text-sm text-muted-foreground">Total directo</span>
                     <span className="text-sm font-semibold tabular-nums text-foreground">
@@ -676,23 +662,23 @@ function CostoSeccion({
         {conCosto.map(([key, valor]) => (
           <div
             key={key}
-            className="group relative flex items-center justify-between px-3 py-2 text-sm"
+            className="group relative flex items-start justify-between gap-4 px-3 py-2 text-sm"
           >
-            <span className="flex items-center gap-1.5 text-foreground">
-              {costoLabel(key)}
+            <span className="flex min-w-0 items-start gap-1.5 text-pretty text-foreground">
+              <span className="min-w-0">{costoLabel(key)}</span>
               <span
-                className="cursor-help text-muted-foreground"
+                className="mt-0.5 shrink-0 cursor-help text-muted-foreground"
                 tabIndex={0}
                 aria-label={costoDesc(key)}
               >
                 <CircleDot className="size-3.5" />
               </span>
-              {/* Tooltip */}
-              <span className="pointer-events-none absolute bottom-full left-3 z-10 mb-1 hidden w-56 rounded-md bg-foreground px-2.5 py-1.5 text-xs leading-snug text-background group-hover:block group-focus-within:block">
+              {/* Tooltip: se abre hacia abajo para que no lo corte el borde superior del bloque */}
+              <span className="pointer-events-none absolute left-3 right-3 top-full z-20 mt-1 hidden max-w-sm whitespace-normal rounded-md bg-foreground px-2.5 py-1.5 text-xs leading-snug text-background shadow-md group-hover:block group-focus-within:block">
                 {costoDesc(key)}
               </span>
             </span>
-            <span className="font-medium text-foreground">
+            <span className="shrink-0 font-medium tabular-nums text-foreground">
               {formatARS(valor)}
             </span>
           </div>

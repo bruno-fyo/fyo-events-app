@@ -222,7 +222,10 @@ function linksDe(raw: unknown): ComunicacionLinks {
     const t = typeof v === "string" ? v.trim() : ""
     return /^https?:\/\//i.test(t) ? t : ""
   }
-  return { placas: url(o.placas), flyers: url(o.flyers), redes: url(o.redes), prensa: url(o.prensa) }
+  // Los eventos cargados antes tenían placas / flyers / redes / prensa por separado.
+  return {
+    carpeta: url(o.carpeta) || url(o.placas) || url(o.flyers) || url(o.redes) || url(o.prensa),
+  }
 }
 
 function parseComunicaciones(raw: unknown): Comunicaciones {

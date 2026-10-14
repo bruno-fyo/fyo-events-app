@@ -272,7 +272,7 @@ export function InicioView({
       ) : (
         <div className="flex flex-col gap-6">
           <p className="text-xs italic text-muted-foreground">
-            Fecha sujeta a modificaciones
+            Fechas sujetas a modificaciones
           </p>
           {grupos.map(([key, items]) => (
             <div key={key || "sin-fecha"}>
