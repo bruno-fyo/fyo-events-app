@@ -6,7 +6,6 @@ import { Dialog, DialogContent, DialogClose } from "@/components/ui/dialog"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import { EmpresaSwitch } from "@/components/evento/empresa-switch"
 import { PanelMarketingPreview } from "@/components/encuesta/panel-marketing-preview"
-import { ComunicacionPreview } from "@/components/evento/comunicacion-preview"
 import {
   participacionDe,
   comunicacionDe,
@@ -439,15 +438,22 @@ function EventoModalContenido({
 
             {/* 3. COMUNICACIÓN */}
             <TabsContent value="comunicacion" className="flex flex-col gap-3">
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                Encontrá todo el material para difundir con tus clientes en esta carpeta.
+              </p>
               {hasComunicacion ? (
-                <>
-                  <p className="text-sm leading-relaxed text-muted-foreground">
-                    Encontrá todo el material para difundir con tus clientes en esta carpeta.
-                  </p>
-                  <ComunicacionBtn icon={FolderOpen} label="Abrir carpeta" href={carpetaDifusion} />
-                </>
+                <ComunicacionBtn icon={FolderOpen} label="Abrir carpeta" href={carpetaDifusion} />
               ) : (
-                <ComunicacionPreview />
+                <div
+                  aria-disabled="true"
+                  className="flex flex-col items-center gap-2 rounded-lg border border-border p-5 opacity-60"
+                >
+                  <FolderOpen className="size-6 text-fyo" />
+                  <span className="text-sm font-semibold text-foreground">Abrir carpeta</span>
+                  <span className="text-xs text-muted-foreground">
+                    Todavía no se cargó el material de este evento
+                  </span>
+                </div>
               )}
             </TabsContent>
 
