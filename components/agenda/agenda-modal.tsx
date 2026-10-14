@@ -3,6 +3,7 @@
 import { useMemo, useState, useTransition } from "react"
 import { Download, CalendarRange, Mail, Loader2, Trash2, RotateCcw } from "lucide-react"
 import { enviarAgendaPorMail } from "@/app/actions/agenda"
+import { iniciarLoginMicrosoft } from "@/lib/auth/login-microsoft"
 import {
   Dialog,
   DialogContent,
@@ -60,7 +61,11 @@ export function AgendaModal({
   }
 
   const [enviando, startEnvio] = useTransition()
-  const [envio, setEnvio] = useState<{ ok: boolean; mensaje: string } | null>(null)
+  const [envio, setEnvio] = useState<{
+    ok: boolean
+    mensaje: string
+    reconectar?: boolean
+  } | null>(null)
 
   function handleEjercicioChange(v: string) {
     setEjercicio(v)
@@ -77,7 +82,7 @@ export function AgendaModal({
       setEnvio(
         res.ok
           ? { ok: true, mensaje: `Listo, te lo enviamos a ${res.destinatario}.` }
-          : { ok: false, mensaje: res.error },
+          : { ok: false, mensaje: res.error, reconectar: res.reconectar },
       )
     })
   }
@@ -223,9 +228,21 @@ export function AgendaModal({
                 envio.ok ? "bg-fyo/10 text-fyo" : "bg-destructive/10 text-destructive"
               }`}
             >
-              {envio.mensaje}
-            </p>
-          )}
+                {envio.mensaje}
+                {envio.reconectar && (
+                  <>
+                    {" "}
+                    <button
+                      type="button"
+                      onClick={() => iniciarLoginMicrosoft()}
+                      className="font-semibold underline underline-offset-2"
+                    >
+                      Reconectar
+                    </button>
+                  </>
+                )}
+              </p>
+            )}
 
           <div className="flex flex-wrap justify-end gap-2">
             <Button

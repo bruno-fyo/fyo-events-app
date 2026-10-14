@@ -3,7 +3,7 @@
 import { useState } from "react"
 import Image from "next/image"
 import { AlertCircle, CircleCheck, ShieldCheck } from "lucide-react"
-import { createClient } from "@/lib/supabase/client"
+import { iniciarLoginMicrosoft } from "@/lib/auth/login-microsoft"
 import { MicrosoftButton } from "@/components/login/microsoft-button"
 
 const MENSAJE_DOMINIO =
@@ -24,21 +24,7 @@ export default function LoginPage() {
     setError(null)
     setLoading(true)
     try {
-      const supabase = createClient()
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: "azure",
-        options: {
-          scopes: "email openid profile",
-          // Tras cerrar sesión, Microsoft vuelve a pedir la cuenta en vez de
-          // reingresar en silencio con la última usada.
-          queryParams: { prompt: "select_account" },
-          // Ruteamos el callback por el proxy de v0 en preview; en producción
-          // cae al /auth/callback del propio dominio, que intercambia el code.
-          redirectTo:
-            process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL ??
-            `${window.location.origin}/auth/callback`,
-        },
-      })
+      const { error } = await iniciarLoginMicrosoft({ elegirCuenta: true })
       if (error) {
         setError(
           "No pudimos iniciar sesión. Probá de nuevo o contactá a sistemas.",
