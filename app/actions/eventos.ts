@@ -335,7 +335,7 @@ type DatosEvento = ReturnType<typeof parseForm>
 // Si la base todavía no tiene las columnas del script 005, se guarda sin ellas.
 // En eventos solo de Amauta la participación va a `propuesta` para no perderla.
 const AVISO_SIN_COLUMNAS =
-  "Guardado. Faltan correr los scripts 005 a 010 en la base para guardar la información de Amauta, el tipo/localidad, los links de comunicaciones y la provincia."
+  "Guardado. Falta correr el script 009 en la base para guardar el link de material de difusión y la provincia."
 
 function faltanColumnasNuevas(msg: string) {
   return /empresas|propuesta_amauta|participacion_amauta|costo_detalle_amauta|subtipo|contacto_amauta|comunicaciones|provincia/i.test(msg)
