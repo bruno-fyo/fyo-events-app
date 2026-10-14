@@ -15,11 +15,14 @@ import {
   LINEAS_SERVICIO,
   lineasDeEvento,
   lineasPorDefecto,
+  PROVINCIAS_AR,
   type LineaServicio,
 } from "@/lib/constants"
 
 const MES_DESDE_ACTUAL = "desde"
 const TODAS_LAS_LINEAS = LINEAS_SERVICIO.map((l) => l.value)
+const OPCIONES_PROVINCIA = PROVINCIAS_AR.map((p) => ({ value: p as string, label: p }))
+const TODAS_LAS_PROVINCIAS = OPCIONES_PROVINCIA.map((p) => p.value)
 
 function mesLabel(mes: string): string {
   if (!mes) return "Fecha a confirmar"
@@ -116,6 +119,8 @@ export function InicioView({
 
   const filtroCat = filtroDeNav(navId)
   const [valorCat, setValorCat] = useState<string>("all")
+  const [provincias, setProvincias] = useState<string[]>(TODAS_LAS_PROVINCIAS)
+  const filtraProvincia = marca === "amauta" && provincias.length !== TODAS_LAS_PROVINCIAS.length
 
   const meses = useMemo(() => mesesDeEjercicio(ejercicio), [ejercicio])
   const hoyMes = mesActual()
@@ -137,9 +142,10 @@ export function InicioView({
           (estado === "all" || e.estado === estado) &&
           (lineas.length === TODAS_LAS_LINEAS.length ||
             [...lineasDeEvento(e)].some((l) => lineas.includes(l))) &&
-          (!filtroCat || valorCat === "all" || cumpleFiltroCategoria(e, filtroCat, valorCat)),
+          (!filtroCat || valorCat === "all" || cumpleFiltroCategoria(e, filtroCat, valorCat)) &&
+          (!filtraProvincia || provincias.includes(e.provincia)),
       ),
-    [delEjercicio, mes, estado, lineas, hoyMes, showBanner, filtroCat, valorCat],
+    [delEjercicio, mes, estado, lineas, hoyMes, showBanner, filtroCat, valorCat, filtraProvincia, provincias],
   )
 
   const estadoOpciones = ESTADO_CODES
@@ -261,7 +267,23 @@ export function InicioView({
           </FiltroSelect>
         )}
 
-        <FiltroLineas value={lineas} onChange={setLineas} />
+        <FiltroMultiple
+          id="lineas"
+          label="Línea de servicio"
+          opciones={LINEAS_SERVICIO}
+          value={lineas}
+          onChange={setLineas}
+        />
+
+        {marca === "amauta" && (
+          <FiltroMultiple
+            id="provincias"
+            label="Provincia"
+            opciones={OPCIONES_PROVINCIA}
+            value={provincias}
+            onChange={setProvincias}
+          />
+        )}
       </div>
 
       {/* Calendario */}
@@ -330,12 +352,18 @@ export function InicioView({
   )
 }
 
-function FiltroLineas({
+function FiltroMultiple<T extends string>({
+  id,
+  label,
+  opciones,
   value,
   onChange,
 }: {
-  value: LineaServicio[]
-  onChange: (v: LineaServicio[]) => void
+  id: string
+  label: string
+  opciones: readonly { value: T; label: string }[]
+  value: T[]
+  onChange: (v: T[]) => void
 }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
@@ -356,16 +384,18 @@ function FiltroLineas({
     }
   }, [open])
 
-  const todas = value.length === TODAS_LAS_LINEAS.length
+  const todas = value.length === opciones.length
+  const elegidas = opciones.filter((o) => value.includes(o.value))
   const resumen = todas
-    ? "Todos"
+    ? "Todas"
     : value.length === 0
       ? "Ninguna"
-      : LINEAS_SERVICIO.filter((l) => value.includes(l.value))
-          .map((l) => l.label)
-          .join(", ")
+      : elegidas.length > 2
+        ? `${elegidas.length} seleccionadas`
+        : elegidas.map((o) => o.label).join(", ")
+  const labelId = `${id}-label`
 
-  function toggle(l: LineaServicio) {
+  function toggle(l: T) {
     onChange(value.includes(l) ? value.filter((x) => x !== l) : [...value, l])
   }
 
@@ -379,16 +409,16 @@ function FiltroLineas({
   return (
     <div ref={ref} className="relative flex flex-col gap-1">
       <span
-        id="lineas-label"
+        id={labelId}
         className="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
       >
-        Línea de servicio
+        {label}
       </span>
       <button
         type="button"
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-labelledby="lineas-label"
+        aria-labelledby={labelId}
         onClick={() => setOpen((o) => !o)}
         className="flex h-9 min-w-44 max-w-64 items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 text-sm text-foreground outline-none transition-colors focus:border-fyo focus:ring-2 focus:ring-fyo/20"
       >
@@ -399,22 +429,22 @@ function FiltroLineas({
         <div
           role="listbox"
           aria-multiselectable="true"
-          aria-labelledby="lineas-label"
-          className="absolute left-0 top-full z-20 mt-1 flex w-52 flex-col gap-0.5 rounded-lg border border-border bg-popover p-1 shadow-lg"
+          aria-labelledby={labelId}
+          className="absolute left-0 top-full z-20 mt-1 flex max-h-72 w-56 flex-col gap-0.5 overflow-y-auto rounded-lg border border-border bg-popover p-1 shadow-lg"
         >
           <button
             type="button"
             role="option"
             aria-selected={todas}
-            onClick={() => onChange(todas ? [] : TODAS_LAS_LINEAS)}
+            onClick={() => onChange(todas ? [] : opciones.map((o) => o.value))}
             className={opcion}
           >
             <span className={caja(todas)}>
               {todas && <Check className="size-3" aria-hidden="true" />}
             </span>
-            Todos
+            Todas
           </button>
-          {LINEAS_SERVICIO.map((l) => {
+          {opciones.map((l) => {
             const on = value.includes(l.value)
             return (
               <button
