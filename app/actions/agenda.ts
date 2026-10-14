@@ -5,9 +5,15 @@ import { marcaDeEmail } from "@/lib/auth/dominios"
 import { getEventos } from "@/app/actions/eventos"
 import { buildAgendaHtml } from "@/lib/agenda-html"
 import { CATEGORIAS_AMAUTA, esSoloAmauta, mesNombreLargo } from "@/lib/constants"
-import { enviarMailHtml, graphConfigurado } from "@/lib/email/graph"
+import { cookies } from "next/headers"
+import { enviarMailHtml, GraphAuthError, GRAPH_TOKEN_COOKIE } from "@/lib/email/graph"
 
-type Resultado = { ok: true; destinatario: string } | { ok: false; error: string }
+type Resultado =
+  | { ok: true; destinatario: string }
+  | { ok: false; error: string; reconectar?: boolean }
+
+const MENSAJE_RECONECTAR =
+  "Para enviar el mail necesitamos reconectar tu cuenta de Microsoft."
 
 // El HTML se arma en el servidor con los eventos de la base; el cliente solo
 // elige el mes y el destinatario es siempre el email de la sesión.
@@ -24,9 +30,8 @@ export async function enviarAgendaPorMail(
     return { ok: false, error: "No tenés permiso para generar la agenda." }
   }
   if (!/^\d{4}-\d{2}$/.test(mes)) return { ok: false, error: "Mes inválido." }
-  if (!graphConfigurado()) {
-    return { ok: false, error: "El envío de mails todavía no está configurado." }
-  }
+  const token = (await cookies()).get(GRAPH_TOKEN_COOKIE)?.value
+  if (!token) return { ok: false, error: MENSAJE_RECONECTAR, reconectar: true }
 
   const marca = marcaDeEmail(sesion.usuario.email)
   const eventos = (await getEventos())
@@ -46,12 +51,16 @@ export async function enviarAgendaPorMail(
 
   try {
     await enviarMailHtml({
+      token,
       to: sesion.usuario.email,
       subject: `Agenda de eventos ${mesNombre} ${anio} · ${marca === "amauta" ? "Amauta" : "fyo"}`,
       html,
     })
     return { ok: true, destinatario: sesion.usuario.email }
   } catch (err) {
+    if (err instanceof GraphAuthError) {
+      return { ok: false, error: MENSAJE_RECONECTAR, reconectar: true }
+    }
     console.error("[agenda] envío fallido:", err instanceof Error ? err.message : "desconocido")
     return { ok: false, error: "No se pudo enviar el mail. Probá de nuevo en un rato." }
   }

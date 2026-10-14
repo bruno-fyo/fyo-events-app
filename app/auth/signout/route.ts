@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server"
 import { createClient } from "@/lib/supabase/server"
+import { GRAPH_TOKEN_COOKIE } from "@/lib/email/graph"
 
 // Origen público real (detrás de proxies de Vercel/v0 el host interno difiere).
 function origenPublico(request: NextRequest) {
@@ -20,7 +21,9 @@ export async function POST(request: NextRequest) {
   // En desarrollo solo cerramos la sesión de la app: el logout de Microsoft
   // exige que la URL de retorno esté registrada en Azure, y la del preview no.
   if (process.env.NODE_ENV !== "production") {
-    return NextResponse.redirect(loginUrl, { status: 303 })
+    const res = NextResponse.redirect(loginUrl, { status: 303 })
+    res.cookies.delete(GRAPH_TOKEN_COOKIE)
+    return res
   }
 
   // En producción cerramos también la sesión corporativa de Microsoft, así el
@@ -31,5 +34,7 @@ export async function POST(request: NextRequest) {
   )
   logoutMicrosoft.searchParams.set("post_logout_redirect_uri", loginUrl)
 
-  return NextResponse.redirect(logoutMicrosoft.toString(), { status: 303 })
+  const res = NextResponse.redirect(logoutMicrosoft.toString(), { status: 303 })
+  res.cookies.delete(GRAPH_TOKEN_COOKIE)
+  return res
 }

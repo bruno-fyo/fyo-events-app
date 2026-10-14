@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server"
 import { esEmailPermitido } from "@/lib/auth/dominios"
+import { GRAPH_TOKEN_COOKIE, GRAPH_TOKEN_MAX_AGE } from "@/lib/email/graph"
 import { NextRequest, NextResponse } from "next/server"
 
 // Intercambia el ?code= de Supabase (PKCE) por una sesión y redirige a la app.
@@ -18,7 +19,20 @@ export async function GET(request: NextRequest) {
         await supabase.auth.signOut()
         return NextResponse.redirect(`${origin}/login?error=dominio`)
       }
-      return NextResponse.redirect(`${origin}${next}`)
+      const response = NextResponse.redirect(`${origin}${next}`)
+      // Supabase no persiste el token de Microsoft: lo guardamos en una cookie
+      // httpOnly para poder enviar mails desde la cuenta del usuario.
+      const providerToken = data.session?.provider_token
+      if (providerToken) {
+        response.cookies.set(GRAPH_TOKEN_COOKIE, providerToken, {
+          httpOnly: true,
+          secure: true,
+          sameSite: "lax",
+          path: "/",
+          maxAge: GRAPH_TOKEN_MAX_AGE,
+        })
+      }
+      return response
     }
   }
 
