@@ -18,16 +18,17 @@ import {
   fechaLimiteFeedback,
   fechaLimiteRecordatorio,
   formatFechaLarga,
+  hoyAR,
 } from "@/lib/encuesta-mail-html"
 import { cn } from "@/lib/utils"
 
 const EVENTO_DEMO = { nombre: "Expoagro 2026", fechaFin: "2026-03-13" }
 
 const ENVIOS_DEMO: EnvioFeedback[] = [
-  { email: "jmontechiano@fyo.com", estado: "respondido", recordatorio: false },
-  { email: "gfurrer@fyo.com", estado: "respondido", recordatorio: false },
-  { email: "lolmedo@fyo.com", estado: "pendiente", recordatorio: false },
-  { email: "mperez@amauta.ag", estado: "pendiente", recordatorio: false },
+  { email: "jmontechiano@fyo.com", estado: "respondido", recordatorio: false, vence: "2026-03-18" },
+  { email: "gfurrer@fyo.com", estado: "respondido", recordatorio: false, vence: "2026-03-18" },
+  { email: "lolmedo@fyo.com", estado: "pendiente", recordatorio: false, vence: "2026-03-18" },
+  { email: "mperez@amauta.ag", estado: "pendiente", recordatorio: false, vence: "2026-03-18" },
 ]
 
 const RESPUESTAS_DEMO: RespuestaFeedback[] = [
@@ -35,6 +36,7 @@ const RESPUESTAS_DEMO: RespuestaFeedback[] = [
     email: "jmontechiano@fyo.com",
     calificacion: 5,
     sinClientes: false,
+    negocio: "Cerramos una cobertura de soja con Agro del Sur.",
     comentario: "",
     createdAt: "",
     contactos: [
@@ -46,6 +48,7 @@ const RESPUESTAS_DEMO: RespuestaFeedback[] = [
     email: "gfurrer@fyo.com",
     calificacion: 4,
     sinClientes: false,
+    negocio: "",
     comentario: "",
     createdAt: "",
     contactos: [{ grupoEconomico: "Cereales Pampa", nombre: "Diego", apellido: "Sosa", posicion: "Director" }],
@@ -56,15 +59,20 @@ const EMAIL_VALIDO = /^[^\s@]+@(fyo\.com|amauta\.ag)$/i
 
 type Aviso = { ok: boolean; mensaje: string; reconectar?: boolean }
 
-function hoyAR() {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(new Date())
+type Fila = {
+  email: string
+  calificacion: number
+  grupo: string
+  nombre: string
+  apellido: string
+  posicion: string
+  negocio: string
+  comentario: string
 }
-
-type Fila = { email: string; calificacion: number; grupo: string; nombre: string; apellido: string; posicion: string; comentario: string }
 
 function filasDe(respuestas: RespuestaFeedback[]): Fila[] {
   return respuestas.flatMap((r) => {
-    const base = { email: r.email, calificacion: r.calificacion, comentario: r.comentario }
+    const base = { email: r.email, calificacion: r.calificacion, negocio: r.negocio, comentario: r.comentario }
     if (r.sinClientes || r.contactos.length === 0) {
       return [{ ...base, grupo: "Sin clientes", nombre: "", apellido: "", posicion: "" }]
     }
@@ -85,11 +93,22 @@ function descargarCsv(nombreEvento: string, filas: Fila[]) {
     const seguro = /^[=+\-@]/.test(s) ? `'${s}` : s
     return `"${seguro.replace(/"/g, '""')}"`
   }
-  const encabezado = ["Colaborador", "Calificación", "Grupo económico", "Nombre", "Apellido", "Posición", "Comentario"]
+  const encabezado = [
+    "Colaborador",
+    "Calificación",
+    "Grupo económico",
+    "Nombre",
+    "Apellido",
+    "Posición",
+    "Negocio realizado",
+    "Comentario",
+  ]
   const lineas = [
     encabezado.map(celda).join(";"),
     ...filas.map((f) =>
-      [f.email, f.calificacion, f.grupo, f.nombre, f.apellido, f.posicion, f.comentario].map(celda).join(";"),
+      [f.email, f.calificacion, f.grupo, f.nombre, f.apellido, f.posicion, f.negocio, f.comentario]
+        .map(celda)
+        .join(";"),
     ),
   ]
   const blob = new Blob(["\uFEFF" + lineas.join("\r\n")], { type: "text/csv;charset=utf-8" })
@@ -110,9 +129,9 @@ export function PanelMarketingPreview({
 }) {
   const ev = evento ?? EVENTO_DEMO
   const eventoId = embebido ? evento?.id : undefined
-  const LIMITE_ORIGINAL = fechaLimiteFeedback(ev.fechaFin)
-  const LIMITE_RECORDATORIO = fechaLimiteRecordatorio(LIMITE_ORIGINAL)
-  const reenvioHabilitado = !embebido || hoyAR() > LIMITE_ORIGINAL
+  const hoy = hoyAR()
+  const LIMITE_SI_ENVIO_HOY = fechaLimiteFeedback(hoy)
+  const LIMITE_SI_REENVIO_HOY = fechaLimiteRecordatorio(hoy)
 
   const { data, mutate, isLoading } = useSWR(eventoId ? ["feedback", eventoId] : null, () =>
     getFeedbackEvento(eventoId as number),
@@ -190,6 +209,12 @@ export function PanelMarketingPreview({
 
   const respondidos = envios.filter((e) => e.estado === "respondido").length
   const pendientes = envios.filter((e) => e.estado === "pendiente")
+  // En la vista previa se simula que los pendientes ya vencieron.
+  const reenviables = embebido ? pendientes.filter((p) => hoy > p.vence) : pendientes
+  const proximoVencimiento = pendientes
+    .filter((p) => hoy <= p.vence)
+    .map((p) => p.vence)
+    .sort()[0]
 
   return (
     <div className={cn("flex w-full flex-col", embebido ? "gap-5" : "mx-auto max-w-4xl gap-6 px-4 py-10")}>
@@ -276,8 +301,9 @@ export function PanelMarketingPreview({
         </div>
         <AvisoEnvio aviso={aviso} />
         <p className="text-xs text-muted-foreground">
-          El link vence 2 días hábiles después del evento (sin contar sábados ni domingos): hasta el{" "}
-          <span className="font-medium text-foreground">{formatFechaLarga(LIMITE_ORIGINAL)}</span>.
+          El link vence 2 días hábiles después del envío (sin contar sábados ni domingos). Si lo enviás hoy, queda
+          disponible hasta el{" "}
+          <span className="font-medium text-foreground">{formatFechaLarga(LIMITE_SI_ENVIO_HOY)}</span>.
         </p>
       </section>
 
@@ -285,8 +311,9 @@ export function PanelMarketingPreview({
         <div className="flex flex-col gap-1">
           <h3 className="font-semibold">Reenviar a los que no respondieron</h3>
           <p className="text-sm leading-relaxed text-muted-foreground">
-            Se habilita cuando vence el primer plazo. Sale con otro asunto y otro texto, y el link se extiende 1 día
-            hábil más (hasta el {formatFechaLarga(LIMITE_RECORDATORIO)}).
+            Se habilita para cada persona cuando vencen los 2 días hábiles de su envío. Sale con otro asunto y otro
+            texto, y el link se extiende 1 día hábil desde el reenvío (si reenviás hoy, hasta el{" "}
+            {formatFechaLarga(LIMITE_SI_REENVIO_HOY)}).
           </p>
         </div>
 
@@ -296,18 +323,23 @@ export function PanelMarketingPreview({
           </p>
           <p className="text-muted-foreground">
             <span className="font-medium text-foreground">Va a:</span>{" "}
-            {pendientes.length ? pendientes.map((p) => p.email).join(", ") : "Todavía no hay pendientes"}
+            {reenviables.length
+              ? reenviables.map((p) => p.email).join(", ")
+              : pendientes.length
+                ? "Nadie todavía: los pendientes siguen dentro de su plazo"
+                : "Todavía no hay pendientes"}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="text-sm text-muted-foreground">
-            {pendientes.length} pendientes · habilitado desde el {formatFechaLarga(LIMITE_ORIGINAL)}
+            {reenviables.length} de {pendientes.length} pendientes para reenviar
+            {proximoVencimiento ? ` · próximo vencimiento: ${formatFechaLarga(proximoVencimiento)}` : ""}
           </span>
           <Button
             variant="outline"
             onClick={reenviar}
-            disabled={!pendientes.length || !reenvioHabilitado || reenviando}
+            disabled={!reenviables.length || reenviando}
           >
             <RotateCw data-icon="inline-start" />
             {reenviando ? "Reenviando..." : "Reenviar a pendientes"}
@@ -356,7 +388,7 @@ export function PanelMarketingPreview({
             <table className="w-full text-left text-sm">
               <thead className="bg-muted text-xs text-muted-foreground uppercase">
                 <tr>
-                  {["Colaborador", "Calif.", "Grupo económico", "Nombre", "Apellido", "Posición"].map((h) => (
+                  {["Colaborador", "Calif.", "Grupo económico", "Nombre", "Apellido", "Posición", "Negocio"].map((h) => (
                     <th key={h} scope="col" className="px-3 py-2 font-semibold whitespace-nowrap">{h}</th>
                   ))}
                 </tr>
@@ -370,6 +402,7 @@ export function PanelMarketingPreview({
                     <td className="px-3 py-2">{r.nombre}</td>
                     <td className="px-3 py-2">{r.apellido}</td>
                     <td className="px-3 py-2 whitespace-nowrap">{r.posicion}</td>
+                    <td className="min-w-48 px-3 py-2">{r.negocio}</td>
                   </tr>
                 ))}
               </tbody>

@@ -74,7 +74,8 @@ export async function updateSession(request: NextRequest) {
   if (!user && !DEV_AUTH_BYPASS) {
     const url = request.nextUrl.clone()
     url.pathname = "/login"
-    url.search = pathname !== "/" ? `?next=${encodeURIComponent(pathname)}` : ""
+    const destino = pathname + request.nextUrl.search
+    url.search = pathname !== "/" ? `?next=${encodeURIComponent(destino)}` : ""
     return NextResponse.redirect(url)
   }
 

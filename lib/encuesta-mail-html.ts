@@ -21,14 +21,22 @@ export function sumarDiasHabiles(fecha: string, dias: number): string {
   return actual.toISOString().slice(0, 10)
 }
 
-// "2026-03-13" (viernes) → "2026-03-17" (martes): fin del evento + 2 días hábiles.
-export function fechaLimiteFeedback(fechaBase: string): string {
-  return sumarDiasHabiles(fechaBase, DIAS_HABILES_DISPONIBLE)
+export function hoyAR(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(new Date())
+}
+
+export function fechaAR(iso: string): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(new Date(iso))
+}
+
+// "2026-03-13" (viernes) → "2026-03-17" (martes): día del envío + 2 días hábiles.
+export function fechaLimiteFeedback(fechaEnvio: string): string {
+  return sumarDiasHabiles(fechaEnvio, DIAS_HABILES_DISPONIBLE)
 }
 
 // Feriados no se descuentan por ahora: solo se saltean sábados y domingos.
-export function fechaLimiteRecordatorio(limiteOriginal: string): string {
-  return sumarDiasHabiles(limiteOriginal, DIAS_HABILES_EXTENSION)
+export function fechaLimiteRecordatorio(fechaReenvio: string): string {
+  return sumarDiasHabiles(fechaReenvio, DIAS_HABILES_EXTENSION)
 }
 
 export function formatFechaLarga(fecha: string): string {

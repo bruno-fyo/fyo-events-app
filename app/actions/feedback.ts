@@ -11,6 +11,8 @@ import {
   buildEncuestaMailHtml,
   fechaLimiteFeedback,
   fechaLimiteRecordatorio,
+  fechaAR,
+  hoyAR,
   type TipoMailFeedback,
 } from "@/lib/encuesta-mail-html"
 
@@ -24,6 +26,22 @@ export type EnvioFeedback = {
   email: string
   estado: "respondido" | "pendiente"
   recordatorio: boolean
+  // Fecha (AAAA-MM-DD) hasta la que el link de esta persona está vigente.
+  vence: string
+}
+
+type FechasEnvio = { enviado_at: string; recordatorio_at: string | null }
+
+// El plazo corre desde el envío (no desde el evento): 2 días hábiles, o 1 día hábil desde el reenvío.
+function venceEnvio(e: FechasEnvio): string {
+  return e.recordatorio_at
+    ? fechaLimiteRecordatorio(fechaAR(e.recordatorio_at))
+    : fechaLimiteFeedback(fechaAR(e.enviado_at))
+}
+
+function esColumnaFaltante(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false
+  return error.code === "42703" || error.code === "PGRST204" || /column .* does not exist|negocio/i.test(error.message ?? "")
 }
 
 export type ContactoFeedback = {
@@ -38,6 +56,7 @@ export type RespuestaFeedback = {
   calificacion: number
   sinClientes: boolean
   contactos: ContactoFeedback[]
+  negocio: string
   comentario: string
   createdAt: string
 }
@@ -45,10 +64,6 @@ export type RespuestaFeedback = {
 type ResultadoEnvio =
   | { ok: true; enviados: number; omitidos: number; fallidos: string[] }
   | { ok: false; error: string; reconectar?: boolean }
-
-function hoyAR(): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(new Date())
-}
 
 function esFaltaTabla(error: { code?: string; message?: string } | null): boolean {
   if (!error) return false
@@ -102,16 +117,33 @@ export async function getFeedbackEvento(eventoId: number): Promise<
   const id = Number(eventoId)
   if (!Number.isInteger(id)) return { ok: false, error: "Evento inválido." }
 
-  const [envios, respuestas] = await Promise.all([
-    ctx.db.from(T_ENVIOS).select("email,recordatorio_at,respondido_at").eq("evento_id", id).order("email"),
+  const cargarRespuestas = (columnas: string) =>
+    ctx.db.from(T_RESPUESTAS).select(columnas).eq("evento_id", id).order("created_at")
+
+  const [envios, respuestasConNegocio] = await Promise.all([
     ctx.db
-      .from(T_RESPUESTAS)
-      .select("email,calificacion,sin_clientes,contactos,comentario,created_at")
+      .from(T_ENVIOS)
+      .select("email,enviado_at,recordatorio_at,respondido_at")
       .eq("evento_id", id)
-      .order("created_at"),
+      .order("email"),
+    cargarRespuestas("email,calificacion,sin_clientes,contactos,negocio,comentario,created_at"),
   ])
+  // Si todavía no se corrió el script 011, la columna negocio no existe: se lee sin ella.
+  const respuestas = esColumnaFaltante(respuestasConNegocio.error)
+    ? await cargarRespuestas("email,calificacion,sin_clientes,contactos,comentario,created_at")
+    : respuestasConNegocio
   if (esFaltaTabla(envios.error) || esFaltaTabla(respuestas.error)) return { ok: false, error: MENSAJE_SCRIPT }
   if (envios.error || respuestas.error) return { ok: false, error: "No se pudo cargar el feedback." }
+
+  type FilaRespuesta = {
+    email: string
+    calificacion: number
+    sin_clientes: boolean
+    contactos: unknown
+    negocio?: string | null
+    comentario: string | null
+    created_at: string
+  }
 
   return {
     ok: true,
@@ -119,12 +151,14 @@ export async function getFeedbackEvento(eventoId: number): Promise<
       email: e.email,
       estado: e.respondido_at ? "respondido" : "pendiente",
       recordatorio: Boolean(e.recordatorio_at),
+      vence: venceEnvio(e),
     })),
-    respuestas: (respuestas.data ?? []).map((r) => ({
+    respuestas: ((respuestas.data ?? []) as unknown as FilaRespuesta[]).map((r) => ({
       email: r.email,
       calificacion: r.calificacion,
       sinClientes: r.sin_clientes,
       contactos: Array.isArray(r.contactos) ? (r.contactos as ContactoFeedback[]) : [],
+      negocio: r.negocio ?? "",
       comentario: r.comentario ?? "",
       createdAt: r.created_at,
     })),
@@ -173,7 +207,7 @@ export async function enviarFeedback(eventoId: number, emails: string[]): Promis
   const ctx = await requireMarketing()
   if (!ctx.ok) return { ok: false, error: ctx.error }
   const evento = await cargarEvento(Number(eventoId))
-  if (!evento || !evento.fechaBase) return { ok: false, error: "No encontramos el evento o no tiene fecha." }
+  if (!evento) return { ok: false, error: "No encontramos el evento." }
 
   const lista = Array.from(
     new Set((Array.isArray(emails) ? emails : []).map((e) => String(e).trim().toLowerCase())),
@@ -204,13 +238,21 @@ export async function enviarFeedback(eventoId: number, emails: string[]): Promis
     if (error) return { ok: false, error: "No se pudieron registrar los envíos." }
   }
 
+  const pendientesExistentes = (existentes.data ?? []).filter((e) => !e.respondido_at)
   const destinos = [
     ...nuevos.map((n) => ({ email: n.email, token: n.token })),
-    ...(existentes.data ?? [])
-      .filter((e) => !e.respondido_at)
-      .map((e) => ({ email: e.email as string, token: e.token as string })),
+    ...pendientesExistentes.map((e) => ({ email: e.email as string, token: e.token as string })),
   ]
-  const res = await enviarLote(evento, destinos, "original", fechaLimiteFeedback(evento.fechaBase))
+  const res = await enviarLote(evento, destinos, "original", fechaLimiteFeedback(hoyAR()))
+  // Volver a mandar el primer envío a quien seguía pendiente reinicia su plazo desde hoy.
+  const reenviadosExistentes = pendientesExistentes.map((e) => e.email as string).filter((e) => res.enviados.includes(e))
+  if (reenviadosExistentes.length) {
+    await ctx.db
+      .from(T_ENVIOS)
+      .update({ enviado_at: new Date().toISOString(), recordatorio_at: null })
+      .eq("evento_id", evento.id)
+      .in("email", reenviadosExistentes)
+  }
   if (res.reconectar && res.enviados.length === 0) return { ok: false, error: MENSAJE_RECONECTAR, reconectar: true }
   return { ok: true, enviados: res.enviados.length, omitidos, fallidos: res.fallidos }
 }
@@ -219,27 +261,28 @@ export async function reenviarPendientes(eventoId: number): Promise<ResultadoEnv
   const ctx = await requireMarketing()
   if (!ctx.ok) return { ok: false, error: ctx.error }
   const evento = await cargarEvento(Number(eventoId))
-  if (!evento || !evento.fechaBase) return { ok: false, error: "No encontramos el evento o no tiene fecha." }
-
-  const limiteOriginal = fechaLimiteFeedback(evento.fechaBase)
-  if (hoyAR() <= limiteOriginal) {
-    return { ok: false, error: "El reenvío se habilita cuando vence el primer plazo." }
-  }
+  if (!evento) return { ok: false, error: "No encontramos el evento." }
 
   const pendientes = await ctx.db
     .from(T_ENVIOS)
-    .select("email,token")
+    .select("email,token,enviado_at,recordatorio_at")
     .eq("evento_id", evento.id)
     .is("respondido_at", null)
   if (esFaltaTabla(pendientes.error)) return { ok: false, error: MENSAJE_SCRIPT }
   if (pendientes.error) return { ok: false, error: "No se pudieron cargar los pendientes." }
   if (!pendientes.data?.length) return { ok: false, error: "No hay pendientes para reenviar." }
 
+  const hoy = hoyAR()
+  const vencidos = pendientes.data.filter((p) => hoy > venceEnvio(p))
+  if (!vencidos.length) {
+    return { ok: false, error: "El reenvío se habilita cuando vence el plazo de 2 días hábiles del envío." }
+  }
+
   const res = await enviarLote(
     evento,
-    pendientes.data.map((p) => ({ email: p.email as string, token: p.token as string })),
+    vencidos.map((p) => ({ email: p.email as string, token: p.token as string })),
     "recordatorio",
-    fechaLimiteRecordatorio(limiteOriginal),
+    fechaLimiteRecordatorio(hoy),
   )
   if (res.enviados.length) {
     await ctx.db
@@ -263,7 +306,7 @@ export async function getEstadoLink(token: string): Promise<EstadoLink> {
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) return { estado: "invalido" }
   const { data, error } = await supabaseAdmin
     .from(T_ENVIOS)
-    .select("evento_id,email,recordatorio_at,respondido_at")
+    .select("evento_id,email,enviado_at,recordatorio_at,respondido_at")
     .eq("token", token)
     .maybeSingle()
   if (error || !data) return { estado: esFaltaTabla(error) ? "sin_base" : "invalido" }
@@ -276,9 +319,8 @@ export async function getEstadoLink(token: string): Promise<EstadoLink> {
   if (data.respondido_at) return { estado: "respondido" }
 
   const evento = await cargarEvento(data.evento_id)
-  if (!evento?.fechaBase) return { estado: "invalido" }
-  const limiteOriginal = fechaLimiteFeedback(evento.fechaBase)
-  const fechaLimite = data.recordatorio_at ? fechaLimiteRecordatorio(limiteOriginal) : limiteOriginal
+  if (!evento) return { estado: "invalido" }
+  const fechaLimite = venceEnvio(data)
   if (hoyAR() > fechaLimite) return { estado: "vencido", fechaLimite }
   return { estado: "ok", eventoNombre: evento.nombre, fechaLimite }
 }
@@ -289,7 +331,13 @@ function limpiar(v: unknown, max = 200): string {
 
 export async function responderFeedback(
   token: string,
-  datos: { calificacion: number; sinClientes: boolean; contactos: ContactoFeedback[]; comentario: string },
+  datos: {
+    calificacion: number
+    sinClientes: boolean
+    contactos: ContactoFeedback[]
+    negocio?: string
+    comentario: string
+  },
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const estado = await getEstadoLink(token)
   if (estado.estado === "respondido") return { ok: false, error: "Este link ya fue respondido." }
@@ -323,15 +371,22 @@ export async function responderFeedback(
     .maybeSingle()
   if (marcado.error || !marcado.data) return { ok: false, error: "Este link ya fue respondido." }
 
-  const { error } = await supabaseAdmin.from(T_RESPUESTAS).insert({
+  const negocio = limpiar(datos?.negocio, 2000)
+  const comentario = limpiar(datos?.comentario, 2000)
+  const fila = {
     envio_id: marcado.data.id,
     evento_id: marcado.data.evento_id,
     email: marcado.data.email,
     calificacion,
     sin_clientes: sinClientes,
     contactos,
-    comentario: limpiar(datos?.comentario, 2000),
-  })
+  }
+  let { error } = await supabaseAdmin.from(T_RESPUESTAS).insert({ ...fila, negocio, comentario })
+  if (esColumnaFaltante(error)) {
+    // Sin el script 011 no existe la columna: se conserva la respuesta dentro del comentario.
+    const unido = [negocio && `Negocio: ${negocio}`, comentario].filter(Boolean).join("\n\n")
+    ;({ error } = await supabaseAdmin.from(T_RESPUESTAS).insert({ ...fila, comentario: unido }))
+  }
   if (error) {
     await supabaseAdmin.from(T_ENVIOS).update({ respondido_at: null }).eq("id", marcado.data.id)
     return { ok: false, error: "No se pudo guardar tu respuesta. Probá de nuevo." }
