@@ -1,6 +1,7 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useTransition } from "react"
+import { responderFeedback } from "@/app/actions/feedback"
 import Image from "next/image"
 import { CheckCircle2, Plus, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -40,9 +41,13 @@ const contactoVacio = (c: Contacto) =>
 type Props = {
   eventoNombre: string
   usuarioNombre: string
+  // Sin token es la vista de preview: no guarda nada.
+  token?: string
 }
 
-export function EncuestaForm({ eventoNombre, usuarioNombre }: Props) {
+export function EncuestaForm({ eventoNombre, usuarioNombre, token }: Props) {
+  const [pending, startTransition] = useTransition()
+  const [errorEnvio, setErrorEnvio] = useState<string | null>(null)
   const [calificacion, setCalificacion] = useState<number | null>(null)
   const [sinClientes, setSinClientes] = useState(false)
   const [contactos, setContactos] = useState<Contacto[]>(() => [nuevoContacto()])
@@ -69,7 +74,28 @@ export function EncuestaForm({ eventoNombre, usuarioNombre }: Props) {
     setIntentoEnviar(true)
     const clientesOk = sinClientes || (contactosCargados.length > 0 && !hayIncompletos)
     if (calificacion === null || !clientesOk) return
-    setEnviado(true)
+    if (!token) {
+      setEnviado(true)
+      return
+    }
+    setErrorEnvio(null)
+    startTransition(async () => {
+      const res = await responderFeedback(token, {
+        calificacion,
+        sinClientes,
+        contactos: sinClientes
+          ? []
+          : contactosCargados.map(({ grupoEconomico, nombre, apellido, posicion }) => ({
+              grupoEconomico,
+              nombre,
+              apellido,
+              posicion,
+            })),
+        comentario,
+      })
+      if (res.ok) setEnviado(true)
+      else setErrorEnvio(res.error)
+    })
   }
 
   return (
@@ -102,9 +128,11 @@ export function EncuestaForm({ eventoNombre, usuarioNombre }: Props) {
             <p className="max-w-md text-sm leading-relaxed text-muted-foreground">
               Ya registramos tu feedback. Este link quedó deshabilitado y no se puede volver a completar.
             </p>
-            <Button variant="outline" onClick={() => { setEnviado(false); setIntentoEnviar(false) }}>
-              Volver al formulario (solo en preview)
-            </Button>
+            {!token && (
+              <Button variant="outline" onClick={() => { setEnviado(false); setIntentoEnviar(false) }}>
+                Volver al formulario (solo en preview)
+              </Button>
+            )}
           </section>
         ) : (
           <form onSubmit={enviar} noValidate className="flex flex-col gap-10 px-6 py-8 md:px-10">
@@ -254,8 +282,17 @@ export function EncuestaForm({ eventoNombre, usuarioNombre }: Props) {
               />
             </fieldset>
 
-            <Button type="submit" className="h-11 self-start bg-fyo px-8 text-primary-foreground hover:bg-fyo-hover">
-              Enviar
+            {errorEnvio && (
+              <p role="alert" className="text-sm text-destructive">
+                {errorEnvio}
+              </p>
+            )}
+            <Button
+              type="submit"
+              disabled={pending}
+              className="h-11 self-start bg-fyo px-8 text-primary-foreground hover:bg-fyo-hover"
+            >
+              {pending ? "Enviando..." : "Enviar"}
             </Button>
           </form>
         )}
