@@ -1,9 +1,18 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useTransition } from "react"
+import useSWR from "swr"
 import { Download, Lock, RotateCw, Send, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import {
+  enviarFeedback,
+  getFeedbackEvento,
+  reenviarPendientes,
+  type EnvioFeedback,
+  type RespuestaFeedback,
+} from "@/app/actions/feedback"
+import { iniciarLoginMicrosoft } from "@/lib/auth/login-microsoft"
 import {
   asuntoFeedback,
   fechaLimiteFeedback,
@@ -14,39 +23,112 @@ import { cn } from "@/lib/utils"
 
 const EVENTO_DEMO = { nombre: "Expoagro 2026", fechaFin: "2026-03-13" }
 
-type Envio = { email: string; estado: "respondido" | "pendiente" }
-
-const ENVIOS_DEMO: Envio[] = [
-  { email: "jmontechiano@fyo.com", estado: "respondido" },
-  { email: "gfurrer@fyo.com", estado: "respondido" },
-  { email: "lolmedo@fyo.com", estado: "pendiente" },
-  { email: "mperez@amauta.ag", estado: "pendiente" },
+const ENVIOS_DEMO: EnvioFeedback[] = [
+  { email: "jmontechiano@fyo.com", estado: "respondido", recordatorio: false },
+  { email: "gfurrer@fyo.com", estado: "respondido", recordatorio: false },
+  { email: "lolmedo@fyo.com", estado: "pendiente", recordatorio: false },
+  { email: "mperez@amauta.ag", estado: "pendiente", recordatorio: false },
 ]
 
-const RESPUESTAS_DEMO = [
-  { email: "jmontechiano@fyo.com", calificacion: 5, grupo: "Agro del Sur S.A.", nombre: "Martín", apellido: "Gómez", posicion: "Gerente comercial" },
-  { email: "jmontechiano@fyo.com", calificacion: 5, grupo: "Agro del Sur S.A.", nombre: "Laura", apellido: "Ríos", posicion: "Compras" },
-  { email: "gfurrer@fyo.com", calificacion: 4, grupo: "Cereales Pampa", nombre: "Diego", apellido: "Sosa", posicion: "Director" },
+const RESPUESTAS_DEMO: RespuestaFeedback[] = [
+  {
+    email: "jmontechiano@fyo.com",
+    calificacion: 5,
+    sinClientes: false,
+    comentario: "",
+    createdAt: "",
+    contactos: [
+      { grupoEconomico: "Agro del Sur S.A.", nombre: "Martín", apellido: "Gómez", posicion: "Gerente comercial" },
+      { grupoEconomico: "Agro del Sur S.A.", nombre: "Laura", apellido: "Ríos", posicion: "Compras" },
+    ],
+  },
+  {
+    email: "gfurrer@fyo.com",
+    calificacion: 4,
+    sinClientes: false,
+    comentario: "",
+    createdAt: "",
+    contactos: [{ grupoEconomico: "Cereales Pampa", nombre: "Diego", apellido: "Sosa", posicion: "Director" }],
+  },
 ]
 
 const EMAIL_VALIDO = /^[^\s@]+@(fyo\.com|amauta\.ag)$/i
+
+type Aviso = { ok: boolean; mensaje: string; reconectar?: boolean }
+
+function hoyAR() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(new Date())
+}
+
+type Fila = { email: string; calificacion: number; grupo: string; nombre: string; apellido: string; posicion: string; comentario: string }
+
+function filasDe(respuestas: RespuestaFeedback[]): Fila[] {
+  return respuestas.flatMap((r) => {
+    const base = { email: r.email, calificacion: r.calificacion, comentario: r.comentario }
+    if (r.sinClientes || r.contactos.length === 0) {
+      return [{ ...base, grupo: "Sin clientes", nombre: "", apellido: "", posicion: "" }]
+    }
+    return r.contactos.map((c) => ({
+      ...base,
+      grupo: c.grupoEconomico,
+      nombre: c.nombre,
+      apellido: c.apellido,
+      posicion: c.posicion,
+    }))
+  })
+}
+
+function descargarCsv(nombreEvento: string, filas: Fila[]) {
+  const celda = (v: string | number) => {
+    const s = String(v)
+    // Evita que Excel interprete valores como fórmulas.
+    const seguro = /^[=+\-@]/.test(s) ? `'${s}` : s
+    return `"${seguro.replace(/"/g, '""')}"`
+  }
+  const encabezado = ["Colaborador", "Calificación", "Grupo económico", "Nombre", "Apellido", "Posición", "Comentario"]
+  const lineas = [
+    encabezado.map(celda).join(";"),
+    ...filas.map((f) =>
+      [f.email, f.calificacion, f.grupo, f.nombre, f.apellido, f.posicion, f.comentario].map(celda).join(";"),
+    ),
+  ]
+  const blob = new Blob(["\uFEFF" + lineas.join("\r\n")], { type: "text/csv;charset=utf-8" })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement("a")
+  a.href = url
+  a.download = `feedback-${nombreEvento.toLowerCase().replace(/[^a-z0-9]+/gi, "-")}.csv`
+  a.click()
+  URL.revokeObjectURL(url)
+}
 
 export function PanelMarketingPreview({
   embebido = false,
   evento,
 }: {
   embebido?: boolean
-  evento?: { nombre: string; fechaFin: string }
+  evento?: { id?: number; nombre: string; fechaFin: string }
 }) {
   const ev = evento ?? EVENTO_DEMO
+  const eventoId = embebido ? evento?.id : undefined
   const LIMITE_ORIGINAL = fechaLimiteFeedback(ev.fechaFin)
   const LIMITE_RECORDATORIO = fechaLimiteRecordatorio(LIMITE_ORIGINAL)
-  // Dentro del evento real todavía no hay envíos ni respuestas guardadas: no mostrar ejemplos.
-  const envios: Envio[] = embebido ? [] : ENVIOS_DEMO
-  const respuestas = embebido ? [] : RESPUESTAS_DEMO
+  const reenvioHabilitado = !embebido || hoyAR() > LIMITE_ORIGINAL
+
+  const { data, mutate, isLoading } = useSWR(eventoId ? ["feedback", eventoId] : null, () =>
+    getFeedbackEvento(eventoId as number),
+  )
+  const errorCarga = data && !data.ok ? data.error : null
+  const envios = embebido ? (data?.ok ? data.envios : []) : ENVIOS_DEMO
+  const respuestas = embebido ? (data?.ok ? data.respuestas : []) : RESPUESTAS_DEMO
+  const filas = filasDe(respuestas)
+
   const [borrador, setBorrador] = useState("")
   const [destinatarios, setDestinatarios] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
+  const [aviso, setAviso] = useState<Aviso | null>(null)
+  const [avisoReenvio, setAvisoReenvio] = useState<Aviso | null>(null)
+  const [enviando, startEnvio] = useTransition()
+  const [reenviando, startReenvio] = useTransition()
 
   function agregar(texto: string) {
     const nuevos = texto
@@ -62,6 +144,48 @@ export function PanelMarketingPreview({
         : null,
     )
     setBorrador(invalidos.join(", "))
+  }
+
+  function resumen(enviados: number, omitidos: number, fallidos: string[]) {
+    const partes = [`${enviados} ${enviados === 1 ? "mail enviado" : "mails enviados"}`]
+    if (omitidos) partes.push(`${omitidos} ya habían respondido`)
+    if (fallidos.length) partes.push(`no se pudo enviar a: ${fallidos.join(", ")}`)
+    return partes.join(" · ")
+  }
+
+  function enviar() {
+    if (!eventoId) {
+      setAviso({ ok: true, mensaje: "Esto es una vista previa: el envío funciona dentro de un evento real." })
+      return
+    }
+    setAviso(null)
+    startEnvio(async () => {
+      const res = await enviarFeedback(eventoId, destinatarios)
+      if (res.ok) {
+        setDestinatarios([])
+        setAviso({ ok: res.fallidos.length === 0, mensaje: resumen(res.enviados, res.omitidos, res.fallidos) })
+        mutate()
+      } else {
+        setAviso({ ok: false, mensaje: res.error, reconectar: res.reconectar })
+      }
+    })
+  }
+
+  function reenviar() {
+    if (!eventoId) {
+      setAvisoReenvio({ ok: true, mensaje: "Esto es una vista previa: el reenvío funciona dentro de un evento real." })
+      return
+    }
+    setAvisoReenvio(null)
+    startReenvio(async () => {
+      const res = await reenviarPendientes(eventoId)
+      if (res.ok) {
+        setAvisoReenvio({ ok: res.fallidos.length === 0, mensaje: resumen(res.enviados, 0, res.fallidos) })
+        mutate()
+      } else {
+        setAvisoReenvio({ ok: false, mensaje: res.error, reconectar: res.reconectar })
+      }
+    })
   }
 
   const respondidos = envios.filter((e) => e.estado === "respondido").length
@@ -87,6 +211,12 @@ export function PanelMarketingPreview({
           <h2 className="text-2xl font-semibold">Pestaña “Feedback” del evento</h2>
         )}
       </div>
+
+      {errorCarga && (
+        <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          {errorCarga}
+        </p>
+      )}
 
       <section className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5">
         <div className="flex flex-col gap-1">
@@ -135,11 +265,16 @@ export function PanelMarketingPreview({
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="text-sm text-muted-foreground">{destinatarios.length} destinatarios</span>
-          <Button disabled={!destinatarios.length} className="bg-fyo text-primary-foreground hover:bg-fyo-hover">
+          <Button
+            onClick={enviar}
+            disabled={!destinatarios.length || enviando || Boolean(borrador.trim())}
+            className="bg-fyo text-primary-foreground hover:bg-fyo-hover"
+          >
             <Send data-icon="inline-start" />
-            Enviar formulario
+            {enviando ? "Enviando..." : "Enviar formulario"}
           </Button>
         </div>
+        <AvisoEnvio aviso={aviso} />
         <p className="text-xs text-muted-foreground">
           El link vence 2 días hábiles después del evento (sin contar sábados ni domingos): hasta el{" "}
           <span className="font-medium text-foreground">{formatFechaLarga(LIMITE_ORIGINAL)}</span>.
@@ -169,11 +304,16 @@ export function PanelMarketingPreview({
           <span className="text-sm text-muted-foreground">
             {pendientes.length} pendientes · habilitado desde el {formatFechaLarga(LIMITE_ORIGINAL)}
           </span>
-          <Button variant="outline" disabled={!pendientes.length}>
+          <Button
+            variant="outline"
+            onClick={reenviar}
+            disabled={!pendientes.length || !reenvioHabilitado || reenviando}
+          >
             <RotateCw data-icon="inline-start" />
-            Reenviar a pendientes
+            {reenviando ? "Reenviando..." : "Reenviar a pendientes"}
           </Button>
         </div>
+        <AvisoEnvio aviso={avisoReenvio} />
       </section>
 
       <section className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5">
@@ -181,59 +321,89 @@ export function PanelMarketingPreview({
           <div className="flex flex-col gap-1">
             <h3 className="font-semibold">Respuestas</h3>
             <p className="text-sm text-muted-foreground">
-              {envios.length
-                ? `${respondidos} de ${envios.length} respondieron${embebido ? "" : " (datos de ejemplo)"}`
-                : "Todavía no se envió el formulario."}
+              {isLoading
+                ? "Cargando..."
+                : envios.length
+                  ? `${respondidos} de ${envios.length} respondieron${embebido ? "" : " (datos de ejemplo)"}`
+                  : "Todavía no se envió el formulario."}
             </p>
           </div>
-          <Button variant="outline" disabled={!respuestas.length}>
+          <Button variant="outline" disabled={!filas.length} onClick={() => descargarCsv(ev.nombre, filas)}>
             <Download data-icon="inline-start" />
             Descargar Excel
           </Button>
         </div>
 
-        {respuestas.length > 0 && (
-        <>
-        <ul className="flex flex-wrap gap-2">
-          {envios.map((e) => (
-            <li
-              key={e.email}
-              className={cn(
-                "rounded-md px-2 py-1 text-xs font-medium",
-                e.estado === "respondido" ? "bg-fyo-tint text-fyo-dark" : "bg-muted text-muted-foreground",
-              )}
-            >
-              {e.email} · {e.estado}
-            </li>
-          ))}
-        </ul>
+        {envios.length > 0 && (
+          <ul className="flex flex-wrap gap-2">
+            {envios.map((e) => (
+              <li
+                key={e.email}
+                className={cn(
+                  "rounded-md px-2 py-1 text-xs font-medium",
+                  e.estado === "respondido" ? "bg-fyo-tint text-fyo-dark" : "bg-muted text-muted-foreground",
+                )}
+              >
+                {e.email} · {e.estado}
+                {e.estado === "pendiente" && e.recordatorio ? " · recordado" : ""}
+              </li>
+            ))}
+          </ul>
+        )}
 
-        <div className="overflow-x-auto rounded-lg border border-border">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-muted text-xs text-muted-foreground uppercase">
-              <tr>
-                {["Colaborador", "Calif.", "Grupo económico", "Nombre", "Apellido", "Posición"].map((h) => (
-                  <th key={h} scope="col" className="px-3 py-2 font-semibold whitespace-nowrap">{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {respuestas.map((r, i) => (
-                <tr key={i} className="border-t border-border">
-                  <td className="px-3 py-2 whitespace-nowrap">{r.email}</td>
-                  <td className="px-3 py-2">{r.calificacion}</td>
-                  <td className="px-3 py-2 whitespace-nowrap">{r.grupo}</td>
-                  <td className="px-3 py-2">{r.nombre}</td>
-                  <td className="px-3 py-2">{r.apellido}</td>
-                  <td className="px-3 py-2 whitespace-nowrap">{r.posicion}</td>
+        {filas.length > 0 && (
+          <div className="overflow-x-auto rounded-lg border border-border">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-muted text-xs text-muted-foreground uppercase">
+                <tr>
+                  {["Colaborador", "Calif.", "Grupo económico", "Nombre", "Apellido", "Posición"].map((h) => (
+                    <th key={h} scope="col" className="px-3 py-2 font-semibold whitespace-nowrap">{h}</th>
+                  ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        </>
+              </thead>
+              <tbody>
+                {filas.map((r, i) => (
+                  <tr key={i} className="border-t border-border">
+                    <td className="px-3 py-2 whitespace-nowrap">{r.email}</td>
+                    <td className="px-3 py-2">{r.calificacion}</td>
+                    <td className="px-3 py-2 whitespace-nowrap">{r.grupo}</td>
+                    <td className="px-3 py-2">{r.nombre}</td>
+                    <td className="px-3 py-2">{r.apellido}</td>
+                    <td className="px-3 py-2 whitespace-nowrap">{r.posicion}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
     </div>
+  )
+}
+
+function AvisoEnvio({ aviso }: { aviso: Aviso | null }) {
+  if (!aviso) return null
+  return (
+    <p
+      role="status"
+      className={cn(
+        "rounded-lg px-3 py-2 text-sm",
+        aviso.ok ? "bg-fyo/10 text-fyo" : "bg-destructive/10 text-destructive",
+      )}
+    >
+      {aviso.mensaje}
+      {aviso.reconectar && (
+        <>
+          {" "}
+          <button
+            type="button"
+            onClick={() => iniciarLoginMicrosoft()}
+            className="font-semibold underline underline-offset-2"
+          >
+            Reconectar
+          </button>
+        </>
+      )}
+    </p>
   )
 }

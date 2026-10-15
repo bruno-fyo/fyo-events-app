@@ -520,7 +520,11 @@ function EventoModalContenido({
             <TabsContent value="feedback">
                 <PanelMarketingPreview
                   embebido
-                  evento={{ nombre: evento.nombre, fechaFin: evento.fechaFin || evento.fechaInicio || "" }}
+                  evento={{
+                    id: evento.id,
+                    nombre: evento.nombre,
+                    fechaFin: evento.dias.at(-1)?.fecha || evento.fechaFin || evento.fechaInicio || "",
+                  }}
                 />
             </TabsContent>
           </div>
