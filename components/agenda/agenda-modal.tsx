@@ -1,7 +1,10 @@
 "use client"
 
 import { useMemo, useState, useTransition } from "react"
-import { Download, CalendarRange, Mail, Loader2, Trash2, RotateCcw } from "lucide-react"
+import { Download, CalendarRange, Mail, Loader2, Trash2, RotateCcw, Send, X } from "lucide-react"
+import { Input } from "@/components/ui/input"
+
+const EMAIL_CORPORATIVO = /^[^\s@]+@(fyo\.com|amauta\.ag)$/i
 import { enviarAgendaPorMail } from "@/app/actions/agenda"
 import { iniciarLoginMicrosoft } from "@/lib/auth/login-microsoft"
 import {
@@ -75,15 +78,49 @@ export function AgendaModal({
     setEnvio(null)
   }
 
-  function handleEnviarMail() {
+  const [borrador, setBorrador] = useState("")
+  const [destinatarios, setDestinatarios] = useState<string[]>([])
+  const [errorCasillas, setErrorCasillas] = useState<string | null>(null)
+  const [destinoEnvio, setDestinoEnvio] = useState<"mio" | "otros" | null>(null)
+
+  function agregarCasillas(texto: string) {
+    const nuevos = texto
+      .split(",")
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean)
+    const invalidos = nuevos.filter((e) => !EMAIL_CORPORATIVO.test(e))
+    const validos = nuevos.filter((e) => EMAIL_CORPORATIVO.test(e))
+    setDestinatarios((prev) => Array.from(new Set([...prev, ...validos])))
+    setErrorCasillas(
+      invalidos.length
+        ? `Revisá estas casillas (separalas solo con coma y que sean @fyo.com o @amauta.ag): ${invalidos.join(", ")}`
+        : null,
+    )
+    setBorrador(invalidos.join(", "))
+  }
+
+  function handleEnviarMail(destino: "mio" | "otros") {
     setEnvio(null)
+    setDestinoEnvio(destino)
     startEnvio(async () => {
-      const res = await enviarAgendaPorMail(mes, Array.from(excluidos))
-      setEnvio(
-        res.ok
-          ? { ok: true, mensaje: `Listo, te lo enviamos a ${res.destinatario}.` }
-          : { ok: false, mensaje: res.error, reconectar: res.reconectar },
+      const res = await enviarAgendaPorMail(
+        mes,
+        Array.from(excluidos),
+        destino === "otros" ? destinatarios : [],
       )
+      if (!res.ok) {
+        setEnvio({ ok: false, mensaje: res.error, reconectar: res.reconectar })
+        return
+      }
+      if (destino === "otros") setDestinatarios([])
+      const base =
+        destino === "mio"
+          ? `Listo, te lo enviamos a ${res.enviados[0]}.`
+          : `Listo, se envió a ${res.enviados.length} ${res.enviados.length === 1 ? "casilla" : "casillas"}.`
+      setEnvio({
+        ok: res.fallidos.length === 0,
+        mensaje: res.fallidos.length ? `${base} No se pudo enviar a: ${res.fallidos.join(", ")}` : base,
+      })
     })
   }
 
@@ -221,6 +258,70 @@ export function AgendaModal({
             )}
           </div>
 
+          <div className="flex flex-col gap-2">
+            <label htmlFor="agenda-casillas" className="text-sm font-medium">
+              Enviar a otras casillas <span className="font-normal text-muted-foreground">(opcional)</span>
+            </label>
+            <div className="flex min-h-11 flex-wrap items-center gap-2 rounded-lg border border-input bg-background p-2 focus-within:ring-3 focus-within:ring-ring/50">
+              {destinatarios.map((email) => (
+                <span
+                  key={email}
+                  className="flex items-center gap-1 rounded-md bg-fyo-tint px-2 py-1 text-xs font-medium text-fyo-dark"
+                >
+                  {email}
+                  <button
+                    type="button"
+                    onClick={() => setDestinatarios((prev) => prev.filter((d) => d !== email))}
+                    aria-label={`Quitar ${email}`}
+                    className="rounded hover:text-destructive"
+                  >
+                    <X className="size-3" aria-hidden="true" />
+                  </button>
+                </span>
+              ))}
+              <Input
+                id="agenda-casillas"
+                value={borrador}
+                onChange={(e) => setBorrador(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.nativeEvent.isComposing || e.keyCode === 229) return
+                  if (e.key === "Enter" || e.key === ",") {
+                    e.preventDefault()
+                    agregarCasillas(borrador)
+                  }
+                }}
+                onBlur={() => borrador && agregarCasillas(borrador)}
+                onPaste={(e) => {
+                  e.preventDefault()
+                  agregarCasillas(`${borrador},${e.clipboardData.getData("text")}`)
+                }}
+                placeholder={destinatarios.length ? "" : "nombre@fyo.com, nombre@amauta.ag"}
+                className="h-7 min-w-48 flex-1 border-0 bg-transparent px-1 focus-visible:ring-0"
+              />
+            </div>
+            {errorCasillas && <p className="text-sm text-destructive">{errorCasillas}</p>}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span className="text-sm text-muted-foreground">
+                {destinatarios.length} {destinatarios.length === 1 ? "destinatario" : "destinatarios"}
+              </span>
+              <Button
+                variant="outline"
+                onClick={() => handleEnviarMail("otros")}
+                disabled={
+                  eventosDelMes.length === 0 || enviando || !destinatarios.length || Boolean(borrador.trim())
+                }
+                className="gap-2 rounded-lg border-fyo text-fyo hover:bg-fyo/10"
+              >
+                {enviando && destinoEnvio === "otros" ? (
+                  <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Send className="size-4" aria-hidden="true" />
+                )}
+                {enviando && destinoEnvio === "otros" ? "Enviando…" : "Enviar a estas casillas"}
+              </Button>
+            </div>
+          </div>
+
           {envio && (
             <p
               role="status"
@@ -254,16 +355,16 @@ export function AgendaModal({
             </Button>
             <Button
               variant="outline"
-              onClick={handleEnviarMail}
+              onClick={() => handleEnviarMail("mio")}
               disabled={eventosDelMes.length === 0 || enviando}
               className="gap-2 rounded-lg border-fyo text-fyo hover:bg-fyo/10"
             >
-              {enviando ? (
+              {enviando && destinoEnvio === "mio" ? (
                 <Loader2 className="size-4 animate-spin" aria-hidden="true" />
               ) : (
                 <Mail className="size-4" aria-hidden="true" />
               )}
-              {enviando ? "Enviando…" : "Enviar a mi mail"}
+              {enviando && destinoEnvio === "mio" ? "Enviando…" : "Enviar a mi mail"}
             </Button>
             <Button
               onClick={handleDownload}

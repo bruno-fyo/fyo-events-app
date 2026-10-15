@@ -1,10 +1,17 @@
 import { createClient } from "@/lib/supabase/client"
+import { NEXT_COOKIE, rutaInternaSegura } from "@/lib/auth/next-path"
 
 // Mail.Send (delegado) permite enviar mails desde la cuenta del propio usuario
 // vía Microsoft Graph con el token que Azure entrega al iniciar sesión.
 const SCOPES = "email openid profile offline_access Mail.Send"
 
-export async function iniciarLoginMicrosoft(opts: { elegirCuenta?: boolean } = {}) {
+export async function iniciarLoginMicrosoft(opts: { elegirCuenta?: boolean; next?: string | null } = {}) {
+  // Guardamos a dónde volver en una cookie: el redirectTo de preview pasa por
+  // el proxy de v0 y no conserva query params propios.
+  const next = rutaInternaSegura(opts.next)
+  if (next) {
+    document.cookie = `${NEXT_COOKIE}=${encodeURIComponent(next)}; path=/; max-age=600; samesite=lax; secure`
+  }
   const supabase = createClient()
   return supabase.auth.signInWithOAuth({
     provider: "azure",

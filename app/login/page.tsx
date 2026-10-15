@@ -24,7 +24,8 @@ export default function LoginPage() {
     setError(null)
     setLoading(true)
     try {
-      const { error } = await iniciarLoginMicrosoft({ elegirCuenta: true })
+      const next = new URLSearchParams(window.location.search).get("next")
+      const { error } = await iniciarLoginMicrosoft({ elegirCuenta: true, next })
       if (error) {
         setError(
           "No pudimos iniciar sesión. Probá de nuevo o contactá a sistemas.",

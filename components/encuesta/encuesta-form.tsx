@@ -51,6 +51,7 @@ export function EncuestaForm({ eventoNombre, usuarioNombre, token }: Props) {
   const [calificacion, setCalificacion] = useState<number | null>(null)
   const [sinClientes, setSinClientes] = useState(false)
   const [contactos, setContactos] = useState<Contacto[]>(() => [nuevoContacto()])
+  const [negocio, setNegocio] = useState("")
   const [comentario, setComentario] = useState("")
   const [intentoEnviar, setIntentoEnviar] = useState(false)
   const [enviado, setEnviado] = useState(false)
@@ -91,6 +92,7 @@ export function EncuestaForm({ eventoNombre, usuarioNombre, token }: Props) {
               apellido,
               posicion,
             })),
+        negocio,
         comentario,
       })
       if (res.ok) setEnviado(true)
@@ -271,7 +273,21 @@ export function EncuestaForm({ eventoNombre, usuarioNombre, token }: Props) {
 
             <fieldset className="flex flex-col gap-3">
               <legend className="mb-3 text-base font-medium">
-                {"3. ¿Algún comentario y/o sugerencia que quieras dejarnos?"}
+                {"3. ¿Realizaste algún negocio en el marco del evento?"}{" "}
+                <span className="text-sm font-normal text-muted-foreground">(opcional)</span>
+              </legend>
+              <Textarea
+                value={negocio}
+                onChange={(e) => setNegocio(e.target.value)}
+                placeholder="Contanos qué negocio cerraste o quedó encaminado"
+                aria-label="Negocios realizados en el marco del evento (opcional)"
+                className="min-h-28 bg-background"
+              />
+            </fieldset>
+
+            <fieldset className="flex flex-col gap-3">
+              <legend className="mb-3 text-base font-medium">
+                {"4. ¿Algún comentario y/o sugerencia que quieras dejarnos?"}
               </legend>
               <Textarea
                 value={comentario}

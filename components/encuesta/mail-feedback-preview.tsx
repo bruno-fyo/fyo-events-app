@@ -7,6 +7,7 @@ import {
   buildEncuestaMailHtml,
   fechaLimiteFeedback,
   fechaLimiteRecordatorio,
+  sumarDiasHabiles,
   type TipoMailFeedback,
 } from "@/lib/encuesta-mail-html"
 
@@ -14,12 +15,12 @@ const EJEMPLO = {
   eventoNombre: "Expoagro 2026",
   fechaEvento: "10 al 13 de Marzo de 2026",
   lugar: "San Nicolás, Buenos Aires",
-  fechaFin: "2026-03-13",
+  fechaEnvio: "2026-03-16",
   link: "https://eventos.fyo.com/encuesta/ejemplo",
 }
 
-const LIMITE_ORIGINAL = fechaLimiteFeedback(EJEMPLO.fechaFin)
-const LIMITE_RECORDATORIO = fechaLimiteRecordatorio(LIMITE_ORIGINAL)
+const LIMITE_ORIGINAL = fechaLimiteFeedback(EJEMPLO.fechaEnvio)
+const LIMITE_RECORDATORIO = fechaLimiteRecordatorio(sumarDiasHabiles(LIMITE_ORIGINAL, 1))
 
 const MARCAS: { id: MarcaAgenda; label: string }[] = [
   { id: "fyo", label: "fyo" },

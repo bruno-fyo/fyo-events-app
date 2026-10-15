@@ -9,18 +9,36 @@ import { cookies } from "next/headers"
 import { enviarMailHtml, GraphAuthError, GRAPH_TOKEN_COOKIE } from "@/lib/email/graph"
 
 type Resultado =
-  | { ok: true; destinatario: string }
+  | { ok: true; enviados: string[]; fallidos: string[] }
   | { ok: false; error: string; reconectar?: boolean }
 
 const MENSAJE_RECONECTAR =
   "Para enviar el mail necesitamos reconectar tu cuenta de Microsoft."
 
-// El HTML se arma en el servidor con los eventos de la base; el cliente solo
-// elige el mes y el destinatario es siempre el email de la sesión.
+const EMAIL_CORPORATIVO = /^[^\s@]+@(fyo\.com|amauta\.ag)$/i
+const MAX_DESTINATARIOS = 50
+
+// El HTML se arma en el servidor con los eventos de la base. Sin destinatarios
+// se envía al email de la sesión; con destinatarios, solo a casillas corporativas.
 export async function enviarAgendaPorMail(
   mes: string,
   excluidos: string[] = [],
+  destinatarios: string[] = [],
 ): Promise<Resultado> {
+  const lista = Array.from(
+    new Set(
+      (Array.isArray(destinatarios) ? destinatarios : [])
+        .map((d) => String(d).trim().toLowerCase())
+        .filter(Boolean),
+    ),
+  )
+  if (lista.length > MAX_DESTINATARIOS) {
+    return { ok: false, error: `Podés enviar a ${MAX_DESTINATARIOS} casillas como máximo por vez.` }
+  }
+  const invalidos = lista.filter((d) => !EMAIL_CORPORATIVO.test(d))
+  if (invalidos.length) {
+    return { ok: false, error: `Solo casillas @fyo.com o @amauta.ag. Revisá: ${invalidos.join(", ")}` }
+  }
   const idsExcluidos = new Set(
     (Array.isArray(excluidos) ? excluidos : []).slice(0, 500).map((id) => String(id)),
   )
@@ -49,19 +67,26 @@ export async function enviarAgendaPorMail(
   const anio = mes.slice(0, 4)
   const html = buildAgendaHtml(mesNombre, anio, eventos, marca)
 
-  try {
-    await enviarMailHtml({
-      token,
-      to: sesion.usuario.email,
-      subject: `Agenda de eventos ${mesNombre} ${anio} · ${marca === "amauta" ? "Amauta" : "fyo"}`,
-      html,
-    })
-    return { ok: true, destinatario: sesion.usuario.email }
-  } catch (err) {
-    if (err instanceof GraphAuthError) {
-      return { ok: false, error: MENSAJE_RECONECTAR, reconectar: true }
+  const subject = `Agenda de eventos ${mesNombre} ${anio} · ${marca === "amauta" ? "Amauta" : "fyo"}`
+  const destinos = lista.length ? lista : [sesion.usuario.email]
+  const enviados: string[] = []
+  const fallidos: string[] = []
+
+  for (const to of destinos) {
+    try {
+      await enviarMailHtml({ token, to, subject, html })
+      enviados.push(to)
+    } catch (err) {
+      if (err instanceof GraphAuthError) {
+        return { ok: false, error: MENSAJE_RECONECTAR, reconectar: true }
+      }
+      console.error("[agenda] envío fallido:", err instanceof Error ? err.message : "desconocido")
+      fallidos.push(to)
     }
-    console.error("[agenda] envío fallido:", err instanceof Error ? err.message : "desconocido")
+  }
+
+  if (!enviados.length) {
     return { ok: false, error: "No se pudo enviar el mail. Probá de nuevo en un rato." }
   }
+  return { ok: true, enviados, fallidos }
 }
