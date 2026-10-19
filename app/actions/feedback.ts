@@ -393,7 +393,7 @@ export async function prepararSubidas(
     const { data, error } = await supabaseAdmin.storage.from(BUCKET_MEDIA).createSignedUploadUrl(ruta)
     if (error || !data) {
       console.error("[feedback] no se pudo preparar la subida:", error?.message)
-      return { ok: false, error: "No se pudieron subir los archivos. Falta correr el script 012_feedback_media.sql." }
+      return { ok: false, error: "No se pudieron subir los archivos. Falta correr el script 011_feedback_negocio_y_media.sql." }
     }
     subidas.push({ ruta: data.path, token: data.token })
   }

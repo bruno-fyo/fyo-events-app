@@ -409,9 +409,18 @@ export function PanelMarketingPreview({
             <table className="w-full text-left text-sm">
               <thead className="bg-muted text-xs text-muted-foreground uppercase">
                 <tr>
-                  {["Colaborador", "Calif.", "Grupo económico", "Nombre", "Apellido", "Posición", "Negocio", "Fotos y videos"].map((h) => (
+                  {["Colaborador", "Calif.", "Grupo económico", "Nombre", "Apellido", "Posición", "Negocio"].map((h) => (
                     <th key={h} scope="col" className="px-3 py-2 font-semibold whitespace-nowrap">{h}</th>
                   ))}
+                  <th scope="col" className="px-3 py-2 font-semibold whitespace-nowrap">
+                    <div className="flex items-center gap-2">
+                      <span>Fotos y videos</span>
+                      <DescargarTodo
+                        archivos={filas.flatMap((r) => r.archivos)}
+                        nombreZip={`fotos-videos-${ev.nombre}`}
+                      />
+                    </div>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -455,6 +464,77 @@ export function PanelMarketingPreview({
         )}
       </section>
     </div>
+  )
+}
+
+function nombreUnico(nombre: string, usados: Set<string>) {
+  let candidato = nombre
+  let n = 1
+  while (usados.has(candidato)) {
+    const punto = nombre.lastIndexOf(".")
+    candidato = punto > 0 ? `${nombre.slice(0, punto)} (${n})${nombre.slice(punto)}` : `${nombre} (${n})`
+    n++
+  }
+  usados.add(candidato)
+  return candidato
+}
+
+function DescargarTodo({ archivos, nombreZip }: { archivos: ArchivoFeedback[]; nombreZip: string }) {
+  const [estado, setEstado] = useState<{ hechos: number; error: string | null } | null>(null)
+  const descargando = estado !== null && estado.error === null
+
+  async function descargar() {
+    setEstado({ hechos: 0, error: null })
+    try {
+      const { zipSync } = await import("fflate")
+      const contenido: Record<string, Uint8Array> = {}
+      const usados = new Set<string>()
+      let hechos = 0
+      for (const a of archivos) {
+        const res = await fetch(a.url)
+        if (!res.ok) throw new Error(`No se pudo bajar ${a.nombre}`)
+        contenido[nombreUnico(a.nombre, usados)] = new Uint8Array(await res.arrayBuffer())
+        hechos++
+        setEstado({ hechos, error: null })
+      }
+      // Fotos y videos ya vienen comprimidos: se guardan sin recomprimir para que sea rápido.
+      const zip = zipSync(contenido, { level: 0 })
+      const url = URL.createObjectURL(new Blob([zip], { type: "application/zip" }))
+      const link = document.createElement("a")
+      link.href = url
+      link.download = `${nombreZip.toLowerCase().replace(/[^a-z0-9]+/gi, "-")}.zip`
+      link.click()
+      URL.revokeObjectURL(url)
+      setEstado(null)
+    } catch (e) {
+      setEstado({
+        hechos: 0,
+        error: e instanceof Error ? `${e.message}. Cerrá y volvé a abrir el panel.` : "No se pudo descargar.",
+      })
+    }
+  }
+
+  if (!archivos.length) return null
+
+  return (
+    <span className="flex items-center gap-2 normal-case">
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        className="h-7 gap-1 px-2 text-xs"
+        disabled={descargando}
+        onClick={descargar}
+      >
+        <Download className="size-3.5" aria-hidden="true" />
+        {descargando ? `Descargando ${estado?.hechos ?? 0}/${archivos.length}…` : `Descargar todo (${archivos.length})`}
+      </Button>
+      {estado?.error && (
+        <span role="alert" className="font-normal text-destructive">
+          {estado.error}
+        </span>
+      )}
+    </span>
   )
 }
 

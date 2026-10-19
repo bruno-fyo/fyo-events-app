@@ -1,5 +1,10 @@
--- Campo opcional de fotos y videos en la encuesta de feedback.
+-- Cambios pendientes de la encuesta de feedback:
+--   1. Pregunta opcional "¿Realizaste algún negocio en el marco del evento?"
+--   2. Campo opcional de fotos y videos + bucket privado donde se guardan.
 -- Idempotente: se puede correr más de una vez sin romper nada.
+
+alter table public.feedback_respuestas
+  add column if not exists negocio text not null default '';
 
 alter table public.feedback_respuestas
   add column if not exists archivos jsonb not null default '[]'::jsonb;
