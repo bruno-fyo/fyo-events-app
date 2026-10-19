@@ -646,7 +646,7 @@ export function EventoFormDialog({
               />
             </div>
             <div className={vistaEf === "amauta" ? "flex flex-col gap-2" : "hidden"}>
-              <Label htmlFor="provincia">Provincia</Label>
+              <Label htmlFor="provincia">Provincia / país</Label>
               <select
                 id="provincia"
                 name="provincia"

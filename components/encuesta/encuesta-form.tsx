@@ -1,9 +1,10 @@
 "use client"
 
 import { useState, useTransition } from "react"
-import { responderFeedback } from "@/app/actions/feedback"
+import { prepararSubidas, responderFeedback } from "@/app/actions/feedback"
+import { createClient } from "@/lib/supabase/client"
 import Image from "next/image"
-import { CheckCircle2, Plus, Trash2 } from "lucide-react"
+import { CheckCircle2, ImagePlus, Plus, Trash2, Video, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -38,15 +39,71 @@ const contactoCompleto = (c: Contacto) =>
 const contactoVacio = (c: Contacto) =>
   COLUMNAS.every(({ key }) => c[key].trim().length === 0)
 
+const BUCKET_MEDIA = "feedback-media"
+const MAX_ARCHIVOS = 10
+const MAX_BYTES_ARCHIVO = 50 * 1024 * 1024
+
+export const FONDO_FORMS = {
+  fyo: "bg-[url('/images/fondo-forms.png')] bg-right-top",
+  amauta: "bg-[url('/images/fondo-forms-amauta.png')] bg-left-bottom",
+} as const
+
+function formatTamano(bytes: number) {
+  return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.ceil(bytes / 1024)} KB`
+}
+
 type Props = {
   eventoNombre: string
   usuarioNombre: string
   // Sin token es la vista de preview: no guarda nada.
   token?: string
+  marca?: "fyo" | "amauta"
 }
 
-export function EncuestaForm({ eventoNombre, usuarioNombre, token }: Props) {
+export function EncuestaForm({ eventoNombre, usuarioNombre, token, marca = "fyo" }: Props) {
   const [pending, startTransition] = useTransition()
+  const [archivos, setArchivos] = useState<File[]>([])
+  const [errorArchivos, setErrorArchivos] = useState<string | null>(null)
+  const [progreso, setProgreso] = useState<string | null>(null)
+
+  function agregarArchivos(lista: FileList | null) {
+    if (!lista) return
+    const nuevos = Array.from(lista)
+    const invalido = nuevos.find((f) => !/^(image|video)\//.test(f.type))
+    const pesado = nuevos.find((f) => f.size > MAX_BYTES_ARCHIVO)
+    const validos = nuevos.filter((f) => /^(image|video)\//.test(f.type) && f.size <= MAX_BYTES_ARCHIVO)
+    const total = [...archivos, ...validos]
+    setArchivos(total.slice(0, MAX_ARCHIVOS))
+    setErrorArchivos(
+      invalido
+        ? `"${invalido.name}" no es una foto ni un video.`
+        : pesado
+          ? `"${pesado.name}" supera los 50 MB.`
+          : total.length > MAX_ARCHIVOS
+            ? `Podés subir hasta ${MAX_ARCHIVOS} archivos.`
+            : null,
+    )
+  }
+
+  async function subirArchivos(tk: string): Promise<{ ok: true; rutas: string[] } | { ok: false; error: string }> {
+    if (archivos.length === 0) return { ok: true, rutas: [] }
+    const prep = await prepararSubidas(
+      tk,
+      archivos.map((f) => ({ nombre: f.name, tipo: f.type, tamano: f.size })),
+    )
+    if (!prep.ok) return prep
+    const storage = createClient().storage.from(BUCKET_MEDIA)
+    const rutas: string[] = []
+    for (const [i, s] of prep.subidas.entries()) {
+      setProgreso(`Subiendo archivos (${i + 1}/${prep.subidas.length})...`)
+      const { error } = await storage.uploadToSignedUrl(s.ruta, s.token, archivos[i], {
+        contentType: archivos[i].type,
+      })
+      if (error) return { ok: false, error: `No se pudo subir "${archivos[i].name}". Probá de nuevo.` }
+      rutas.push(s.ruta)
+    }
+    return { ok: true, rutas }
+  }
   const [errorEnvio, setErrorEnvio] = useState<string | null>(null)
   const [calificacion, setCalificacion] = useState<number | null>(null)
   const [sinClientes, setSinClientes] = useState(false)
@@ -81,7 +138,14 @@ export function EncuestaForm({ eventoNombre, usuarioNombre, token }: Props) {
     }
     setErrorEnvio(null)
     startTransition(async () => {
+      const subida = await subirArchivos(token)
+      setProgreso(null)
+      if (!subida.ok) {
+        setErrorEnvio(subida.error)
+        return
+      }
       const res = await responderFeedback(token, {
+        archivos: subida.rutas,
         calificacion,
         sinClientes,
         contactos: sinClientes
@@ -101,17 +165,24 @@ export function EncuestaForm({ eventoNombre, usuarioNombre, token }: Props) {
   }
 
   return (
-    <div className="relative min-h-dvh overflow-hidden bg-fyo-dark bg-[url('/images/fondo-forms.png')] bg-cover bg-fixed bg-right-top px-4 py-10 md:py-16 lg:pt-36">
+    <div
+      className={cn(
+        "relative min-h-dvh overflow-hidden bg-fyo-dark bg-cover bg-fixed px-4 py-10 md:py-16 lg:pt-36",
+        FONDO_FORMS[marca],
+      )}
+    >
 
       <main className="relative mx-auto flex w-full max-w-3xl flex-col rounded-2xl bg-card text-card-foreground shadow-2xl">
         <header className="flex flex-col gap-3 border-b border-border px-6 py-8 md:px-10">
-          <Image
-            src="/images/logo-fyo.png"
-            alt="fyo"
-            width={96}
-            height={40}
-            className="h-auto w-20 lg:hidden"
-          />
+          {marca === "fyo" && (
+            <Image
+              src="/images/logo-fyo.png"
+              alt="fyo"
+              width={96}
+              height={40}
+              className="h-auto w-20 lg:hidden"
+            />
+          )}
           <p className="text-xs font-semibold tracking-wide text-fyo uppercase">Feedback colaboradores</p>
           <h1 className="text-2xl font-semibold text-balance md:text-3xl">{eventoNombre}</h1>
           <p className="text-sm leading-relaxed text-muted-foreground">
@@ -287,15 +358,76 @@ export function EncuestaForm({ eventoNombre, usuarioNombre, token }: Props) {
 
             <fieldset className="flex flex-col gap-3">
               <legend className="mb-3 text-base font-medium">
-                {"4. ¿Algún comentario y/o sugerencia que quieras dejarnos?"}
+                {"4. ¿Algún comentario y/o sugerencia que quieras dejarnos de nuestra participación como sponsors?"}
               </legend>
               <Textarea
                 value={comentario}
                 onChange={(e) => setComentario(e.target.value)}
                 placeholder="Escribí tu respuesta"
-                aria-label="Comentarios y sugerencias"
+                aria-label="Comentarios y sugerencias sobre nuestra participación como sponsors"
                 className="min-h-28 bg-background"
               />
+            </fieldset>
+
+            <fieldset className="flex flex-col gap-3">
+              <legend className="mb-1 text-base font-medium">
+                {"5. ¿Querés compartirnos fotos o videos del evento?"}{" "}
+                <span className="text-sm font-normal text-muted-foreground">(opcional)</span>
+              </legend>
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                Hasta {MAX_ARCHIVOS} archivos de 50 MB como máximo cada uno.
+              </p>
+              <label
+                className={cn(
+                  "flex cursor-pointer flex-col items-center gap-2 rounded-lg border border-dashed border-border bg-background px-4 py-6 text-center text-sm transition-colors hover:border-fyo hover:bg-fyo-tint focus-within:ring-3 focus-within:ring-ring/50",
+                  archivos.length >= MAX_ARCHIVOS && "pointer-events-none opacity-50",
+                )}
+              >
+                <ImagePlus className="size-6 text-fyo" aria-hidden="true" />
+                <span className="font-medium">Elegí fotos o videos</span>
+                <span className="text-xs text-muted-foreground">JPG, PNG, HEIC, MP4, MOV…</span>
+                <input
+                  type="file"
+                  accept="image/*,video/*"
+                  multiple
+                  disabled={archivos.length >= MAX_ARCHIVOS || pending}
+                  onChange={(e) => {
+                    agregarArchivos(e.target.files)
+                    e.target.value = ""
+                  }}
+                  className="sr-only"
+                />
+              </label>
+              {archivos.length > 0 && (
+                <ul className="flex flex-col gap-2">
+                  {archivos.map((f, i) => (
+                    <li
+                      key={`${f.name}-${f.size}-${i}`}
+                      className="flex items-center gap-3 rounded-md border border-border px-3 py-2 text-sm"
+                    >
+                      {f.type.startsWith("video/") ? (
+                        <Video className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                      ) : (
+                        <ImagePlus className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                      )}
+                      <span className="min-w-0 flex-1 truncate">{f.name}</span>
+                      <span className="text-xs text-muted-foreground">{formatTamano(f.size)}</span>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        disabled={pending}
+                        onClick={() => setArchivos((prev) => prev.filter((_, j) => j !== i))}
+                        className="size-7 text-muted-foreground hover:text-destructive"
+                        aria-label={`Quitar ${f.name}`}
+                      >
+                        <X />
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {errorArchivos && <p className="text-sm text-destructive">{errorArchivos}</p>}
             </fieldset>
 
             {errorEnvio && (
@@ -308,7 +440,7 @@ export function EncuestaForm({ eventoNombre, usuarioNombre, token }: Props) {
               disabled={pending}
               className="h-11 self-start bg-fyo px-8 text-primary-foreground hover:bg-fyo-hover"
             >
-              {pending ? "Enviando..." : "Enviar"}
+              {pending ? (progreso ?? "Enviando...") : "Enviar"}
             </Button>
           </form>
         )}

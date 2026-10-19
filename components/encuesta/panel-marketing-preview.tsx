@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react"
 import useSWR from "swr"
-import { Download, Lock, RotateCw, Send, X } from "lucide-react"
+import { Download, ImageIcon, Lock, RotateCw, Send, Video, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
@@ -10,6 +10,7 @@ import {
   getFeedbackEvento,
   reenviarPendientes,
   type EnvioFeedback,
+  type ArchivoFeedback,
   type RespuestaFeedback,
 } from "@/app/actions/feedback"
 import { iniciarLoginMicrosoft } from "@/lib/auth/login-microsoft"
@@ -38,6 +39,7 @@ const RESPUESTAS_DEMO: RespuestaFeedback[] = [
     sinClientes: false,
     negocio: "Cerramos una cobertura de soja con Agro del Sur.",
     comentario: "",
+    archivos: [],
     createdAt: "",
     contactos: [
       { grupoEconomico: "Agro del Sur S.A.", nombre: "Martín", apellido: "Gómez", posicion: "Gerente comercial" },
@@ -50,6 +52,7 @@ const RESPUESTAS_DEMO: RespuestaFeedback[] = [
     sinClientes: false,
     negocio: "",
     comentario: "",
+    archivos: [],
     createdAt: "",
     contactos: [{ grupoEconomico: "Cereales Pampa", nombre: "Diego", apellido: "Sosa", posicion: "Director" }],
   },
@@ -68,11 +71,18 @@ type Fila = {
   posicion: string
   negocio: string
   comentario: string
+  archivos: ArchivoFeedback[]
 }
 
 function filasDe(respuestas: RespuestaFeedback[]): Fila[] {
   return respuestas.flatMap((r) => {
-    const base = { email: r.email, calificacion: r.calificacion, negocio: r.negocio, comentario: r.comentario }
+    const base = {
+      email: r.email,
+      calificacion: r.calificacion,
+      negocio: r.negocio,
+      comentario: r.comentario,
+      archivos: r.archivos ?? [],
+    }
     if (r.sinClientes || r.contactos.length === 0) {
       return [{ ...base, grupo: "Sin clientes", nombre: "", apellido: "", posicion: "" }]
     }
@@ -102,11 +112,22 @@ function descargarCsv(nombreEvento: string, filas: Fila[]) {
     "Posición",
     "Negocio realizado",
     "Comentario",
+    "Fotos y videos",
   ]
   const lineas = [
     encabezado.map(celda).join(";"),
     ...filas.map((f) =>
-      [f.email, f.calificacion, f.grupo, f.nombre, f.apellido, f.posicion, f.negocio, f.comentario]
+      [
+        f.email,
+        f.calificacion,
+        f.grupo,
+        f.nombre,
+        f.apellido,
+        f.posicion,
+        f.negocio,
+        f.comentario,
+        f.archivos.map((a) => a.nombre).join(", "),
+      ]
         .map(celda)
         .join(";"),
     ),
@@ -388,7 +409,7 @@ export function PanelMarketingPreview({
             <table className="w-full text-left text-sm">
               <thead className="bg-muted text-xs text-muted-foreground uppercase">
                 <tr>
-                  {["Colaborador", "Calif.", "Grupo económico", "Nombre", "Apellido", "Posición", "Negocio"].map((h) => (
+                  {["Colaborador", "Calif.", "Grupo económico", "Nombre", "Apellido", "Posición", "Negocio", "Fotos y videos"].map((h) => (
                     <th key={h} scope="col" className="px-3 py-2 font-semibold whitespace-nowrap">{h}</th>
                   ))}
                 </tr>
@@ -403,6 +424,29 @@ export function PanelMarketingPreview({
                     <td className="px-3 py-2">{r.apellido}</td>
                     <td className="px-3 py-2 whitespace-nowrap">{r.posicion}</td>
                     <td className="min-w-48 px-3 py-2">{r.negocio}</td>
+                    <td className="px-3 py-2">
+                      {r.archivos.length > 0 && (
+                        <ul className="flex flex-col gap-1">
+                          {r.archivos.map((a) => (
+                            <li key={a.url}>
+                              <a
+                                href={a.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex max-w-48 items-center gap-1 text-fyo underline-offset-2 hover:underline"
+                              >
+                                {a.video ? (
+                                  <Video className="size-3.5 shrink-0" aria-hidden="true" />
+                                ) : (
+                                  <ImageIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                                )}
+                                <span className="truncate">{a.nombre}</span>
+                              </a>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
