@@ -19,6 +19,10 @@ import {
 const T_ENVIOS = "feedback_envios"
 const T_RESPUESTAS = "feedback_respuestas"
 const MAX_DESTINATARIOS = 300
+const BUCKET_MEDIA = "feedback-media"
+// Mismos límites que valida el formulario (components/encuesta/encuesta-form.tsx).
+const MAX_ARCHIVOS = 10
+const MAX_BYTES_ARCHIVO = 50 * 1024 * 1024
 const MENSAJE_RECONECTAR = "Para enviar el mail necesitamos reconectar tu cuenta de Microsoft."
 const MENSAJE_SCRIPT = "Falta correr el script 010_feedback.sql en la base."
 
@@ -41,7 +45,17 @@ function venceEnvio(e: FechasEnvio): string {
 
 function esColumnaFaltante(error: { code?: string; message?: string } | null): boolean {
   if (!error) return false
-  return error.code === "42703" || error.code === "PGRST204" || /column .* does not exist|negocio/i.test(error.message ?? "")
+  return (
+    error.code === "42703" ||
+    error.code === "PGRST204" ||
+    /column .* does not exist|negocio|archivos/i.test(error.message ?? "")
+  )
+}
+
+export type ArchivoFeedback = { nombre: string; url: string; video: boolean }
+
+function nombreDeRuta(ruta: string): string {
+  return ruta.split("/").pop()?.replace(/^[0-9a-f-]{36}-/, "") ?? ruta
 }
 
 export type ContactoFeedback = {
@@ -58,6 +72,7 @@ export type RespuestaFeedback = {
   contactos: ContactoFeedback[]
   negocio: string
   comentario: string
+  archivos: ArchivoFeedback[]
   createdAt: string
 }
 
@@ -120,18 +135,19 @@ export async function getFeedbackEvento(eventoId: number): Promise<
   const cargarRespuestas = (columnas: string) =>
     ctx.db.from(T_RESPUESTAS).select(columnas).eq("evento_id", id).order("created_at")
 
-  const [envios, respuestasConNegocio] = await Promise.all([
+  const BASE = "email,calificacion,sin_clientes,contactos,comentario,created_at"
+  const [envios, primerIntento] = await Promise.all([
     ctx.db
       .from(T_ENVIOS)
       .select("email,enviado_at,recordatorio_at,respondido_at")
       .eq("evento_id", id)
       .order("email"),
-    cargarRespuestas("email,calificacion,sin_clientes,contactos,negocio,comentario,created_at"),
+    cargarRespuestas(`${BASE},negocio,archivos`),
   ])
-  // Si todavía no se corrió el script 011, la columna negocio no existe: se lee sin ella.
-  const respuestas = esColumnaFaltante(respuestasConNegocio.error)
-    ? await cargarRespuestas("email,calificacion,sin_clientes,contactos,comentario,created_at")
-    : respuestasConNegocio
+  // Si faltan columnas de scripts posteriores (negocio / archivos), se lee con lo que haya.
+  let respuestas = primerIntento
+  if (esColumnaFaltante(respuestas.error)) respuestas = await cargarRespuestas(`${BASE},negocio`)
+  if (esColumnaFaltante(respuestas.error)) respuestas = await cargarRespuestas(BASE)
   if (esFaltaTabla(envios.error) || esFaltaTabla(respuestas.error)) return { ok: false, error: MENSAJE_SCRIPT }
   if (envios.error || respuestas.error) return { ok: false, error: "No se pudo cargar el feedback." }
 
@@ -141,8 +157,19 @@ export async function getFeedbackEvento(eventoId: number): Promise<
     sin_clientes: boolean
     contactos: unknown
     negocio?: string | null
+    archivos?: unknown
     comentario: string | null
     created_at: string
+  }
+
+  const filas = (respuestas.data ?? []) as unknown as FilaRespuesta[]
+  const rutasDe = (r: FilaRespuesta) =>
+    Array.isArray(r.archivos) ? (r.archivos as unknown[]).filter((a): a is string => typeof a === "string") : []
+  const todasLasRutas = filas.flatMap(rutasDe)
+  const urls = new Map<string, string>()
+  if (todasLasRutas.length) {
+    const { data } = await ctx.db.storage.from(BUCKET_MEDIA).createSignedUrls(todasLasRutas, 60 * 60 * 24)
+    for (const s of data ?? []) if (s.path && s.signedUrl) urls.set(s.path, s.signedUrl)
   }
 
   return {
@@ -153,13 +180,20 @@ export async function getFeedbackEvento(eventoId: number): Promise<
       recordatorio: Boolean(e.recordatorio_at),
       vence: venceEnvio(e),
     })),
-    respuestas: ((respuestas.data ?? []) as unknown as FilaRespuesta[]).map((r) => ({
+    respuestas: filas.map((r) => ({
       email: r.email,
       calificacion: r.calificacion,
       sinClientes: r.sin_clientes,
       contactos: Array.isArray(r.contactos) ? (r.contactos as ContactoFeedback[]) : [],
       negocio: r.negocio ?? "",
       comentario: r.comentario ?? "",
+      archivos: rutasDe(r)
+        .filter((ruta) => urls.has(ruta))
+        .map((ruta) => ({
+          nombre: nombreDeRuta(ruta),
+          url: urls.get(ruta)!,
+          video: /\.(mp4|mov|m4v|webm|avi|3gp)$/i.test(ruta),
+        })),
       createdAt: r.created_at,
     })),
   }
@@ -329,6 +363,43 @@ function limpiar(v: unknown, max = 200): string {
   return typeof v === "string" ? v.trim().slice(0, max) : ""
 }
 
+const TIPOS_MEDIA = /^(image|video)\//
+
+// Devuelve URLs firmadas para que el navegador suba cada foto/video directo al bucket,
+// sin pasar el archivo por el servidor (los videos superan el límite de las Server Actions).
+export async function prepararSubidas(
+  token: string,
+  archivos: { nombre: string; tipo: string; tamano: number }[],
+): Promise<{ ok: true; subidas: { ruta: string; token: string }[] } | { ok: false; error: string }> {
+  const estado = await getEstadoLink(token)
+  if (estado.estado !== "ok" || !supabaseAdmin) return { ok: false, error: "El link no es válido." }
+  const lista = Array.isArray(archivos) ? archivos : []
+  if (lista.length === 0) return { ok: true, subidas: [] }
+  if (lista.length > MAX_ARCHIVOS) return { ok: false, error: `Podés subir hasta ${MAX_ARCHIVOS} archivos.` }
+  if (lista.some((a) => !TIPOS_MEDIA.test(String(a?.tipo)) || !(Number(a?.tamano) > 0))) {
+    return { ok: false, error: "Solo se aceptan fotos y videos." }
+  }
+  if (lista.some((a) => Number(a.tamano) > MAX_BYTES_ARCHIVO)) {
+    return { ok: false, error: "Cada archivo puede pesar hasta 50 MB." }
+  }
+
+  const { data: envio } = await supabaseAdmin.from(T_ENVIOS).select("id").eq("token", token).maybeSingle()
+  if (!envio) return { ok: false, error: "El link no es válido." }
+
+  const subidas: { ruta: string; token: string }[] = []
+  for (const a of lista) {
+    const limpio = String(a.nombre).normalize("NFD").replace(/[^\w.-]+/g, "_").slice(-80) || "archivo"
+    const ruta = `${envio.id}/${crypto.randomUUID()}-${limpio}`
+    const { data, error } = await supabaseAdmin.storage.from(BUCKET_MEDIA).createSignedUploadUrl(ruta)
+    if (error || !data) {
+      console.error("[feedback] no se pudo preparar la subida:", error?.message)
+      return { ok: false, error: "No se pudieron subir los archivos. Falta correr el script 011_feedback_negocio_y_media.sql." }
+    }
+    subidas.push({ ruta: data.path, token: data.token })
+  }
+  return { ok: true, subidas }
+}
+
 export async function responderFeedback(
   token: string,
   datos: {
@@ -337,6 +408,7 @@ export async function responderFeedback(
     contactos: ContactoFeedback[]
     negocio?: string
     comentario: string
+    archivos?: string[]
   },
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const estado = await getEstadoLink(token)
@@ -371,21 +443,32 @@ export async function responderFeedback(
     .maybeSingle()
   if (marcado.error || !marcado.data) return { ok: false, error: "Este link ya fue respondido." }
 
+  const envioId = marcado.data.id
   const negocio = limpiar(datos?.negocio, 2000)
   const comentario = limpiar(datos?.comentario, 2000)
   const fila = {
-    envio_id: marcado.data.id,
+    envio_id: envioId,
     evento_id: marcado.data.evento_id,
     email: marcado.data.email,
     calificacion,
     sin_clientes: sinClientes,
     contactos,
   }
-  let { error } = await supabaseAdmin.from(T_RESPUESTAS).insert({ ...fila, negocio, comentario })
+  // Solo se aceptan rutas dentro de la carpeta de este envío.
+  const archivos = (Array.isArray(datos?.archivos) ? datos.archivos : [])
+    .filter((r): r is string => typeof r === "string" && r.startsWith(`${envioId}/`) && !r.includes(".."))
+    .slice(0, MAX_ARCHIVOS)
+
+  let { error } = await supabaseAdmin.from(T_RESPUESTAS).insert({ ...fila, negocio, comentario, archivos })
   if (esColumnaFaltante(error)) {
-    // Sin el script 011 no existe la columna: se conserva la respuesta dentro del comentario.
-    const unido = [negocio && `Negocio: ${negocio}`, comentario].filter(Boolean).join("\n\n")
-    ;({ error } = await supabaseAdmin.from(T_RESPUESTAS).insert({ ...fila, comentario: unido }))
+    // Sin el script 012 no existe "archivos": las rutas quedan registradas en el comentario.
+    const conArchivos = [comentario, archivos.length ? `Archivos: ${archivos.join(", ")}` : ""].filter(Boolean).join("\n\n")
+    ;({ error } = await supabaseAdmin.from(T_RESPUESTAS).insert({ ...fila, negocio, comentario: conArchivos }))
+    if (esColumnaFaltante(error)) {
+      // Sin el script 011 tampoco existe "negocio".
+      const unido = [negocio && `Negocio: ${negocio}`, conArchivos].filter(Boolean).join("\n\n")
+      ;({ error } = await supabaseAdmin.from(T_RESPUESTAS).insert({ ...fila, comentario: unido }))
+    }
   }
   if (error) {
     await supabaseAdmin.from(T_ENVIOS).update({ respondido_at: null }).eq("id", marcado.data.id)

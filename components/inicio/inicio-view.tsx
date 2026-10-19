@@ -278,7 +278,7 @@ export function InicioView({
         {marca === "amauta" && (
           <FiltroMultiple
             id="provincias"
-            label="Provincia"
+            label="Ubicación"
             opciones={OPCIONES_PROVINCIA}
             value={provincias}
             onChange={setProvincias}

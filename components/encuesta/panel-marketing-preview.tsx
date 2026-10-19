@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react"
 import useSWR from "swr"
-import { Download, Lock, RotateCw, Send, X } from "lucide-react"
+import { Download, ImageIcon, Lock, RotateCw, Send, Video, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
@@ -10,6 +10,7 @@ import {
   getFeedbackEvento,
   reenviarPendientes,
   type EnvioFeedback,
+  type ArchivoFeedback,
   type RespuestaFeedback,
 } from "@/app/actions/feedback"
 import { iniciarLoginMicrosoft } from "@/lib/auth/login-microsoft"
@@ -38,6 +39,7 @@ const RESPUESTAS_DEMO: RespuestaFeedback[] = [
     sinClientes: false,
     negocio: "Cerramos una cobertura de soja con Agro del Sur.",
     comentario: "",
+    archivos: [],
     createdAt: "",
     contactos: [
       { grupoEconomico: "Agro del Sur S.A.", nombre: "Martín", apellido: "Gómez", posicion: "Gerente comercial" },
@@ -50,6 +52,7 @@ const RESPUESTAS_DEMO: RespuestaFeedback[] = [
     sinClientes: false,
     negocio: "",
     comentario: "",
+    archivos: [],
     createdAt: "",
     contactos: [{ grupoEconomico: "Cereales Pampa", nombre: "Diego", apellido: "Sosa", posicion: "Director" }],
   },
@@ -68,11 +71,18 @@ type Fila = {
   posicion: string
   negocio: string
   comentario: string
+  archivos: ArchivoFeedback[]
 }
 
 function filasDe(respuestas: RespuestaFeedback[]): Fila[] {
   return respuestas.flatMap((r) => {
-    const base = { email: r.email, calificacion: r.calificacion, negocio: r.negocio, comentario: r.comentario }
+    const base = {
+      email: r.email,
+      calificacion: r.calificacion,
+      negocio: r.negocio,
+      comentario: r.comentario,
+      archivos: r.archivos ?? [],
+    }
     if (r.sinClientes || r.contactos.length === 0) {
       return [{ ...base, grupo: "Sin clientes", nombre: "", apellido: "", posicion: "" }]
     }
@@ -102,11 +112,22 @@ function descargarCsv(nombreEvento: string, filas: Fila[]) {
     "Posición",
     "Negocio realizado",
     "Comentario",
+    "Fotos y videos",
   ]
   const lineas = [
     encabezado.map(celda).join(";"),
     ...filas.map((f) =>
-      [f.email, f.calificacion, f.grupo, f.nombre, f.apellido, f.posicion, f.negocio, f.comentario]
+      [
+        f.email,
+        f.calificacion,
+        f.grupo,
+        f.nombre,
+        f.apellido,
+        f.posicion,
+        f.negocio,
+        f.comentario,
+        f.archivos.map((a) => a.nombre).join(", "),
+      ]
         .map(celda)
         .join(";"),
     ),
@@ -391,6 +412,15 @@ export function PanelMarketingPreview({
                   {["Colaborador", "Calif.", "Grupo económico", "Nombre", "Apellido", "Posición", "Negocio"].map((h) => (
                     <th key={h} scope="col" className="px-3 py-2 font-semibold whitespace-nowrap">{h}</th>
                   ))}
+                  <th scope="col" className="px-3 py-2 font-semibold whitespace-nowrap">
+                    <div className="flex items-center gap-2">
+                      <span>Fotos y videos</span>
+                      <DescargarTodo
+                        archivos={filas.flatMap((r) => r.archivos)}
+                        nombreZip={`fotos-videos-${ev.nombre}`}
+                      />
+                    </div>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -403,6 +433,29 @@ export function PanelMarketingPreview({
                     <td className="px-3 py-2">{r.apellido}</td>
                     <td className="px-3 py-2 whitespace-nowrap">{r.posicion}</td>
                     <td className="min-w-48 px-3 py-2">{r.negocio}</td>
+                    <td className="px-3 py-2">
+                      {r.archivos.length > 0 && (
+                        <ul className="flex flex-col gap-1">
+                          {r.archivos.map((a) => (
+                            <li key={a.url}>
+                              <a
+                                href={a.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex max-w-48 items-center gap-1 text-fyo underline-offset-2 hover:underline"
+                              >
+                                {a.video ? (
+                                  <Video className="size-3.5 shrink-0" aria-hidden="true" />
+                                ) : (
+                                  <ImageIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                                )}
+                                <span className="truncate">{a.nombre}</span>
+                              </a>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -411,6 +464,77 @@ export function PanelMarketingPreview({
         )}
       </section>
     </div>
+  )
+}
+
+function nombreUnico(nombre: string, usados: Set<string>) {
+  let candidato = nombre
+  let n = 1
+  while (usados.has(candidato)) {
+    const punto = nombre.lastIndexOf(".")
+    candidato = punto > 0 ? `${nombre.slice(0, punto)} (${n})${nombre.slice(punto)}` : `${nombre} (${n})`
+    n++
+  }
+  usados.add(candidato)
+  return candidato
+}
+
+function DescargarTodo({ archivos, nombreZip }: { archivos: ArchivoFeedback[]; nombreZip: string }) {
+  const [estado, setEstado] = useState<{ hechos: number; error: string | null } | null>(null)
+  const descargando = estado !== null && estado.error === null
+
+  async function descargar() {
+    setEstado({ hechos: 0, error: null })
+    try {
+      const { zipSync } = await import("fflate")
+      const contenido: Record<string, Uint8Array> = {}
+      const usados = new Set<string>()
+      let hechos = 0
+      for (const a of archivos) {
+        const res = await fetch(a.url)
+        if (!res.ok) throw new Error(`No se pudo bajar ${a.nombre}`)
+        contenido[nombreUnico(a.nombre, usados)] = new Uint8Array(await res.arrayBuffer())
+        hechos++
+        setEstado({ hechos, error: null })
+      }
+      // Fotos y videos ya vienen comprimidos: se guardan sin recomprimir para que sea rápido.
+      const zip = zipSync(contenido, { level: 0 })
+      const url = URL.createObjectURL(new Blob([zip], { type: "application/zip" }))
+      const link = document.createElement("a")
+      link.href = url
+      link.download = `${nombreZip.toLowerCase().replace(/[^a-z0-9]+/gi, "-")}.zip`
+      link.click()
+      URL.revokeObjectURL(url)
+      setEstado(null)
+    } catch (e) {
+      setEstado({
+        hechos: 0,
+        error: e instanceof Error ? `${e.message}. Cerrá y volvé a abrir el panel.` : "No se pudo descargar.",
+      })
+    }
+  }
+
+  if (!archivos.length) return null
+
+  return (
+    <span className="flex items-center gap-2 normal-case">
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        className="h-7 gap-1 px-2 text-xs"
+        disabled={descargando}
+        onClick={descargar}
+      >
+        <Download className="size-3.5" aria-hidden="true" />
+        {descargando ? `Descargando ${estado?.hechos ?? 0}/${archivos.length}…` : `Descargar todo (${archivos.length})`}
+      </Button>
+      {estado?.error && (
+        <span role="alert" className="font-normal text-destructive">
+          {estado.error}
+        </span>
+      )}
+    </span>
   )
 }
 

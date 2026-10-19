@@ -3,6 +3,7 @@ import { EncuestaForm } from "@/components/encuesta/encuesta-form"
 import { EncuestaMensaje } from "@/components/encuesta/encuesta-mensaje"
 import { getEstadoLink } from "@/app/actions/feedback"
 import { getUsuarioActual } from "@/lib/auth/current-user"
+import { marcaDeEmail } from "@/lib/auth/dominios"
 import { formatFechaLarga } from "@/lib/encuesta-mail-html"
 
 export const metadata: Metadata = {
@@ -12,12 +13,12 @@ export const metadata: Metadata = {
 
 export default async function EncuestaTokenPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params
-  const estado = await getEstadoLink(token)
+  const [estado, usuario] = await Promise.all([getEstadoLink(token), getUsuarioActual()])
+  const marca = marcaDeEmail(usuario?.email) === "amauta" ? "amauta" : "fyo"
 
   if (estado.estado === "ok") {
-    const usuario = await getUsuarioActual()
     const nombre = usuario?.nombre.split(" ")[0] ?? ""
-    return <EncuestaForm token={token} eventoNombre={estado.eventoNombre} usuarioNombre={nombre} />
+    return <EncuestaForm token={token} eventoNombre={estado.eventoNombre} usuarioNombre={nombre} marca={marca} />
   }
 
   const mensajes = {
@@ -46,5 +47,5 @@ export default async function EncuestaTokenPage({ params }: { params: Promise<{ 
   } as const
 
   const m = mensajes[estado.estado]
-  return <EncuestaMensaje titulo={m.titulo} texto={m.texto} />
+  return <EncuestaMensaje titulo={m.titulo} texto={m.texto} marca={marca} />
 }

@@ -580,8 +580,9 @@ export function periodoActual(fecha: Date = new Date()): { ejercicio: string; me
   return { ejercicio, mes: (calculado < primero ? meses[0] : meses[meses.length - 1]).value }
 }
 
-// Provincias de Argentina (filtro y carga de eventos de Amauta).
+// Ubicaciones de eventos de Amauta: Uruguay primero y luego las provincias de Argentina.
 export const PROVINCIAS_AR = [
+  "Uruguay",
   "Buenos Aires",
   "CABA",
   "Catamarca",
