@@ -43,6 +43,7 @@ export type EstadoInvitacion =
       ok: true
       envios: EnvioInvitacion[]
       ultimo: { para: string[]; cc: string[]; confirmados: Confirmado[] } | null
+      sinScript?: boolean
     }
   | { ok: false; error: string }
 
@@ -87,7 +88,7 @@ export async function getEstadoInvitacion(eventoId: number): Promise<EstadoInvit
   if (!Number.isInteger(id)) return { ok: false, error: "Evento inválido." }
 
   const { data, error } = await leerEnvios(ctx.db, id, ctx.marca)
-  if (esFaltaTabla(error)) return { ok: false, error: MENSAJE_SCRIPT }
+  if (esFaltaTabla(error)) return { ok: true, envios: [], ultimo: null, sinScript: true }
   if (error) return { ok: false, error: "No se pudo cargar el historial de envíos." }
 
   const filas = data ?? []
@@ -167,9 +168,10 @@ export async function enviarInvitacion(input: {
   const nota = String(input.nota ?? "").trim().slice(0, 2000)
 
   const previos = await leerEnvios(ctx.db, evento.id, ctx.marca)
-  if (esFaltaTabla(previos.error)) return { ok: false, error: MENSAJE_SCRIPT }
-  if (previos.error) return { ok: false, error: "No se pudo leer el historial de envíos." }
-  const ultimo = previos.data?.[0] ?? null
+  const sinScript = esFaltaTabla(previos.error)
+  if (sinScript && !input.prueba) return { ok: false, error: MENSAJE_SCRIPT }
+  if (previos.error && !sinScript) return { ok: false, error: "No se pudo leer el historial de envíos." }
+  const ultimo = sinScript ? null : (previos.data?.[0] ?? null)
   const tipo: TipoInvitacion = input.tipo === "actualizacion" && ultimo ? "actualizacion" : "primer"
 
   const anteriores = new Set((ultimo?.confirmados ?? []).map(claveConfirmado))

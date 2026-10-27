@@ -427,6 +427,12 @@ function InvitacionEditor({
         </p>
       )}
 
+      {estado.sinScript && (
+        <p role="note" className="rounded-lg bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-300 lg:col-span-2">
+          Modo prueba: todavía no se corrió el script 012. Podés armar el mail y mandarte una prueba a tu casilla; el envío a los comerciales se habilita cuando esté el script.
+        </p>
+      )}
+
       {hayPrevio && (
         <div className="text-xs text-fyo-gray lg:col-span-2">
           Último envío: {new Date(estado.envios[0].enviadoAt).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short" })}{" "}
@@ -447,7 +453,7 @@ function InvitacionEditor({
           {enviando && accion === "prueba" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Mail className="size-4" aria-hidden="true" />}
           Enviarme una prueba
         </Button>
-        <Button onClick={() => enviar(false)} disabled={!listo} className="gap-2 rounded-lg bg-fyo text-white hover:bg-fyo-dark">
+        <Button onClick={() => enviar(false)} disabled={!listo || estado.sinScript} className="gap-2 rounded-lg bg-fyo text-white hover:bg-fyo-dark">
           {enviando && accion === "envio" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Send className="size-4" aria-hidden="true" />}
           {tipo === "actualizacion" ? "Enviar actualización" : "Enviar"}
         </Button>
