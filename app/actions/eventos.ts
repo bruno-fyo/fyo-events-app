@@ -227,6 +227,7 @@ function linksDe(raw: unknown): ComunicacionLinks {
   // Los eventos cargados antes tenían placas / flyers / redes / prensa por separado.
   return {
     carpeta: url(o.carpeta) || url(o.placas) || url(o.flyers) || url(o.redes) || url(o.prensa),
+    invitados: url(o.invitados),
   }
 }
 

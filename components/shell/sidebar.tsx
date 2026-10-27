@@ -27,7 +27,7 @@ export function Sidebar({
   const puedeVer = (item: NavItem) =>
     item.id === "costos"
       ? permisos.verCostos
-      : item.id === "agenda"
+      : item.id === "agenda" || item.id === "invitacion"
         ? permisos.generarAgenda
         : item.kind === "category" && marca === "amauta"
           ? CATEGORIAS_AMAUTA.has(item.id)

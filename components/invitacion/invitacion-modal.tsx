@@ -1,0 +1,642 @@
+"use client"
+
+import { useMemo, useState, useTransition } from "react"
+import useSWR from "swr"
+import { FileSpreadsheet, Loader2, Mail, Plus, RefreshCw, Send, Trash2, Users, X } from "lucide-react"
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
+import type { Evento } from "@/lib/eventos-data"
+import { iniciarLoginMicrosoft } from "@/lib/auth/login-microsoft"
+import {
+  getEstadoInvitacion,
+  enviarInvitacion,
+  leerConfirmadosDelExcel,
+  type EstadoInvitacion,
+} from "@/app/actions/invitaciones"
+import {
+  COLUMNAS_CONFIRMADOS,
+  CONFIRMADO_VACIO,
+  buildInvitacionHtml,
+  claveConfirmado,
+  introPorDefecto,
+  linksInvitacion,
+  type Confirmado,
+  type TipoInvitacion,
+} from "@/lib/invitacion-html"
+import type { MarcaAgenda } from "@/lib/agenda-html"
+
+const EMAIL_CORPORATIVO = /^[^\s@]+@(fyo\.com|amauta\.ag)$/i
+const SELECT =
+  "h-10 rounded-lg border border-border bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-fyo"
+
+type Fila = Confirmado & { id: string; cruzado: boolean }
+
+let seq = 0
+const conId = (c: Confirmado, cruzado = true): Fila => ({ ...c, cruzado, id: `c${++seq}` })
+
+export function InvitacionModal({
+  open,
+  onOpenChange,
+  eventos,
+  marca,
+}: {
+  open: boolean
+  onOpenChange: (v: boolean) => void
+  eventos: Evento[]
+  marca: MarcaAgenda
+}) {
+  const proximos = useMemo(() => {
+    const hoy = new Date().toISOString().slice(0, 10)
+    return eventos
+      .filter((e) => e.estado !== "no" && (e.fechaFin || e.fechaInicio || "9999") >= hoy)
+      .sort((a, b) => (a.fechaInicio ?? "").localeCompare(b.fechaInicio ?? ""))
+  }, [eventos])
+  const [eventoId, setEventoId] = useState<number | null>(null)
+  const evento = proximos.find((e) => e.id === eventoId) ?? null
+
+  const { data, isLoading, mutate } = useSWR(
+    open && evento ? ["invitacion", evento.id] : null,
+    ([, id]) => getEstadoInvitacion(id as number),
+    { revalidateOnFocus: false },
+  )
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[92vh] gap-0 overflow-hidden p-0 sm:max-w-5xl">
+        <DialogHeader className="border-b border-border px-6 py-4">
+          <DialogTitle className="flex items-center gap-2 font-heading text-lg">
+            <Users className="size-5 text-fyo" aria-hidden="true" />
+            Invitación a clientes
+          </DialogTitle>
+        </DialogHeader>
+        <div className="flex max-h-[calc(92vh-65px)] flex-col gap-5 overflow-y-auto p-6">
+          <label className="flex flex-col gap-1.5 text-sm">
+            <span className="font-medium text-foreground">Evento</span>
+            <select
+              value={eventoId ?? ""}
+              onChange={(e) => setEventoId(e.target.value ? Number(e.target.value) : null)}
+              className={SELECT}
+            >
+              <option value="">Elegí un evento…</option>
+              {proximos.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.nombre} · {e.fecha}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          {!evento ? (
+            <p className="py-10 text-center text-sm text-fyo-gray">
+              Elegí el evento para armar el mail a los comerciales.
+            </p>
+          ) : isLoading || !data ? (
+            <div className="flex items-center justify-center gap-2 py-10 text-sm text-fyo-gray">
+              <Loader2 className="size-4 animate-spin" aria-hidden="true" /> Cargando…
+            </div>
+          ) : !data.ok ? (
+            <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+              {data.error}
+            </p>
+          ) : (
+            <InvitacionEditor
+              key={`${evento.id}-${data.envios.length}`}
+              evento={evento}
+              marca={marca}
+              estado={data}
+              onEnviado={() => mutate()}
+              onCerrar={() => onOpenChange(false)}
+            />
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function InvitacionEditor({
+  evento,
+  marca,
+  estado,
+  onEnviado,
+  onCerrar,
+}: {
+  evento: Evento
+  marca: MarcaAgenda
+  estado: Extract<EstadoInvitacion, { ok: true }>
+  onEnviado: () => void
+  onCerrar: () => void
+}) {
+  const hayPrevio = estado.envios.length > 0
+  const [tipo, setTipo] = useState<TipoInvitacion>(hayPrevio ? "actualizacion" : "primer")
+  const [intro, setIntro] = useState(() => introPorDefecto(hayPrevio ? "actualizacion" : "primer", evento))
+  const [nota, setNota] = useState(
+    hayPrevio ? "" : "El año pasado algunos clientes nos sugirieron el horario; lo tuvimos en cuenta.",
+  )
+  const [para, setPara] = useState<string[]>(estado.ultimo?.para ?? [])
+  const [cc, setCc] = useState<string[]>(estado.ultimo?.cc ?? [])
+  const [filas, setFilas] = useState<Fila[]>(() => (estado.ultimo?.confirmados ?? []).map((c) => conId(c)))
+  const [responsableComercial, setResponsableComercial] = useState(estado.ultimo?.responsableComercial ?? "")
+  const [cargando, setCargando] = useState(false)
+  const [avisoCarga, setAvisoCarga] = useState<{ ok: boolean; texto: string; reconectar?: boolean } | null>(null)
+  const [enviando, startEnvio] = useTransition()
+  const [accion, setAccion] = useState<"prueba" | "envio" | null>(null)
+  const [resultado, setResultado] = useState<{
+    ok: boolean
+    mensaje: string
+    reconectar?: boolean
+    permisoBandeja?: boolean
+  } | null>(null)
+
+  const links = linksInvitacion(evento, marca)
+  const anteriores = useMemo(
+    () => new Set((estado.ultimo?.confirmados ?? []).map(claveConfirmado)),
+    [estado.ultimo],
+  )
+
+  const previewHtml = useMemo(
+    () =>
+      buildInvitacionHtml({
+        evento,
+        marca,
+        tipo,
+        intro,
+        nota,
+        responsableComercial,
+        vistaPrevia: true,
+        confirmados: filas.map((f) => ({
+          ...f,
+          nuevo: tipo === "actualizacion" && !anteriores.has(claveConfirmado(f)),
+        })),
+      }).html,
+    [evento, marca, tipo, intro, nota, responsableComercial, filas, anteriores],
+  )
+
+  function aplicarLectura(confirmados: Confirmado[], totalInvitados: number, tieneConfirmacion: boolean) {
+    if (!tieneConfirmacion) {
+      setAvisoCarga({ ok: false, texto: "No encontramos la columna “Confirmación” en el Excel." })
+      return
+    }
+    setFilas(confirmados.map((c) => conId(c)))
+    setAvisoCarga({
+      ok: true,
+      texto: `Se cargaron ${confirmados.length} confirmados (con “Si”) de ${totalInvitados} invitados.`,
+    })
+  }
+
+  function cambiarTipo(t: TipoInvitacion) {
+    setTipo(t)
+    setIntro(introPorDefecto(t, evento))
+    setResultado(null)
+  }
+
+  async function leerDelLink() {
+    setCargando(true)
+    setAvisoCarga(null)
+    try {
+      const res = await leerConfirmadosDelExcel(evento.id)
+      if (!res.ok) setAvisoCarga({ ok: false, texto: res.error, reconectar: res.reconectar })
+      else aplicarLectura(res.confirmados, res.totalInvitados, res.tieneConfirmacion)
+    } finally {
+      setCargando(false)
+    }
+  }
+
+  async function leerArchivo(file: File) {
+    setCargando(true)
+    setAvisoCarga(null)
+    try {
+      const { confirmadosDelListado } = await import("@/lib/invitados-excel")
+      const r = confirmadosDelListado(await file.arrayBuffer())
+      aplicarLectura(r.confirmados, r.totalInvitados, r.tieneConfirmacion)
+    } catch {
+      setAvisoCarga({ ok: false, texto: "No pudimos leer el archivo. Probá con el .xlsx descargado." })
+    } finally {
+      setCargando(false)
+    }
+  }
+
+  function editar(id: string, key: keyof Confirmado, valor: string) {
+    setFilas((prev) => prev.map((f) => (f.id === id ? { ...f, [key]: valor } : f)))
+  }
+
+  function enviar(prueba: boolean) {
+    setResultado(null)
+    setAccion(prueba ? "prueba" : "envio")
+    startEnvio(async () => {
+      const res = await enviarInvitacion({
+        eventoId: evento.id,
+        tipo,
+        intro,
+        nota,
+        responsableComercial,
+        confirmados: filas.map(({ id: _id, cruzado: _c, ...c }) => c),
+        para,
+        cc,
+        prueba,
+      })
+      if (!res.ok) {
+        setResultado({ ok: false, mensaje: res.error, reconectar: res.reconectar, permisoBandeja: res.permisoBandeja })
+        return
+      }
+      setResultado({
+        ok: true,
+        mensaje: res.prueba
+          ? "Te mandamos la prueba a tu mail."
+          : `Listo, se envió a ${res.destinatarios} ${res.destinatarios === 1 ? "persona" : "personas"}${
+              res.enHilo ? " como respuesta en el mismo hilo" : ""
+            }.`,
+      })
+      if (!res.prueba) onEnviado()
+    })
+  }
+
+  const listo = para.length > 0 && !enviando
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="flex min-w-0 flex-col gap-5">
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1.5 text-sm font-medium text-foreground">Tipo de envío</legend>
+          <div className="grid grid-cols-2 gap-2">
+            {(
+              [
+                ["primer", "Primer envío", "Abre la cadena de mails"],
+                ["actualizacion", "Actualización", hayPrevio ? "Responde en el mismo hilo" : "Primero hacé el primer envío"],
+              ] as const
+            ).map(([valor, titulo, desc]) => (
+              <label
+                key={valor}
+                className={`flex cursor-pointer flex-col rounded-lg border px-3 py-2 text-sm transition-colors has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50 ${
+                  tipo === valor ? "border-fyo bg-fyo/10" : "border-border bg-card"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="tipo-envio"
+                  value={valor}
+                  checked={tipo === valor}
+                  disabled={valor === "actualizacion" && !hayPrevio}
+                  onChange={() => cambiarTipo(valor)}
+                  className="sr-only"
+                />
+                <span className="font-medium text-foreground">{titulo}</span>
+                <span className="text-xs text-fyo-gray">{desc}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <div className="rounded-xl border border-border bg-muted/30 p-4 text-sm">
+          <p className="mb-2 font-medium text-foreground">Datos que toma del evento</p>
+          <ul className="flex flex-col gap-1 text-fyo-gray">
+            <li>Excel de invitados: {links.invitados ? "cargado" : <Falta texto="falta cargarlo en Comunicaciones" />}</li>
+            <li>Flyer: {links.flyer ? "carpeta de Comunicaciones" : <Falta texto="sin carpeta en Comunicaciones" />}</li>
+            <li>Inscripción: {links.inscripcion ? "link del formulario" : <Falta texto="sin link de Forms" />}</li>
+          </ul>
+        </div>
+
+        <CasillasInput id="inv-para" label="Para" valores={para} onChange={setPara} />
+        <CasillasInput id="inv-cc" label="CC" opcional valores={cc} onChange={setCc} />
+
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="inv-intro" className="text-sm font-medium">
+            Texto inicial
+          </label>
+          <Textarea id="inv-intro" rows={3} value={intro} onChange={(e) => setIntro(e.target.value)} />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="inv-nota" className="text-sm font-medium">
+            Nota destacada <span className="font-normal text-muted-foreground">(opcional)</span>
+          </label>
+          <Textarea id="inv-nota" rows={2} value={nota} onChange={(e) => setNota(e.target.value)} />
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="inv-resp" className="text-sm font-medium">
+            Responsable comercial del evento
+          </label>
+          <Input
+            id="inv-resp"
+            value={responsableComercial}
+            onChange={(e) => setResponsableComercial(e.target.value)}
+            placeholder="Ej: Alejandro Ibarra"
+          />
+          <p className="text-xs text-fyo-gray">
+            Sale en el cierre: “escríbannos a mí o a …, responsable comercial del evento”.
+          </p>
+        </div>
+
+        <div className="flex flex-col gap-3 rounded-xl border border-border p-4">
+          <p className="text-sm font-medium text-foreground">Confirmados desde el Excel de invitados</p>
+          <p className="text-xs text-fyo-gray">
+            Lee el Excel compartido del evento y trae solo las filas con “Si” en la columna Confirmación.
+            Reemplaza la tabla de abajo.
+          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              variant="outline"
+              onClick={leerDelLink}
+              disabled={!links.invitados || cargando}
+              className="gap-2 rounded-lg border-fyo text-fyo hover:bg-fyo/10"
+            >
+              {cargando ? (
+                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <RefreshCw className="size-4" aria-hidden="true" />
+              )}
+              {filas.length ? "Actualizar confirmados" : "Traer confirmados"}
+            </Button>
+            <label className="flex cursor-pointer items-center gap-1.5 text-xs text-fyo-gray hover:text-fyo">
+              <FileSpreadsheet className="size-3.5" aria-hidden="true" />
+              <span className="underline underline-offset-2">o subí el .xlsx descargado</span>
+              <input
+                type="file"
+                accept=".xlsx,.xls,.csv"
+                className="sr-only"
+                onChange={(e) => {
+                  const f = e.target.files?.[0]
+                  e.target.value = ""
+                  if (f) leerArchivo(f)
+                }}
+              />
+            </label>
+          </div>
+          {avisoCarga && (
+            <p role="status" className={`text-sm ${avisoCarga.ok ? "text-foreground" : "text-destructive"}`}>
+              {avisoCarga.texto}
+              {avisoCarga.reconectar && (
+                <>
+                  {" "}
+                  <button
+                    type="button"
+                    onClick={() => iniciarLoginMicrosoft({ permisoBandeja: true })}
+                    className="font-semibold underline underline-offset-2"
+                  >
+                    Reconectar
+                  </button>
+                </>
+              )}
+            </p>
+          )}
+        </div>
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-3">
+        <span className="text-sm font-medium text-foreground">Vista previa</span>
+        <iframe
+          title="Vista previa del mail"
+          srcDoc={previewHtml}
+          sandbox=""
+          className="h-[560px] w-full rounded-xl border border-border bg-white"
+        />
+      </div>
+
+      <div className="flex flex-col gap-2 lg:col-span-2">
+        <div className="flex items-center justify-between">
+          <span className="text-sm font-medium text-foreground">
+            Confirmados <span className="font-normal text-fyo-gray">({filas.length})</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setFilas((prev) => [...prev, conId({ ...CONFIRMADO_VACIO })])}
+            className="flex items-center gap-1 text-sm font-medium text-fyo hover:underline"
+          >
+            <Plus className="size-4" aria-hidden="true" /> Agregar fila
+          </button>
+        </div>
+        <div className="overflow-x-auto rounded-xl border border-border">
+          <table className="w-full min-w-[900px] text-sm">
+            <thead className="bg-muted/50 text-left text-xs text-fyo-gray">
+              <tr>
+                {COLUMNAS_CONFIRMADOS.map((c) => (
+                  <th key={c.key} className="px-2 py-2 font-medium">{c.label}</th>
+                ))}
+                <th className="w-10"><span className="sr-only">Quitar</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {filas.length === 0 ? (
+                <tr>
+                  <td colSpan={COLUMNAS_CONFIRMADOS.length + 1} className="px-3 py-6 text-center text-fyo-gray">
+                    Todavía no hay confirmados. Traelos desde el Excel o agregá filas a mano.
+                  </td>
+                </tr>
+              ) : (
+                filas.map((f) => {
+                  const nuevo = tipo === "actualizacion" && !anteriores.has(claveConfirmado(f))
+                  return (
+                    <tr key={f.id} className={`border-t border-border ${!f.cruzado ? "bg-destructive/5" : nuevo ? "bg-fyo/5" : ""}`}>
+                      {COLUMNAS_CONFIRMADOS.map((c) => (
+                        <td key={c.key} className="p-1">
+                          <Input
+                            aria-label={c.label}
+                            value={f[c.key]}
+                            onChange={(e) => editar(f.id, c.key, e.target.value)}
+                            className="h-8 border-transparent bg-transparent px-1.5 text-sm hover:border-border focus-visible:border-border"
+                          />
+                        </td>
+                      ))}
+                      <td className="p-1 text-center">
+                        <button
+                          type="button"
+                          onClick={() => setFilas((prev) => prev.filter((x) => x.id !== f.id))}
+                          aria-label={`Quitar ${f.nombre || f.grupo || "fila"}`}
+                          className="rounded-md p-1.5 text-fyo-gray hover:bg-destructive/10 hover:text-destructive"
+                        >
+                          <Trash2 className="size-4" aria-hidden="true" />
+                        </button>
+                      </td>
+                    </tr>
+                  )
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+        <p className="text-xs text-fyo-gray">
+          En verde: nuevos desde el último envío (salen con la marca NUEVO).
+        </p>
+      </div>
+
+      {resultado && (
+        <p
+          role="status"
+          className={`rounded-lg px-3 py-2 text-sm lg:col-span-2 ${
+            resultado.ok ? "bg-fyo/10 text-fyo" : "bg-destructive/10 text-destructive"
+          }`}
+        >
+          {resultado.mensaje}
+          {resultado.reconectar && (
+            <>
+              {" "}
+              <button
+                type="button"
+                onClick={() => iniciarLoginMicrosoft({ permisoBandeja: true })}
+                className="font-semibold underline underline-offset-2"
+              >
+                Reconectar
+              </button>
+            </>
+          )}
+        </p>
+      )}
+
+      {estado.sinScript && (
+        <p role="note" className="rounded-lg bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-300 lg:col-span-2">
+          Modo prueba: todavía no se corrió el script 012. Podés armar el mail y mandarte una prueba a tu casilla; el envío a los comerciales se habilita cuando esté el script.
+        </p>
+      )}
+
+      {hayPrevio && (
+        <div className="text-xs text-fyo-gray lg:col-span-2">
+          Último envío: {new Date(estado.envios[0].enviadoAt).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short" })}{" "}
+          por {estado.envios[0].enviadoPor} · {estado.envios.length} {estado.envios.length === 1 ? "envío" : "envíos"} en total
+        </div>
+      )}
+
+      <div className="flex flex-wrap justify-end gap-2 lg:col-span-2">
+        <Button variant="outline" onClick={onCerrar} className="rounded-lg">
+          Cerrar
+        </Button>
+        <Button
+          variant="outline"
+          onClick={() => enviar(true)}
+          disabled={enviando}
+          className="gap-2 rounded-lg border-fyo text-fyo hover:bg-fyo/10"
+        >
+          {enviando && accion === "prueba" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Mail className="size-4" aria-hidden="true" />}
+          Enviarme una prueba
+        </Button>
+        <Button onClick={() => enviar(false)} disabled={!listo || estado.sinScript} className="gap-2 rounded-lg bg-fyo text-white hover:bg-fyo-dark">
+          {enviando && accion === "envio" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Send className="size-4" aria-hidden="true" />}
+          {tipo === "actualizacion" ? "Enviar actualización" : "Enviar"}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+function Falta({ texto }: { texto: string }) {
+  return <span className="text-destructive">{texto}</span>
+}
+
+function ArchivoInput({
+  id,
+  label,
+  opcional,
+  archivo,
+  onChange,
+}: {
+  id: string
+  label: string
+  opcional?: boolean
+  archivo: File | null
+  onChange: (f: File | null) => void
+}) {
+  return (
+    <div className="flex flex-col gap-1.5 text-sm">
+      <label htmlFor={id} className="font-medium text-foreground">
+        {label} {opcional && <span className="font-normal text-muted-foreground">(opcional)</span>}
+      </label>
+      <div className="flex items-center gap-2">
+        <label
+          htmlFor={id}
+          className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-border px-3 py-2 text-fyo-gray hover:border-fyo hover:text-fyo"
+        >
+          <FileSpreadsheet className="size-4" aria-hidden="true" />
+          <span className="max-w-64 truncate">{archivo ? archivo.name : "Elegir .xlsx"}</span>
+        </label>
+        {archivo && (
+          <button type="button" onClick={() => onChange(null)} aria-label="Quitar archivo" className="text-fyo-gray hover:text-destructive">
+            <X className="size-4" aria-hidden="true" />
+          </button>
+        )}
+        <input
+          id={id}
+          type="file"
+          accept=".xlsx,.xls,.csv"
+          className="sr-only"
+          onChange={(e) => {
+            onChange(e.target.files?.[0] ?? null)
+            e.target.value = ""
+          }}
+        />
+      </div>
+    </div>
+  )
+}
+
+function CasillasInput({
+  id,
+  label,
+  opcional,
+  valores,
+  onChange,
+}: {
+  id: string
+  label: string
+  opcional?: boolean
+  valores: string[]
+  onChange: (v: string[]) => void
+}) {
+  const [borrador, setBorrador] = useState("")
+  const [error, setError] = useState<string | null>(null)
+
+  function agregar(texto: string) {
+    const nuevos = texto
+      .split(/[,;\s]+/)
+      .map((s) => s.trim().replace(/^<|>$/g, "").toLowerCase())
+      .filter(Boolean)
+    const invalidos = nuevos.filter((e) => !EMAIL_CORPORATIVO.test(e))
+    onChange(Array.from(new Set([...valores, ...nuevos.filter((e) => EMAIL_CORPORATIVO.test(e))])))
+    setError(invalidos.length ? `Revisá estas casillas (@fyo.com o @amauta.ag): ${invalidos.join(", ")}` : null)
+    setBorrador(invalidos.join(", "))
+  }
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-sm font-medium">
+        {label} {opcional && <span className="font-normal text-muted-foreground">(opcional)</span>}
+        <span className="ml-2 font-normal text-fyo-gray">{valores.length}</span>
+      </label>
+      <div className="flex max-h-32 min-h-11 flex-wrap items-center gap-1.5 overflow-y-auto rounded-lg border border-input bg-background p-2 focus-within:ring-3 focus-within:ring-ring/50">
+        {valores.map((email) => (
+          <span key={email} className="flex items-center gap-1 rounded-md bg-fyo-tint px-2 py-0.5 text-xs font-medium text-fyo-dark">
+            {email}
+            <button
+              type="button"
+              onClick={() => onChange(valores.filter((v) => v !== email))}
+              aria-label={`Quitar ${email}`}
+              className="rounded hover:text-destructive"
+            >
+              <X className="size-3" aria-hidden="true" />
+            </button>
+          </span>
+        ))}
+        <Input
+          id={id}
+          value={borrador}
+          onChange={(e) => setBorrador(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing || e.keyCode === 229) return
+            if (e.key === "Enter" || e.key === ",") {
+              e.preventDefault()
+              agregar(borrador)
+            }
+          }}
+          onBlur={() => borrador && agregar(borrador)}
+          onPaste={(e) => {
+            e.preventDefault()
+            agregar(`${borrador},${e.clipboardData.getData("text")}`)
+          }}
+          placeholder={valores.length ? "" : "Pegá los mails separados por coma"}
+          className="h-7 min-w-48 flex-1 border-0 bg-transparent px-1 focus-visible:ring-0"
+        />
+      </div>
+      {error && <p className="text-sm text-destructive">{error}</p>}
+    </div>
+  )
+}

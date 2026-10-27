@@ -125,7 +125,7 @@ function rangoHorario(inicio: string, fin: string): string {
 }
 
 // Una línea por día: "Miércoles 16 de Septiembre · 12:30 a 17:30 h".
-function lineasFechas(e: Evento): string[] {
+export function lineasFechas(e: Evento): string[] {
   const dias = (e.dias ?? []).filter((d) => d.fecha).sort((a, b) => a.fecha.localeCompare(b.fecha))
   if (!dias.length) {
     const fecha = fechaLarga(e)
