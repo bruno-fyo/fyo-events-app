@@ -12,10 +12,7 @@ export default function ReconectarPage() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
-    iniciarLoginMicrosoft({
-      permisoBandeja: params.get("bandeja") === "1",
-      next: params.get("next"),
-    }).then((res) => {
+    iniciarLoginMicrosoft({ next: params.get("next") }).then((res) => {
       if (res?.error) setError(res.error.message)
     })
   }, [])

@@ -3,16 +3,11 @@ import { NEXT_COOKIE, rutaInternaSegura } from "@/lib/auth/next-path"
 
 // Mail.Send (delegado) permite enviar mails desde la cuenta del propio usuario
 // vía Microsoft Graph con el token que Azure entrega al iniciar sesión.
+// No agregar permisos que requieran aprobación de administrador en el tenant
+// de fyo (Mail.ReadWrite, Files.Read.All): Microsoft bloquea el login.
 const SCOPES = "email openid profile offline_access Mail.Send"
 
-// Solo se piden al reconectar desde la invitación a clientes: Mail.ReadWrite
-// para responder dentro del mismo hilo y Files.Read.All para leer el Excel
-// compartido de invitados. El login común no los necesita.
-const SCOPE_BANDEJA = "Mail.ReadWrite Files.Read.All"
-
-export async function iniciarLoginMicrosoft(
-  opts: { elegirCuenta?: boolean; next?: string | null; permisoBandeja?: boolean } = {},
-) {
+export async function iniciarLoginMicrosoft(opts: { elegirCuenta?: boolean; next?: string | null } = {}) {
   // Guardamos a dónde volver en una cookie: el redirectTo de preview pasa por
   // el proxy de v0 y no conserva query params propios.
   const next = rutaInternaSegura(opts.next)
@@ -21,7 +16,6 @@ export async function iniciarLoginMicrosoft(
   // de la propia app para que las cookies de PKCE queden en esa pestaña.
   if (window.self !== window.top) {
     const params = new URLSearchParams()
-    if (opts.permisoBandeja) params.set("bandeja", "1")
     params.set("next", next ?? `${window.location.pathname}${window.location.search}`)
     window.open(`/auth/reconectar?${params.toString()}`, "_blank", "noopener")
     return { data: { provider: "azure" as const, url: null }, error: null }
@@ -33,7 +27,7 @@ export async function iniciarLoginMicrosoft(
   return supabase.auth.signInWithOAuth({
     provider: "azure",
     options: {
-      scopes: opts.permisoBandeja ? `${SCOPES} ${SCOPE_BANDEJA}` : SCOPES,
+      scopes: SCOPES,
       // Tras cerrar sesión, Microsoft vuelve a pedir la cuenta en vez de
       // reingresar en silencio con la última usada.
       queryParams: opts.elegirCuenta ? { prompt: "select_account" } : undefined,

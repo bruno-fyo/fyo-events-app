@@ -147,7 +147,6 @@ function InvitacionEditor({
     ok: boolean
     mensaje: string
     reconectar?: boolean
-    permisoBandeja?: boolean
   } | null>(null)
 
   const links = linksInvitacion(evento, marca)
@@ -238,7 +237,7 @@ function InvitacionEditor({
         prueba,
       })
       if (!res.ok) {
-        setResultado({ ok: false, mensaje: res.error, reconectar: res.reconectar, permisoBandeja: res.permisoBandeja })
+        setResultado({ ok: false, mensaje: res.error, reconectar: res.reconectar })
         return
       }
       setResultado({
@@ -372,7 +371,7 @@ function InvitacionEditor({
                   {" "}
                   <button
                     type="button"
-                    onClick={() => iniciarLoginMicrosoft({ permisoBandeja: true })}
+                    onClick={() => iniciarLoginMicrosoft()}
                     className="font-semibold underline underline-offset-2"
                   >
                     Reconectar
@@ -474,7 +473,7 @@ function InvitacionEditor({
               {" "}
               <button
                 type="button"
-                onClick={() => iniciarLoginMicrosoft({ permisoBandeja: true })}
+                onClick={() => iniciarLoginMicrosoft()}
                 className="font-semibold underline underline-offset-2"
               >
                 Reconectar

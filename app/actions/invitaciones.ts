@@ -5,15 +5,7 @@ import { supabaseAdmin } from "@/lib/db/supabase"
 import { getSesionConPermisos } from "@/lib/auth/permisos"
 import { esEmailCorporativoValido, marcaDeEmail } from "@/lib/auth/dominios"
 import { getEventos } from "@/app/actions/eventos"
-import {
-  descargarArchivoCompartido,
-  enviarMailEnHilo,
-  enviarMailHtml,
-  GraphArchivoNoEncontradoError,
-  GraphAuthError,
-  GraphPermisoBandejaError,
-  GRAPH_TOKEN_COOKIE,
-} from "@/lib/email/graph"
+import { enviarMailEnHilo, enviarMailHtml, GraphAuthError, GRAPH_TOKEN_COOKIE } from "@/lib/email/graph"
 import {
   asuntoInvitacion,
   buildInvitacionHtml,
@@ -30,8 +22,29 @@ const MAX_DESTINATARIOS = 100
 const MAX_CONFIRMADOS = 500
 const MENSAJE_SCRIPT = "Falta correr el script 012_invitaciones.sql en la base."
 const MENSAJE_RECONECTAR = "Para enviar el mail necesitamos reconectar tu cuenta de Microsoft."
-const MENSAJE_PERMISO =
-  "Para responder dentro del mismo hilo necesitamos permiso para leer tus mails enviados. Reconectá tu cuenta y aceptá el permiso."
+const MENSAJE_EXCEL_PRIVADO =
+  "El link del Excel no permite descarga directa (está restringido a usuarios de fyo). Descargalo como .xlsx desde Excel (Archivo → Crear una copia → Descargar) y subilo con “o subí el .xlsx descargado”."
+
+// Descarga el Excel desde su link de "Compartir" sin permisos de Microsoft.
+// Solo funciona si el link es "Cualquier persona con el vínculo"; si está
+// restringido a la organización, OneDrive devuelve la página de login.
+async function descargarExcelPublico(url: string): Promise<ArrayBuffer | null> {
+  let destino: URL
+  try {
+    destino = new URL(url)
+  } catch {
+    return null
+  }
+  if (destino.protocol !== "https:") return null
+  if (!/(\.sharepoint\.com|onedrive\.live\.com|1drv\.ms)$/i.test(destino.hostname)) return null
+  destino.searchParams.set("download", "1")
+  const res = await fetch(destino, { redirect: "follow", cache: "no-store" })
+  if (!res.ok) return null
+  const datos = await res.arrayBuffer()
+  const firma = new Uint8Array(datos.slice(0, 2))
+  // Los .xlsx son zip: empiezan con "PK".
+  return firma[0] === 0x50 && firma[1] === 0x4b ? datos : null
+}
 
 export type EnvioInvitacion = {
   id: number
@@ -133,27 +146,14 @@ export async function leerConfirmadosDelExcel(eventoId: number): Promise<Lectura
   const url = linksInvitacion(evento, ctx.marca).invitados
   if (!url) return { ok: false, error: "El evento no tiene cargado el link al Excel de invitados (Comunicaciones)." }
 
-  const token = (await cookies()).get(GRAPH_TOKEN_COOKIE)?.value
-  if (!token)
-    return { ok: false, error: "Para leer el Excel necesitamos reconectar tu cuenta de Microsoft.", reconectar: true }
-
   try {
-    const datos = await descargarArchivoCompartido(token, url)
+    const datos = await descargarExcelPublico(url)
+    if (!datos) return { ok: false, error: MENSAJE_EXCEL_PRIVADO }
     const lectura = confirmadosDelListado(datos)
     return { ok: true, ...lectura }
   } catch (err) {
-    if (err instanceof GraphPermisoBandejaError)
-      return {
-        ok: false,
-        error: "Para leer el Excel compartido necesitamos permiso a tus archivos. Reconectá tu cuenta y aceptá el permiso.",
-        reconectar: true,
-      }
-    if (err instanceof GraphAuthError)
-      return { ok: false, error: "Para leer el Excel necesitamos reconectar tu cuenta de Microsoft.", reconectar: true }
-    if (err instanceof GraphArchivoNoEncontradoError)
-      return { ok: false, error: "No pudimos abrir el Excel. Revisá que el link sea el de Compartir y que tengas acceso." }
     console.error("[invitaciones] error al leer el Excel:", err)
-    return { ok: false, error: "No pudimos leer el Excel. Probá de nuevo en unos minutos." }
+    return { ok: false, error: MENSAJE_EXCEL_PRIVADO }
   }
 }
 
@@ -182,7 +182,7 @@ function limpiarConfirmados(lista: unknown): Confirmado[] {
 
 export type ResultadoInvitacion =
   | { ok: true; enHilo: boolean; destinatarios: number; prueba: boolean }
-  | { ok: false; error: string; reconectar?: boolean; permisoBandeja?: boolean }
+  | { ok: false; error: string; reconectar?: boolean }
 
 export async function enviarInvitacion(input: {
   eventoId: number
@@ -249,11 +249,14 @@ export async function enviarInvitacion(input: {
       return { ok: true, enHilo: false, destinatarios: 1, prueba: true }
     }
 
-    // Se responde al último mail de la cadena; si no tiene id, al primero que lo tenga.
-    const responderA =
-      tipo === "actualizacion" ? (previos.data ?? []).find((f) => f.internet_message_id)?.internet_message_id : null
-
-    const enviado = await enviarMailEnHilo({ token, para, cc, subject: asunto, html, cuerpo, responderA })
+    const enviado = await enviarMailEnHilo({
+      token,
+      para,
+      cc,
+      subject: asunto,
+      html,
+      esRespuesta: tipo === "actualizacion",
+    })
 
     const { error } = await ctx.db.from(TABLA).insert({
       evento_id: evento.id,
@@ -264,16 +267,12 @@ export async function enviarInvitacion(input: {
       confirmados,
       responsable_comercial: responsableComercial || null,
       asunto,
-      internet_message_id: enviado.internetMessageId,
-      conversation_id: enviado.conversationId,
       enviado_por: ctx.sesion.usuario.email,
     })
     if (error) console.error("[invitaciones] no se pudo registrar el envío:", error.message)
 
     return { ok: true, enHilo: enviado.enHilo, destinatarios: para.length + cc.length, prueba: false }
   } catch (err) {
-    if (err instanceof GraphPermisoBandejaError)
-      return { ok: false, error: MENSAJE_PERMISO, reconectar: true, permisoBandeja: true }
     if (err instanceof GraphAuthError) return { ok: false, error: MENSAJE_RECONECTAR, reconectar: true }
     console.error("[invitaciones] error al enviar:", err)
     return { ok: false, error: "No se pudo enviar el mail. Probá de nuevo en unos minutos." }
