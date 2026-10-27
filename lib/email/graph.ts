@@ -24,6 +24,23 @@ async function graphJson<T>(token: string, path: string, init: RequestInit = {})
   return text ? (JSON.parse(text) as T) : null
 }
 
+export class GraphArchivoNoEncontradoError extends Error {}
+
+// Descarga un archivo de OneDrive/SharePoint a partir de su link de "Compartir",
+// con el permiso delegado Files.Read.All del usuario logueado.
+export async function descargarArchivoCompartido(token: string, url: string): Promise<ArrayBuffer> {
+  const id = `u!${Buffer.from(url).toString("base64").replace(/=+$/, "").replace(/\//g, "_").replace(/\+/g, "-")}`
+  const res = await fetch(`${GRAPH}/shares/${id}/driveItem/content`, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+  })
+  if (res.status === 401) throw new GraphAuthError("graph_auth_401")
+  if (res.status === 403) throw new GraphPermisoBandejaError("graph_auth_403")
+  if (res.status === 404 || res.status === 400) throw new GraphArchivoNoEncontradoError(`graph_${res.status}`)
+  if (!res.ok) throw new Error(`graph_${res.status}`)
+  return res.arrayBuffer()
+}
+
 type MensajeGraph = { id: string; internetMessageId?: string; conversationId?: string; body?: { content?: string } }
 
 const destinos = (lista: string[]) => lista.map((address) => ({ emailAddress: { address } }))

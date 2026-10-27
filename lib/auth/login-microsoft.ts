@@ -5,9 +5,10 @@ import { NEXT_COOKIE, rutaInternaSegura } from "@/lib/auth/next-path"
 // vía Microsoft Graph con el token que Azure entrega al iniciar sesión.
 const SCOPES = "email openid profile offline_access Mail.Send"
 
-// Mail.ReadWrite solo se pide al reconectar desde la invitación a clientes
-// (para responder dentro del mismo hilo); el login común no lo necesita.
-const SCOPE_BANDEJA = "Mail.ReadWrite"
+// Solo se piden al reconectar desde la invitación a clientes: Mail.ReadWrite
+// para responder dentro del mismo hilo y Files.Read.All para leer el Excel
+// compartido de invitados. El login común no los necesita.
+const SCOPE_BANDEJA = "Mail.ReadWrite Files.Read.All"
 
 export async function iniciarLoginMicrosoft(
   opts: { elegirCuenta?: boolean; next?: string | null; permisoBandeja?: boolean } = {},

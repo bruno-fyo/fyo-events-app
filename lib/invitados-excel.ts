@@ -1,10 +1,12 @@
+import * as XLSX from "xlsx"
 import { CONFIRMADO_VACIO, normalizarTexto, type Confirmado } from "@/lib/invitacion-html"
 
-type Campo = keyof Confirmado | "email" | "apellido"
+type Campo = keyof Confirmado | "email" | "apellido" | "confirmacion"
 
 // Orden de detección: los campos más específicos primero, así "cliente" no se
 // queda con la columna del asesor ni "nombre" con "nombre y apellido".
 const SINONIMOS: [Campo, string[]][] = [
+  ["confirmacion", ["confirmacion", "confirmado", "confirma", "asistencia"]],
   ["email", ["correo", "email", "e mail", "mail"]],
   ["asesor", ["asesor", "comercial a cargo", "ejecutivo", "responsable comercial"]],
   ["desarrollo", ["desarrollo comercial", "desarrollo"]],
@@ -18,22 +20,15 @@ const SINONIMOS: [Campo, string[]][] = [
 
 type Fila = Partial<Record<Campo, string>>
 
-const ANONIMO = /^(anonymous|anonimo|an[oó]nimo)$/i
-
 function mapearColumnas(encabezados: string[]): Map<Campo, number> {
   const norm = encabezados.map(normalizarTexto)
   const usadas = new Set<number>()
   const mapa = new Map<Campo, number>()
   for (const [campo, sinonimos] of SINONIMOS) {
     for (const s of sinonimos) {
-      let idx = -1
-      // Nos quedamos con la última coincidencia: en Forms las preguntas van
-      // después de las columnas automáticas (correo / nombre de quien respondió).
-      norm.forEach((h, i) => {
-        if (usadas.has(i) || !h.includes(s)) return
-        if (campo === "apellido" && h.includes("nombre")) return
-        idx = i
-      })
+      const idx = norm.findIndex(
+        (h, i) => !usadas.has(i) && h.includes(s) && !(campo === "apellido" && h.includes("nombre")),
+      )
       if (idx >= 0) {
         mapa.set(campo, idx)
         usadas.add(idx)
@@ -44,10 +39,11 @@ function mapearColumnas(encabezados: string[]): Map<Campo, number> {
   return mapa
 }
 
-async function leerFilas(file: File): Promise<Fila[]> {
-  const XLSX = await import("xlsx")
-  const libro = XLSX.read(await file.arrayBuffer(), { type: "array" })
-  let mejor: { filas: Fila[]; puntaje: number } = { filas: [], puntaje: 0 }
+// Elige la hoja y la fila de encabezado que mejor coinciden con las columnas
+// esperadas (puede haber títulos arriba del encabezado).
+function leerFilas(datos: ArrayBuffer): { filas: Fila[]; tieneConfirmacion: boolean } {
+  const libro = XLSX.read(datos, { type: "array" })
+  let mejor: { filas: Fila[]; mapa: Map<Campo, number> } = { filas: [], mapa: new Map() }
 
   for (const nombreHoja of libro.SheetNames) {
     const matriz = XLSX.utils.sheet_to_json<string[]>(libro.Sheets[nombreHoja], {
@@ -55,103 +51,61 @@ async function leerFilas(file: File): Promise<Fila[]> {
       raw: false,
       defval: "",
     })
-    // El encabezado puede no estar en la primera fila (títulos arriba).
     for (let r = 0; r < Math.min(15, matriz.length); r++) {
       const mapa = mapearColumnas((matriz[r] ?? []).map(String))
-      if (mapa.size <= mejor.puntaje) continue
+      if (mapa.size <= mejor.mapa.size) continue
       const filas = matriz
         .slice(r + 1)
         .map((fila) => {
           const o: Fila = {}
           mapa.forEach((col, campo) => {
-            const v = String(fila[col] ?? "").trim()
-            o[campo] = ANONIMO.test(v) ? "" : v
+            o[campo] = String(fila[col] ?? "").trim()
           })
           return o
         })
         .filter((o) => Object.values(o).some(Boolean))
-      mejor = { filas, puntaje: mapa.size }
+      mejor = { filas, mapa }
     }
   }
-  return mejor.filas
+  return { filas: mejor.filas, tieneConfirmacion: mejor.mapa.has("confirmacion") }
 }
 
-const SUFIJOS = /\b(s ?a ?i ?c ?(f ?i ?a)?|s ?a ?s|s ?r ?l|s ?a|s ?c ?a|y cia|hnos|hermanos|ltda|inc)\b/g
+const ES_SI = /^(si|s|yes|x|confirmado|confirmada|ok)$/
 
-function claveEmpresa(s: string): string {
-  return normalizarTexto(s).replace(/[.@]/g, " ").replace(SUFIJOS, " ").replace(/\s+/g, " ").trim()
+export type LecturaListado = {
+  confirmados: Confirmado[]
+  totalInvitados: number
+  tieneConfirmacion: boolean
 }
 
-function parecido(a: string, b: string): number {
-  if (!a || !b) return 0
-  if (a === b) return 1
-  if (a.length >= 4 && b.length >= 4 && (a.includes(b) || b.includes(a))) return 0.9
-  const ta = new Set(a.split(" ").filter((t) => t.length > 2))
-  const tb = new Set(b.split(" ").filter((t) => t.length > 2))
-  if (!ta.size || !tb.size) return 0
-  let comunes = 0
-  ta.forEach((t) => tb.has(t) && comunes++)
-  return comunes / Math.max(ta.size, tb.size)
-}
-
-export type ConfirmadoCruzado = Confirmado & { cruzado: boolean }
-
-function nombreDe(f: Fila): string {
-  return [f.nombre, f.apellido].filter(Boolean).join(" ").trim()
-}
-
-// Cruza las respuestas del formulario con el Excel de invitados: primero por
-// mail, después por grupo económico (tolerando S.A., SRL, mayúsculas, tildes).
-export async function cruzarConfirmados(
-  respuestas: File,
-  invitados: File | null,
-): Promise<{ confirmados: ConfirmadoCruzado[]; sinCruzar: number }> {
-  const filasForms = await leerFilas(respuestas)
-  const filasInv = invitados ? await leerFilas(invitados) : []
-
-  const porMail = new Map<string, Fila>()
-  for (const f of filasInv) if (f.email) porMail.set(f.email.toLowerCase(), f)
-  const empresas = filasInv
-    .filter((f) => f.grupo)
-    .map((f) => ({ clave: claveEmpresa(f.grupo ?? ""), fila: f }))
-
+// Del Excel de invitados toma solo las filas con "Si" en la columna Confirmación.
+export function confirmadosDelListado(datos: ArrayBuffer): LecturaListado {
+  const { filas, tieneConfirmacion } = leerFilas(datos)
   const vistos = new Set<string>()
-  const confirmados: ConfirmadoCruzado[] = []
+  const confirmados: Confirmado[] = []
 
-  for (const r of filasForms) {
-    const porEmail = r.email ? porMail.get(r.email.toLowerCase()) : undefined
-    let match = porEmail
-    if (!match && r.grupo) {
-      const clave = claveEmpresa(r.grupo)
-      let mejor = 0
-      for (const e of empresas) {
-        const p = parecido(clave, e.clave)
-        if (p > mejor && p >= 0.6) {
-          mejor = p
-          match = e.fila
-        }
-      }
-    }
-
-    const c: ConfirmadoCruzado = {
+  for (const f of filas) {
+    if (!ES_SI.test(normalizarTexto(f.confirmacion ?? ""))) continue
+    const c: Confirmado = {
       ...CONFIRMADO_VACIO,
-      grupo: match?.grupo || r.grupo || "",
-      desarrollo: r.desarrollo || match?.desarrollo || "",
-      categoria: r.categoria || match?.categoria || "",
-      actividad: r.actividad || match?.actividad || "",
-      asesor: r.asesor || match?.asesor || "",
-      // Nombre y posición son de la persona: del invitado solo si cruzó por mail.
-      nombre: nombreDe(r) || (porEmail ? nombreDe(porEmail) : ""),
-      posicion: r.posicion || porEmail?.posicion || "",
-      cruzado: !!match || !invitados,
+      grupo: f.grupo ?? "",
+      desarrollo: f.desarrollo ?? "",
+      categoria: f.categoria ?? "",
+      actividad: f.actividad ?? "",
+      asesor: f.asesor ?? "",
+      nombre: [f.nombre, f.apellido].filter(Boolean).join(" ").trim(),
+      posicion: f.posicion ?? "",
     }
     if (!c.grupo && !c.nombre) continue
-    const clave = r.email?.toLowerCase() || `${normalizarTexto(c.nombre)}|${claveEmpresa(c.grupo)}`
+    const clave = f.email?.toLowerCase() || `${normalizarTexto(c.nombre)}|${normalizarTexto(c.grupo)}`
     if (vistos.has(clave)) continue
     vistos.add(clave)
     confirmados.push(c)
   }
 
-  confirmados.sort((a, b) => a.grupo.localeCompare(b.grupo, "es"))
-  return { confirmados, sinCruzar: invitados ? confirmados.filter((c) => !c.cruzado).length : 0 }
+  return {
+    confirmados,
+    totalInvitados: filas.filter((f) => f.grupo || f.nombre).length,
+    tieneConfirmacion,
+  }
 }

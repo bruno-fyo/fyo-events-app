@@ -18,6 +18,9 @@ create table if not exists public.invitaciones_envios (
   enviado_at timestamptz not null default now()
 );
 
+-- Responsable comercial del taller (se carga a mano en cada envío).
+alter table public.invitaciones_envios add column if not exists responsable_comercial text;
+
 create index if not exists invitaciones_envios_evento_idx
   on public.invitaciones_envios (evento_id, marca, enviado_at desc);
 

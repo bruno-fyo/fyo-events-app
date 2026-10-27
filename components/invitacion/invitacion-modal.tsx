@@ -2,14 +2,19 @@
 
 import { useMemo, useState, useTransition } from "react"
 import useSWR from "swr"
-import { FileSpreadsheet, Loader2, Mail, Plus, Send, Trash2, Upload, Users, X } from "lucide-react"
+import { FileSpreadsheet, Loader2, Mail, Plus, RefreshCw, Send, Trash2, Users, X } from "lucide-react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import type { Evento } from "@/lib/eventos-data"
 import { iniciarLoginMicrosoft } from "@/lib/auth/login-microsoft"
-import { getEstadoInvitacion, enviarInvitacion, type EstadoInvitacion } from "@/app/actions/invitaciones"
+import {
+  getEstadoInvitacion,
+  enviarInvitacion,
+  leerConfirmadosDelExcel,
+  type EstadoInvitacion,
+} from "@/app/actions/invitaciones"
 import {
   COLUMNAS_CONFIRMADOS,
   CONFIRMADO_VACIO,
@@ -17,7 +22,6 @@ import {
   claveConfirmado,
   introPorDefecto,
   linksInvitacion,
-  responsableDe,
   type Confirmado,
   type TipoInvitacion,
 } from "@/lib/invitacion-html"
@@ -134,10 +138,9 @@ function InvitacionEditor({
   const [para, setPara] = useState<string[]>(estado.ultimo?.para ?? [])
   const [cc, setCc] = useState<string[]>(estado.ultimo?.cc ?? [])
   const [filas, setFilas] = useState<Fila[]>(() => (estado.ultimo?.confirmados ?? []).map((c) => conId(c)))
-  const [archivoForms, setArchivoForms] = useState<File | null>(null)
-  const [archivoInv, setArchivoInv] = useState<File | null>(null)
+  const [responsableComercial, setResponsableComercial] = useState(estado.ultimo?.responsableComercial ?? "")
   const [cargando, setCargando] = useState(false)
-  const [avisoCarga, setAvisoCarga] = useState<string | null>(null)
+  const [avisoCarga, setAvisoCarga] = useState<{ ok: boolean; texto: string; reconectar?: boolean } | null>(null)
   const [enviando, startEnvio] = useTransition()
   const [accion, setAccion] = useState<"prueba" | "envio" | null>(null)
   const [resultado, setResultado] = useState<{
@@ -148,7 +151,6 @@ function InvitacionEditor({
   } | null>(null)
 
   const links = linksInvitacion(evento, marca)
-  const resp = responsableDe(evento, marca)
   const anteriores = useMemo(
     () => new Set((estado.ultimo?.confirmados ?? []).map(claveConfirmado)),
     [estado.ultimo],
@@ -162,13 +164,27 @@ function InvitacionEditor({
         tipo,
         intro,
         nota,
+        responsableComercial,
+        vistaPrevia: true,
         confirmados: filas.map((f) => ({
           ...f,
           nuevo: tipo === "actualizacion" && !anteriores.has(claveConfirmado(f)),
         })),
       }).html,
-    [evento, marca, tipo, intro, nota, filas, anteriores],
+    [evento, marca, tipo, intro, nota, responsableComercial, filas, anteriores],
   )
+
+  function aplicarLectura(confirmados: Confirmado[], totalInvitados: number, tieneConfirmacion: boolean) {
+    if (!tieneConfirmacion) {
+      setAvisoCarga({ ok: false, texto: "No encontramos la columna “Confirmación” en el Excel." })
+      return
+    }
+    setFilas(confirmados.map((c) => conId(c)))
+    setAvisoCarga({
+      ok: true,
+      texto: `Se cargaron ${confirmados.length} confirmados (con “Si”) de ${totalInvitados} invitados.`,
+    })
+  }
 
   function cambiarTipo(t: TipoInvitacion) {
     setTipo(t)
@@ -176,23 +192,27 @@ function InvitacionEditor({
     setResultado(null)
   }
 
-  async function procesarExcel() {
-    if (!archivoForms) return
+  async function leerDelLink() {
     setCargando(true)
     setAvisoCarga(null)
     try {
-      const { cruzarConfirmados } = await import("@/lib/invitados-excel")
-      const { confirmados, sinCruzar } = await cruzarConfirmados(archivoForms, archivoInv)
-      setFilas(confirmados.map(({ cruzado, ...c }) => conId(c, cruzado)))
-      setAvisoCarga(
-        confirmados.length === 0
-          ? "No encontramos respuestas en el archivo. Revisá que sea el Excel exportado de Forms."
-          : sinCruzar
-            ? `Cargamos ${confirmados.length} confirmados. ${sinCruzar} no aparecen en el listado de invitados: completá sus datos a mano (están marcados).`
-            : `Cargamos ${confirmados.length} confirmados.`,
-      )
+      const res = await leerConfirmadosDelExcel(evento.id)
+      if (!res.ok) setAvisoCarga({ ok: false, texto: res.error, reconectar: res.reconectar })
+      else aplicarLectura(res.confirmados, res.totalInvitados, res.tieneConfirmacion)
+    } finally {
+      setCargando(false)
+    }
+  }
+
+  async function leerArchivo(file: File) {
+    setCargando(true)
+    setAvisoCarga(null)
+    try {
+      const { confirmadosDelListado } = await import("@/lib/invitados-excel")
+      const r = confirmadosDelListado(await file.arrayBuffer())
+      aplicarLectura(r.confirmados, r.totalInvitados, r.tieneConfirmacion)
     } catch {
-      setAvisoCarga("No pudimos leer el archivo. Probá con el .xlsx tal cual lo descarga Forms.")
+      setAvisoCarga({ ok: false, texto: "No pudimos leer el archivo. Probá con el .xlsx descargado." })
     } finally {
       setCargando(false)
     }
@@ -211,6 +231,7 @@ function InvitacionEditor({
         tipo,
         intro,
         nota,
+        responsableComercial,
         confirmados: filas.map(({ id: _id, cruzado: _c, ...c }) => c),
         para,
         cc,
@@ -271,7 +292,6 @@ function InvitacionEditor({
         <div className="rounded-xl border border-border bg-muted/30 p-4 text-sm">
           <p className="mb-2 font-medium text-foreground">Datos que toma del evento</p>
           <ul className="flex flex-col gap-1 text-fyo-gray">
-            <li>Responsable: {resp?.nombre ?? <Falta texto="sin responsable cargado" />}</li>
             <li>Excel de invitados: {links.invitados ? "cargado" : <Falta texto="falta cargarlo en Comunicaciones" />}</li>
             <li>Flyer: {links.flyer ? "carpeta de Comunicaciones" : <Falta texto="sin carpeta en Comunicaciones" />}</li>
             <li>Inscripción: {links.inscripcion ? "link del formulario" : <Falta texto="sin link de Forms" />}</li>
@@ -294,36 +314,73 @@ function InvitacionEditor({
           <Textarea id="inv-nota" rows={2} value={nota} onChange={(e) => setNota(e.target.value)} />
         </div>
 
-        <div className="flex flex-col gap-3 rounded-xl border border-border p-4">
-          <p className="text-sm font-medium text-foreground">Cargar confirmados desde Excel</p>
-          <ArchivoInput
-            id="inv-forms"
-            label="Respuestas del formulario (Forms)"
-            archivo={archivoForms}
-            onChange={setArchivoForms}
-          />
-          <ArchivoInput
-            id="inv-invitados"
-            label="Listado de invitados (para completar los datos)"
-            opcional
-            archivo={archivoInv}
-            onChange={setArchivoInv}
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="inv-resp" className="text-sm font-medium">
+            Responsable comercial del evento
+          </label>
+          <Input
+            id="inv-resp"
+            value={responsableComercial}
+            onChange={(e) => setResponsableComercial(e.target.value)}
+            placeholder="Ej: Alejandro Ibarra"
           />
           <p className="text-xs text-fyo-gray">
-            Se cruzan por mail y, si no coincide, por grupo económico. Reemplaza la tabla de abajo.
+            Sale en el cierre: “escríbannos a mí o a …, responsable comercial del evento”.
           </p>
-          <div>
+        </div>
+
+        <div className="flex flex-col gap-3 rounded-xl border border-border p-4">
+          <p className="text-sm font-medium text-foreground">Confirmados desde el Excel de invitados</p>
+          <p className="text-xs text-fyo-gray">
+            Lee el Excel compartido del evento y trae solo las filas con “Si” en la columna Confirmación.
+            Reemplaza la tabla de abajo.
+          </p>
+          <div className="flex flex-wrap items-center gap-3">
             <Button
               variant="outline"
-              onClick={procesarExcel}
-              disabled={!archivoForms || cargando}
+              onClick={leerDelLink}
+              disabled={!links.invitados || cargando}
               className="gap-2 rounded-lg border-fyo text-fyo hover:bg-fyo/10"
             >
-              {cargando ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Upload className="size-4" aria-hidden="true" />}
-              Cargar confirmados
+              {cargando ? (
+                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <RefreshCw className="size-4" aria-hidden="true" />
+              )}
+              {filas.length ? "Actualizar confirmados" : "Traer confirmados"}
             </Button>
+            <label className="flex cursor-pointer items-center gap-1.5 text-xs text-fyo-gray hover:text-fyo">
+              <FileSpreadsheet className="size-3.5" aria-hidden="true" />
+              <span className="underline underline-offset-2">o subí el .xlsx descargado</span>
+              <input
+                type="file"
+                accept=".xlsx,.xls,.csv"
+                className="sr-only"
+                onChange={(e) => {
+                  const f = e.target.files?.[0]
+                  e.target.value = ""
+                  if (f) leerArchivo(f)
+                }}
+              />
+            </label>
           </div>
-          {avisoCarga && <p role="status" className="text-sm text-foreground">{avisoCarga}</p>}
+          {avisoCarga && (
+            <p role="status" className={`text-sm ${avisoCarga.ok ? "text-foreground" : "text-destructive"}`}>
+              {avisoCarga.texto}
+              {avisoCarga.reconectar && (
+                <>
+                  {" "}
+                  <button
+                    type="button"
+                    onClick={() => iniciarLoginMicrosoft({ permisoBandeja: true })}
+                    className="font-semibold underline underline-offset-2"
+                  >
+                    Reconectar
+                  </button>
+                </>
+              )}
+            </p>
+          )}
         </div>
       </div>
 
@@ -364,7 +421,7 @@ function InvitacionEditor({
               {filas.length === 0 ? (
                 <tr>
                   <td colSpan={COLUMNAS_CONFIRMADOS.length + 1} className="px-3 py-6 text-center text-fyo-gray">
-                    Todavía no hay confirmados. Cargalos desde el Excel o agregá filas a mano.
+                    Todavía no hay confirmados. Traelos desde el Excel o agregá filas a mano.
                   </td>
                 </tr>
               ) : (
@@ -400,7 +457,7 @@ function InvitacionEditor({
           </table>
         </div>
         <p className="text-xs text-fyo-gray">
-          En rojo: no aparecen en el listado de invitados. En verde: nuevos desde el último envío (salen con la marca NUEVO).
+          En verde: nuevos desde el último envío (salen con la marca NUEVO).
         </p>
       </div>
 
@@ -575,7 +632,7 @@ function CasillasInput({
             e.preventDefault()
             agregar(`${borrador},${e.clipboardData.getData("text")}`)
           }}
-          placeholder={valores.length ? "" : "Pegá los mails separados por coma o punto y coma"}
+          placeholder={valores.length ? "" : "Pegá los mails separados por coma"}
           className="h-7 min-w-48 flex-1 border-0 bg-transparent px-1 focus-visible:ring-0"
         />
       </div>

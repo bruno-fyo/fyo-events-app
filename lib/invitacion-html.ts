@@ -129,7 +129,10 @@ export type DatosInvitacion = {
   tipo: TipoInvitacion
   intro: string
   nota: string
+  responsableComercial: string
   confirmados: ConfirmadoMail[]
+  // En la vista previa se marca el hueco del responsable si falta completarlo.
+  vistaPrevia?: boolean
 }
 
 // cuerpo: solo el bloque del mail (se usa al responder dentro del hilo, debajo
@@ -138,7 +141,7 @@ export function buildInvitacionHtml(d: DatosInvitacion): { html: string; cuerpo:
   const tema = TEMAS[d.marca]
   const { evento } = d
   const links = linksInvitacion(evento, d.marca)
-  const resp = responsableDe(evento, d.marca)
+  const respComercial = d.responsableComercial.trim()
   const nuevos = d.confirmados.filter((c) => c.nuevo).length
   const total = d.confirmados.length
 
@@ -146,7 +149,7 @@ export function buildInvitacionHtml(d: DatosInvitacion): { html: string; cuerpo:
   const datos = [
     filaDato(fechas.length > 1 ? "Fechas y horarios" : "Fecha y horario", fechas.map(esc).join("<br>"), tema),
     filaDato("Lugar", esc(evento.ubicacion), tema),
-    filaDato("Responsable", resp ? esc(resp.nombre) : "", tema),
+    filaDato("Resp. comercial", esc(respComercial), tema),
   ].join("")
 
   const resumen =
@@ -161,9 +164,11 @@ export function buildInvitacionHtml(d: DatosInvitacion): { html: string; cuerpo:
     links.inscripcion ? link(links.inscripcion, "Formulario de inscripción", tema) : "",
   ].filter(Boolean)
 
-  const cierreResponsable = resp
-    ? `Si desean sumar a alguien más, escríbannos a mí o a <b style="color:#2c3940;">${esc(resp.nombre)}</b>, responsable comercial del evento.`
-    : "Si desean sumar a alguien más, escríbannos."
+  const cierreResponsable = respComercial
+    ? `Si desean sumar a alguien más, escríbannos a mí o a <b style="color:#2c3940;">${esc(respComercial)}</b>, responsable comercial del evento.`
+    : d.vistaPrevia
+      ? `Si desean sumar a alguien más, escríbannos a mí o a <span style="background-color:#fde68a; color:#78350f; padding:0 4px; border-radius:4px;">[responsable comercial]</span>, responsable comercial del evento.`
+      : "Si desean sumar a alguien más, escríbannos a mí."
 
   const cuerpo = `
 <table role="presentation" class="container" width="680" cellpadding="0" cellspacing="0" border="0" style="width:680px; max-width:680px; background-color:#ffffff; border-radius:24px; overflow:hidden; border:1px solid #e3e8eb;">

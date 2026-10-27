@@ -6,8 +6,10 @@ import { getSesionConPermisos } from "@/lib/auth/permisos"
 import { esEmailCorporativoValido, marcaDeEmail } from "@/lib/auth/dominios"
 import { getEventos } from "@/app/actions/eventos"
 import {
+  descargarArchivoCompartido,
   enviarMailEnHilo,
   enviarMailHtml,
+  GraphArchivoNoEncontradoError,
   GraphAuthError,
   GraphPermisoBandejaError,
   GRAPH_TOKEN_COOKIE,
@@ -17,9 +19,11 @@ import {
   buildInvitacionHtml,
   claveConfirmado,
   COLUMNAS_CONFIRMADOS,
+  linksInvitacion,
   type Confirmado,
   type TipoInvitacion,
 } from "@/lib/invitacion-html"
+import { confirmadosDelListado } from "@/lib/invitados-excel"
 
 const TABLA = "invitaciones_envios"
 const MAX_DESTINATARIOS = 100
@@ -42,7 +46,7 @@ export type EstadoInvitacion =
   | {
       ok: true
       envios: EnvioInvitacion[]
-      ultimo: { para: string[]; cc: string[]; confirmados: Confirmado[] } | null
+      ultimo: { para: string[]; cc: string[]; confirmados: Confirmado[]; responsableComercial: string } | null
       sinScript?: boolean
     }
   | { ok: false; error: string }
@@ -53,6 +57,7 @@ type Fila = {
   para: string[] | null
   cc: string[] | null
   confirmados: Confirmado[] | null
+  responsable_comercial: string | null
   internet_message_id: string | null
   enviado_por: string
   enviado_at: string
@@ -74,7 +79,7 @@ async function contexto() {
 async function leerEnvios(db: NonNullable<typeof supabaseAdmin>, eventoId: number, marca: string) {
   return db
     .from(TABLA)
-    .select("id,tipo,para,cc,confirmados,internet_message_id,enviado_por,enviado_at")
+    .select("id,tipo,para,cc,confirmados,responsable_comercial,internet_message_id,enviado_por,enviado_at")
     .eq("evento_id", eventoId)
     .eq("marca", marca)
     .order("enviado_at", { ascending: false })
@@ -103,7 +108,52 @@ export async function getEstadoInvitacion(eventoId: number): Promise<EstadoInvit
       destinatarios: (f.para?.length ?? 0) + (f.cc?.length ?? 0),
       confirmados: f.confirmados?.length ?? 0,
     })),
-    ultimo: u ? { para: u.para ?? [], cc: u.cc ?? [], confirmados: u.confirmados ?? [] } : null,
+    ultimo: u
+      ? {
+          para: u.para ?? [],
+          cc: u.cc ?? [],
+          confirmados: u.confirmados ?? [],
+          responsableComercial: u.responsable_comercial ?? "",
+        }
+      : null,
+  }
+}
+
+export type LecturaExcel =
+  | { ok: true; confirmados: Confirmado[]; totalInvitados: number; tieneConfirmacion: boolean }
+  | { ok: false; error: string; reconectar?: boolean }
+
+// Lee el Excel compartido de invitados (link cargado en Comunicaciones del
+// evento) y devuelve solo las filas con "Si" en la columna Confirmación.
+export async function leerConfirmadosDelExcel(eventoId: number): Promise<LecturaExcel> {
+  const ctx = await contexto()
+  if (!ctx.ok) return ctx
+  const evento = (await getEventos()).find((e) => e.id === Number(eventoId))
+  if (!evento) return { ok: false, error: "No encontramos el evento." }
+  const url = linksInvitacion(evento, ctx.marca).invitados
+  if (!url) return { ok: false, error: "El evento no tiene cargado el link al Excel de invitados (Comunicaciones)." }
+
+  const token = (await cookies()).get(GRAPH_TOKEN_COOKIE)?.value
+  if (!token)
+    return { ok: false, error: "Para leer el Excel necesitamos reconectar tu cuenta de Microsoft.", reconectar: true }
+
+  try {
+    const datos = await descargarArchivoCompartido(token, url)
+    const lectura = confirmadosDelListado(datos)
+    return { ok: true, ...lectura }
+  } catch (err) {
+    if (err instanceof GraphPermisoBandejaError)
+      return {
+        ok: false,
+        error: "Para leer el Excel compartido necesitamos permiso a tus archivos. Reconectá tu cuenta y aceptá el permiso.",
+        reconectar: true,
+      }
+    if (err instanceof GraphAuthError)
+      return { ok: false, error: "Para leer el Excel necesitamos reconectar tu cuenta de Microsoft.", reconectar: true }
+    if (err instanceof GraphArchivoNoEncontradoError)
+      return { ok: false, error: "No pudimos abrir el Excel. Revisá que el link sea el de Compartir y que tengas acceso." }
+    console.error("[invitaciones] error al leer el Excel:", err)
+    return { ok: false, error: "No pudimos leer el Excel. Probá de nuevo en unos minutos." }
   }
 }
 
@@ -139,6 +189,7 @@ export async function enviarInvitacion(input: {
   tipo: TipoInvitacion
   intro: string
   nota: string
+  responsableComercial: string
   confirmados: Confirmado[]
   para: string[]
   cc: string[]
@@ -166,6 +217,7 @@ export async function enviarInvitacion(input: {
   const confirmados = limpiarConfirmados(input.confirmados)
   const intro = String(input.intro ?? "").trim().slice(0, 2000)
   const nota = String(input.nota ?? "").trim().slice(0, 2000)
+  const responsableComercial = String(input.responsableComercial ?? "").trim().slice(0, 120)
 
   const previos = await leerEnvios(ctx.db, evento.id, ctx.marca)
   const sinScript = esFaltaTabla(previos.error)
@@ -180,7 +232,15 @@ export async function enviarInvitacion(input: {
     nuevo: tipo === "actualizacion" && !anteriores.has(claveConfirmado(c)),
   }))
 
-  const { html, cuerpo } = buildInvitacionHtml({ evento, marca: ctx.marca, tipo, intro, nota, confirmados: conNuevos })
+  const { html, cuerpo } = buildInvitacionHtml({
+    evento,
+    marca: ctx.marca,
+    tipo,
+    intro,
+    nota,
+    responsableComercial,
+    confirmados: conNuevos,
+  })
   const asunto = asuntoInvitacion(evento)
 
   try {
@@ -202,6 +262,7 @@ export async function enviarInvitacion(input: {
       para,
       cc,
       confirmados,
+      responsable_comercial: responsableComercial || null,
       asunto,
       internet_message_id: enviado.internetMessageId,
       conversation_id: enviado.conversationId,
