@@ -30,11 +30,13 @@ export interface DiaEvento {
 // Material de difusión de una empresa: un único link a la carpeta de OneDrive / SharePoint.
 export interface ComunicacionLinks {
   carpeta: string
+  // Excel compartido con el listado de clientes a invitar (lo usa el reporte de invitación).
+  invitados: string
 }
 
 export type Comunicaciones = Record<"fyo" | "amauta", ComunicacionLinks>
 
-export const COMUNICACION_VACIA: ComunicacionLinks = { carpeta: "" }
+export const COMUNICACION_VACIA: ComunicacionLinks = { carpeta: "", invitados: "" }
 
 export interface Lead {
   nombre: string
@@ -110,8 +112,8 @@ export const eventos = pgTable("eventos", {
     .$type<Comunicaciones>()
     .notNull()
     .default({
-      fyo: { carpeta: "" },
-      amauta: { carpeta: "" },
+      fyo: { carpeta: "", invitados: "" },
+      amauta: { carpeta: "", invitados: "" },
     }),
   leads: jsonb("leads").$type<Lead[]>().notNull().default([]),
   encuestasRespuestas: jsonb("encuestas_respuestas")

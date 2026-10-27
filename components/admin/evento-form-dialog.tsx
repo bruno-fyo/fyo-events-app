@@ -749,6 +749,21 @@ export function EventoFormDialog({
                   autoComplete="off"
                 />
               </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="com-invitados">Excel de clientes a invitar</Label>
+                <Input
+                  id="com-invitados"
+                  type="url"
+                  inputMode="url"
+                  value={comunic[vistaEf].invitados ?? ""}
+                  onChange={(e) => patchComunic("invitados", e.target.value)}
+                  placeholder="https://..."
+                  autoComplete="off"
+                />
+                <span className="text-xs text-fyo-gray">
+                  Se incluye en el mail de invitación a clientes.
+                </span>
+              </div>
             </div>
 
             <div className="flex flex-col gap-2">

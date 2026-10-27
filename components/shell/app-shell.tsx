@@ -11,6 +11,7 @@ import { InicioView } from "@/components/inicio/inicio-view"
 import { CostosView } from "@/components/costos/costos-view"
 import { EventoModal } from "@/components/evento/evento-modal"
 import { AgendaModal } from "@/components/agenda/agenda-modal"
+import { InvitacionModal } from "@/components/invitacion/invitacion-modal"
 import type { Evento } from "@/lib/eventos-data"
 import { eventosDeCategoria } from "@/lib/eventos-data"
 import {
@@ -60,10 +61,15 @@ export function AppShell({
   const [query, setQuery] = useState("")
   const [evento, setEvento] = useState<Evento | null>(null)
   const [agendaOpen, setAgendaOpen] = useState(false)
+  const [invitacionOpen, setInvitacionOpen] = useState(false)
 
   function handleSelect(item: NavItem) {
     if (item.id === "agenda") {
       if (permisos.generarAgenda) setAgendaOpen(true)
+      return
+    }
+    if (item.id === "invitacion") {
+      if (permisos.generarAgenda) setInvitacionOpen(true)
       return
     }
     if (item.id === "costos" && !permisos.verCostos) return
@@ -165,6 +171,14 @@ export function AppShell({
         <AgendaModal
           open={agendaOpen}
           onOpenChange={setAgendaOpen}
+          eventos={eventosPermitidos}
+          marca={esAmauta ? "amauta" : "fyo"}
+        />
+      )}
+      {permisos.generarAgenda && (
+        <InvitacionModal
+          open={invitacionOpen}
+          onOpenChange={setInvitacionOpen}
           eventos={eventosPermitidos}
           marca={esAmauta ? "amauta" : "fyo"}
         />

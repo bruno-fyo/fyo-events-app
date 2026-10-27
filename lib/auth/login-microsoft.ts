@@ -5,7 +5,13 @@ import { NEXT_COOKIE, rutaInternaSegura } from "@/lib/auth/next-path"
 // vía Microsoft Graph con el token que Azure entrega al iniciar sesión.
 const SCOPES = "email openid profile offline_access Mail.Send"
 
-export async function iniciarLoginMicrosoft(opts: { elegirCuenta?: boolean; next?: string | null } = {}) {
+// Mail.ReadWrite solo se pide al reconectar desde la invitación a clientes
+// (para responder dentro del mismo hilo); el login común no lo necesita.
+const SCOPE_BANDEJA = "Mail.ReadWrite"
+
+export async function iniciarLoginMicrosoft(
+  opts: { elegirCuenta?: boolean; next?: string | null; permisoBandeja?: boolean } = {},
+) {
   // Guardamos a dónde volver en una cookie: el redirectTo de preview pasa por
   // el proxy de v0 y no conserva query params propios.
   const next = rutaInternaSegura(opts.next)
@@ -16,7 +22,7 @@ export async function iniciarLoginMicrosoft(opts: { elegirCuenta?: boolean; next
   return supabase.auth.signInWithOAuth({
     provider: "azure",
     options: {
-      scopes: SCOPES,
+      scopes: opts.permisoBandeja ? `${SCOPES} ${SCOPE_BANDEJA}` : SCOPES,
       // Tras cerrar sesión, Microsoft vuelve a pedir la cuenta en vez de
       // reingresar en silencio con la última usada.
       queryParams: opts.elegirCuenta ? { prompt: "select_account" } : undefined,
