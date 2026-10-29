@@ -2,7 +2,13 @@ import type { Evento } from "@/lib/eventos-data"
 import { comunicacionDe } from "@/lib/eventos-data"
 import { TEMAS, esc, safeUrl, footerHtml, lineasFechas, type MarcaAgenda, type Tema } from "@/lib/agenda-html"
 
-export type TipoInvitacion = "primer" | "actualizacion"
+export type TipoInvitacion = "primer" | "actualizacion" | "confirmados"
+
+const ETIQUETA_TIPO: Record<TipoInvitacion, string> = {
+  primer: "Listado de clientes",
+  actualizacion: "Actualización de confirmados",
+  confirmados: "Confirmados",
+}
 
 export type Confirmado = {
   grupo: string
@@ -52,9 +58,9 @@ export function claveConfirmado(c: Confirmado): string {
 }
 
 export function introPorDefecto(tipo: TipoInvitacion, evento: Pick<Evento, "nombre">): string {
-  return tipo === "primer"
-    ? `Ayer comenzamos a invitar por email a nuestros clientes al ${evento.nombre}.`
-    : "Actualizo el listado de clientes confirmados hasta el momento."
+  if (tipo === "primer") return `Ayer comenzamos a invitar por email a nuestros clientes al ${evento.nombre}.`
+  if (tipo === "confirmados") return `Les compartimos el listado final de clientes confirmados al ${evento.nombre}.`
+  return "Actualizo el listado de clientes confirmados hasta el momento."
 }
 
 export function asuntoInvitacion(evento: Pick<Evento, "nombre">): string {
@@ -156,26 +162,20 @@ export function buildInvitacionHtml(d: DatosInvitacion): { html: string; cuerpo:
     total === 0
       ? ""
       : `${total === 1 ? "Ya tenemos 1 confirmado" : `Ya tenemos ${total} confirmados`}${
-          d.tipo === "actualizacion" && nuevos ? ` · ${nuevos} ${nuevos === 1 ? "nuevo" : "nuevos"} desde el último envío` : ""
+          d.tipo !== "primer" && nuevos ? ` · ${nuevos} ${nuevos === 1 ? "nuevo" : "nuevos"} desde el último envío` : ""
         }.`
 
-  const refuerzo = [
-    links.flyer ? link(links.flyer, "Flyer y material para WhatsApp", tema) : "",
-    links.inscripcion ? link(links.inscripcion, "Formulario de inscripción", tema) : "",
-  ].filter(Boolean)
-
-  const cierreResponsable = respComercial
-    ? `Si desean sumar a alguien más, escríbannos a mí o a <b style="color:#2c3940;">${esc(respComercial)}</b>, responsable comercial del evento.`
-    : d.vistaPrevia
-      ? `Si desean sumar a alguien más, escríbannos a mí o a <span style="background-color:#fde68a; color:#78350f; padding:0 4px; border-radius:4px;">[responsable comercial]</span>, responsable comercial del evento.`
-      : "Si desean sumar a alguien más, escríbannos a mí."
+  // El envío final ya no invita a nadie más: sin listado de invitados ni flyer.
+  const esFinal = d.tipo === "confirmados"
+  const linkInvitados = esFinal ? "" : links.invitados
+  const refuerzo = !esFinal && links.flyer ? [link(links.flyer, "Flyer y forms para compartir", tema)] : []
 
   const cuerpo = `
 <table role="presentation" class="container" width="680" cellpadding="0" cellspacing="0" border="0" style="width:680px; max-width:680px; background-color:#ffffff; border-radius:24px; overflow:hidden; border:1px solid #e3e8eb;">
   <tr>
     <td class="hero-pad" bgcolor="${tema.heroBase}" style="background-color:${tema.heroBase}; background-image:${tema.heroGradiente}; padding:40px 40px 36px 40px; border-radius:24px 24px 0 0;">
       <img src="${tema.logo}" alt="${tema.nombre}" height="${tema.logoAlto}" style="display:block; height:${tema.logoAlto}px; width:auto; border:0;">
-      <div class="fallback-font" style="font-family:${tema.fuente}; font-size:11px; font-weight:600; letter-spacing:3px; text-transform:uppercase; color:${tema.heroEtiqueta}; padding:30px 0 10px 0;">${d.tipo === "primer" ? "Clientes a invitar" : "Actualización de confirmados"}</div>
+      <div class="fallback-font" style="font-family:${tema.fuente}; font-size:11px; font-weight:600; letter-spacing:3px; text-transform:uppercase; color:${tema.heroEtiqueta}; padding:30px 0 10px 0;">${ETIQUETA_TIPO[d.tipo]}</div>
       <div class="headline fallback-font" style="font-family:${tema.fuente}; font-size:28px; line-height:1.2; font-weight:700; color:#ffffff;">${esc(evento.nombre)}</div>
     </td>
   </tr>
@@ -189,9 +189,9 @@ export function buildInvitacionHtml(d: DatosInvitacion): { html: string; cuerpo:
           <td style="padding:18px 22px;">
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="fallback-font" style="font-family:${tema.fuente}; font-size:14px; line-height:1.45;">${datos}
             </table>${
-              links.invitados
+              linkInvitados
                 ? `
-            <div style="padding-top:12px;">${link(links.invitados, "Listado de clientes a invitar", tema)}</div>`
+            <div style="padding-top:12px;">${link(linkInvitados, "Listado de clientes a invitar", tema)}</div>`
                 : ""
             }
           </td>
@@ -224,7 +224,6 @@ ${
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:${tema.fondoCierre}; border-radius:14px; margin-top:20px;">
         <tr>
           <td class="fallback-font" style="padding:18px 22px; font-family:${tema.fuente}; font-size:13.5px; line-height:1.55; color:#54626a;">
-            ${cierreResponsable}<br><br>
             ¡Gracias!<br>
             <b style="color:#2c3940;">Equipo ${tema.nombre}</b> · Área Marketing y Comunicación
           </td>
