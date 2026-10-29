@@ -7,7 +7,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
-import type { Evento } from "@/lib/eventos-data"
+import { eventosDeCategoria, type Evento } from "@/lib/eventos-data"
+import { NAV } from "@/lib/constants"
 import { iniciarLoginMicrosoft } from "@/lib/auth/login-microsoft"
 import {
   getEstadoInvitacion,
@@ -52,8 +53,22 @@ export function InvitacionModal({
       .filter((e) => e.estado !== "no" && (e.fechaFin || e.fechaInicio || "9999") >= hoy)
       .sort((a, b) => (a.fechaInicio ?? "").localeCompare(b.fechaInicio ?? ""))
   }, [eventos])
+  const categorias = useMemo(
+    () =>
+      NAV.flatMap((g) => g.items)
+        .filter((item) => item.kind === "category")
+        .map((item) => ({ id: item.id, label: item.label, cantidad: eventosDeCategoria(proximos, item.id).length }))
+        .filter((c) => c.cantidad > 0)
+        .sort((a, b) => a.label.localeCompare(b.label, "es")),
+    [proximos],
+  )
+  const [categoriaId, setCategoriaId] = useState("")
+  const eventosCategoria = useMemo(
+    () => (categoriaId ? eventosDeCategoria(proximos, categoriaId) : []),
+    [proximos, categoriaId],
+  )
   const [eventoId, setEventoId] = useState<number | null>(null)
-  const evento = proximos.find((e) => e.id === eventoId) ?? null
+  const evento = eventosCategoria.find((e) => e.id === eventoId) ?? null
 
   const { data, isLoading, mutate } = useSWR(
     open && evento ? ["invitacion", evento.id] : null,
@@ -71,21 +86,42 @@ export function InvitacionModal({
           </DialogTitle>
         </DialogHeader>
         <div className="flex max-h-[calc(92vh-65px)] flex-col gap-5 overflow-y-auto p-6">
-          <label className="flex flex-col gap-1.5 text-sm">
-            <span className="font-medium text-foreground">Evento</span>
-            <select
-              value={eventoId ?? ""}
-              onChange={(e) => setEventoId(e.target.value ? Number(e.target.value) : null)}
-              className={SELECT}
-            >
-              <option value="">Elegí un evento…</option>
-              {proximos.map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.nombre} · {e.fecha}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+            <label className="flex flex-col gap-1.5 text-sm">
+              <span className="font-medium text-foreground">Categoría</span>
+              <select
+                value={categoriaId}
+                onChange={(e) => {
+                  setCategoriaId(e.target.value)
+                  setEventoId(null)
+                }}
+                className={SELECT}
+              >
+                <option value="">Elegí una categoría…</option>
+                {categorias.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.label} ({c.cantidad})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1.5 text-sm">
+              <span className="font-medium text-foreground">Evento</span>
+              <select
+                value={eventoId ?? ""}
+                onChange={(e) => setEventoId(e.target.value ? Number(e.target.value) : null)}
+                disabled={!categoriaId}
+                className={`${SELECT} disabled:cursor-not-allowed disabled:opacity-60`}
+              >
+                <option value="">{categoriaId ? "Elegí un evento…" : "Primero elegí la categoría"}</option>
+                {eventosCategoria.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.nombre} · {e.fecha}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
 
           {!evento ? (
             <p className="py-10 text-center text-sm text-fyo-gray">
