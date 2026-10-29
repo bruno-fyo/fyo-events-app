@@ -31,7 +31,7 @@ const geistMono = Geist_Mono({
 })
 
 export const metadata: Metadata = {
-  title: 'fyo · Eventos de terceros',
+  title: 'fyo · Eventos',
   description:
     'Gestión interna de eventos de terceros — inversión, costos y consultas con IA.',
   generator: 'v0.app',

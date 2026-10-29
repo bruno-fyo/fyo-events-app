@@ -250,8 +250,8 @@ function InvitacionEditor({
             {(
               [
                 ["primer", "Primer envío", "Abre la cadena de mails"],
-                ["actualizacion", "Actualización", hayPrevio ? "Mismo hilo, las veces que quieras" : "Primero hacé el primer envío"],
-                ["confirmados", "Confirmados", hayPrevio ? "Listado final, sin links para invitar" : "Primero hacé el primer envío"],
+                ["actualizacion", "Actualización", "Las veces que quieras"],
+                ["confirmados", "Confirmados", "Listado final, sin links para invitar"],
               ] as const
             ).map(([valor, titulo, desc]) => (
               <label
@@ -265,7 +265,7 @@ function InvitacionEditor({
                   name="tipo-envio"
                   value={valor}
                   checked={tipo === valor}
-                  disabled={valor !== "primer" && !hayPrevio}
+
                   onChange={() => cambiarTipo(valor)}
                   className="sr-only"
                 />

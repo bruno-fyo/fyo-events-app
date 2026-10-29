@@ -53,7 +53,7 @@ export default async function AdminPage() {
             )}
           </div>
           <p className="mt-1 text-sm text-white/80">
-            Administración · Eventos de terceros
+            Administración · Eventos
           </p>
         </div>
       </header>
