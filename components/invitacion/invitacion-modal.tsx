@@ -250,7 +250,7 @@ function InvitacionEditor({
             {(
               [
                 ["primer", "Primer envío", "Abre la cadena de mails"],
-                ["actualizacion", "Actualización", hayPrevio ? "Responde en el mismo hilo" : "Primero hacé el primer envío"],
+                ["actualizacion", "Actualización", hayPrevio ? "Mismo hilo, las veces que quieras" : "Primero hacé el primer envío"],
                 ["confirmados", "Confirmados", hayPrevio ? "Listado final, sin links para invitar" : "Primero hacé el primer envío"],
               ] as const
             ).map(([valor, titulo, desc]) => (
@@ -284,7 +284,7 @@ function InvitacionEditor({
           </ul>
           {tipo === "confirmados" && (
             <p className="mt-2 text-xs text-fyo-gray">
-              En el envío de confirmados no van el listado de invitados ni el flyer: es la versión final.
+              En el envío de confirmados no van el listado de invitados, el flyer ni la frase para sumar a alguien más: es la versión final.
             </p>
           )}
         </div>
@@ -316,7 +316,7 @@ function InvitacionEditor({
             placeholder="Ej: Alejandro Ibarra"
           />
           <p className="text-xs text-fyo-gray">
-            Sale en los datos del evento como “Resp. comercial”.
+            Sale en los datos del evento y, en el primer envío y las actualizaciones, en “Si desean sumar a alguien más…”.
           </p>
         </div>
 

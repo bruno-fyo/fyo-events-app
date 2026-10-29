@@ -5,9 +5,9 @@ import { TEMAS, esc, safeUrl, footerHtml, lineasFechas, type MarcaAgenda, type T
 export type TipoInvitacion = "primer" | "actualizacion" | "confirmados"
 
 const ETIQUETA_TIPO: Record<TipoInvitacion, string> = {
-  primer: "Listado de clientes",
+  primer: "Clientes a invitar",
   actualizacion: "Actualización de confirmados",
-  confirmados: "Confirmados",
+  confirmados: "Clientes confirmados",
 }
 
 export type Confirmado = {
@@ -169,6 +169,15 @@ export function buildInvitacionHtml(d: DatosInvitacion): { html: string; cuerpo:
   const esFinal = d.tipo === "confirmados"
   const linkInvitados = esFinal ? "" : links.invitados
   const refuerzo = !esFinal && links.flyer ? [link(links.flyer, "Flyer y forms para compartir", tema)] : []
+  const nombreResp = respComercial
+    ? esc(respComercial)
+    : d.vistaPrevia
+      ? `<span style="background-color:#fff3c4; color:#8a6d00; padding:0 4px; border-radius:4px;">[responsable comercial]</span>`
+      : ""
+  const sumarAlguien =
+    !esFinal && nombreResp
+      ? `Si desean sumar a alguien más, escríbannos a mí o a ${nombreResp}, responsable comercial del evento.<br><br>`
+      : ""
 
   const cuerpo = `
 <table role="presentation" class="container" width="680" cellpadding="0" cellspacing="0" border="0" style="width:680px; max-width:680px; background-color:#ffffff; border-radius:24px; overflow:hidden; border:1px solid #e3e8eb;">
@@ -224,7 +233,7 @@ ${
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:${tema.fondoCierre}; border-radius:14px; margin-top:20px;">
         <tr>
           <td class="fallback-font" style="padding:18px 22px; font-family:${tema.fuente}; font-size:13.5px; line-height:1.55; color:#54626a;">
-            ¡Gracias!<br>
+            ${sumarAlguien}¡Gracias!<br>
             <b style="color:#2c3940;">Equipo ${tema.nombre}</b> · Área Marketing y Comunicación
           </td>
         </tr>
