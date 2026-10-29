@@ -2,17 +2,17 @@
 
 import { useMemo, useState, useTransition } from "react"
 import useSWR from "swr"
-import { FileSpreadsheet, Loader2, Mail, Plus, RefreshCw, Send, Trash2, Users, X } from "lucide-react"
+import { FileSpreadsheet, Loader2, Mail, Plus, Send, Trash2, Users, X } from "lucide-react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
-import type { Evento } from "@/lib/eventos-data"
+import { eventosDeCategoria, type Evento } from "@/lib/eventos-data"
+import { NAV } from "@/lib/constants"
 import { iniciarLoginMicrosoft } from "@/lib/auth/login-microsoft"
 import {
   getEstadoInvitacion,
   enviarInvitacion,
-  leerConfirmadosDelExcel,
   type EstadoInvitacion,
 } from "@/app/actions/invitaciones"
 import {
@@ -53,8 +53,22 @@ export function InvitacionModal({
       .filter((e) => e.estado !== "no" && (e.fechaFin || e.fechaInicio || "9999") >= hoy)
       .sort((a, b) => (a.fechaInicio ?? "").localeCompare(b.fechaInicio ?? ""))
   }, [eventos])
+  const categorias = useMemo(
+    () =>
+      NAV.flatMap((g) => g.items)
+        .filter((item) => item.kind === "category")
+        .map((item) => ({ id: item.id, label: item.label, cantidad: eventosDeCategoria(proximos, item.id).length }))
+        .filter((c) => c.cantidad > 0)
+        .sort((a, b) => a.label.localeCompare(b.label, "es")),
+    [proximos],
+  )
+  const [categoriaId, setCategoriaId] = useState("")
+  const eventosCategoria = useMemo(
+    () => (categoriaId ? eventosDeCategoria(proximos, categoriaId) : []),
+    [proximos, categoriaId],
+  )
   const [eventoId, setEventoId] = useState<number | null>(null)
-  const evento = proximos.find((e) => e.id === eventoId) ?? null
+  const evento = eventosCategoria.find((e) => e.id === eventoId) ?? null
 
   const { data, isLoading, mutate } = useSWR(
     open && evento ? ["invitacion", evento.id] : null,
@@ -72,21 +86,42 @@ export function InvitacionModal({
           </DialogTitle>
         </DialogHeader>
         <div className="flex max-h-[calc(92vh-65px)] flex-col gap-5 overflow-y-auto p-6">
-          <label className="flex flex-col gap-1.5 text-sm">
-            <span className="font-medium text-foreground">Evento</span>
-            <select
-              value={eventoId ?? ""}
-              onChange={(e) => setEventoId(e.target.value ? Number(e.target.value) : null)}
-              className={SELECT}
-            >
-              <option value="">Elegí un evento…</option>
-              {proximos.map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.nombre} · {e.fecha}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+            <label className="flex flex-col gap-1.5 text-sm">
+              <span className="font-medium text-foreground">Categoría</span>
+              <select
+                value={categoriaId}
+                onChange={(e) => {
+                  setCategoriaId(e.target.value)
+                  setEventoId(null)
+                }}
+                className={SELECT}
+              >
+                <option value="">Elegí una categoría…</option>
+                {categorias.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.label} ({c.cantidad})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1.5 text-sm">
+              <span className="font-medium text-foreground">Evento</span>
+              <select
+                value={eventoId ?? ""}
+                onChange={(e) => setEventoId(e.target.value ? Number(e.target.value) : null)}
+                disabled={!categoriaId}
+                className={`${SELECT} disabled:cursor-not-allowed disabled:opacity-60`}
+              >
+                <option value="">{categoriaId ? "Elegí un evento…" : "Primero elegí la categoría"}</option>
+                {eventosCategoria.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.nombre} · {e.fecha}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
 
           {!evento ? (
             <p className="py-10 text-center text-sm text-fyo-gray">
@@ -116,6 +151,8 @@ export function InvitacionModal({
   )
 }
 
+const NOTA_POR_DEFECTO = "El año pasado algunos clientes nos sugirieron el horario; lo tuvimos en cuenta."
+
 function InvitacionEditor({
   evento,
   marca,
@@ -132,9 +169,7 @@ function InvitacionEditor({
   const hayPrevio = estado.envios.length > 0
   const [tipo, setTipo] = useState<TipoInvitacion>(hayPrevio ? "actualizacion" : "primer")
   const [intro, setIntro] = useState(() => introPorDefecto(hayPrevio ? "actualizacion" : "primer", evento))
-  const [nota, setNota] = useState(
-    hayPrevio ? "" : "El año pasado algunos clientes nos sugirieron el horario; lo tuvimos en cuenta.",
-  )
+  const [nota, setNota] = useState(hayPrevio ? "" : NOTA_POR_DEFECTO)
   const [para, setPara] = useState<string[]>(estado.ultimo?.para ?? [])
   const [cc, setCc] = useState<string[]>(estado.ultimo?.cc ?? [])
   const [filas, setFilas] = useState<Fila[]>(() => (estado.ultimo?.confirmados ?? []).map((c) => conId(c)))
@@ -167,7 +202,7 @@ function InvitacionEditor({
         vistaPrevia: true,
         confirmados: filas.map((f) => ({
           ...f,
-          nuevo: tipo === "actualizacion" && !anteriores.has(claveConfirmado(f)),
+          nuevo: tipo !== "primer" && !anteriores.has(claveConfirmado(f)),
         })),
       }).html,
     [evento, marca, tipo, intro, nota, responsableComercial, filas, anteriores],
@@ -188,19 +223,9 @@ function InvitacionEditor({
   function cambiarTipo(t: TipoInvitacion) {
     setTipo(t)
     setIntro(introPorDefecto(t, evento))
+    if (t === "confirmados") setNota("")
+    else if (t === "primer" && !nota.trim()) setNota(NOTA_POR_DEFECTO)
     setResultado(null)
-  }
-
-  async function leerDelLink() {
-    setCargando(true)
-    setAvisoCarga(null)
-    try {
-      const res = await leerConfirmadosDelExcel(evento.id)
-      if (!res.ok) setAvisoCarga({ ok: false, texto: res.error, reconectar: res.reconectar })
-      else aplicarLectura(res.confirmados, res.totalInvitados, res.tieneConfirmacion)
-    } finally {
-      setCargando(false)
-    }
   }
 
   async function leerArchivo(file: File) {
@@ -259,11 +284,12 @@ function InvitacionEditor({
       <div className="flex min-w-0 flex-col gap-5">
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1.5 text-sm font-medium text-foreground">Tipo de envío</legend>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-2">
             {(
               [
                 ["primer", "Primer envío", "Abre la cadena de mails"],
-                ["actualizacion", "Actualización", hayPrevio ? "Responde en el mismo hilo" : "Primero hacé el primer envío"],
+                ["actualizacion", "Actualización", "Las veces que quieras"],
+                ["confirmados", "Confirmados", "Listado final, sin links para invitar"],
               ] as const
             ).map(([valor, titulo, desc]) => (
               <label
@@ -277,7 +303,7 @@ function InvitacionEditor({
                   name="tipo-envio"
                   value={valor}
                   checked={tipo === valor}
-                  disabled={valor === "actualizacion" && !hayPrevio}
+
                   onChange={() => cambiarTipo(valor)}
                   className="sr-only"
                 />
@@ -292,9 +318,13 @@ function InvitacionEditor({
           <p className="mb-2 font-medium text-foreground">Datos que toma del evento</p>
           <ul className="flex flex-col gap-1 text-fyo-gray">
             <li>Excel de invitados: {links.invitados ? "cargado" : <Falta texto="falta cargarlo en Comunicaciones" />}</li>
-            <li>Flyer: {links.flyer ? "carpeta de Comunicaciones" : <Falta texto="sin carpeta en Comunicaciones" />}</li>
-            <li>Inscripción: {links.inscripcion ? "link del formulario" : <Falta texto="sin link de Forms" />}</li>
+            <li>Flyer y forms: {links.flyer ? "carpeta de Comunicaciones" : <Falta texto="sin carpeta en Comunicaciones" />}</li>
           </ul>
+          {tipo === "confirmados" && (
+            <p className="mt-2 text-xs text-fyo-gray">
+              En el envío de confirmados no van el listado de invitados, el flyer ni la frase para sumar a alguien más: es la versión final.
+            </p>
+          )}
         </div>
 
         <CasillasInput id="inv-para" label="Para" valores={para} onChange={setPara} />
@@ -324,33 +354,28 @@ function InvitacionEditor({
             placeholder="Ej: Alejandro Ibarra"
           />
           <p className="text-xs text-fyo-gray">
-            Sale en el cierre: “escríbannos a mí o a …, responsable comercial del evento”.
+            Sale en los datos del evento y, en el primer envío y las actualizaciones, en “Si desean sumar a alguien más…”.
           </p>
         </div>
 
         <div className="flex flex-col gap-3 rounded-xl border border-border p-4">
           <p className="text-sm font-medium text-foreground">Confirmados desde el Excel de invitados</p>
           <p className="text-xs text-fyo-gray">
-            Lee el Excel compartido del evento y trae solo las filas con “Si” en la columna Confirmación.
+            Descargá el Excel de invitados y subilo acá: trae solo las filas con “Si” en la columna Confirmación.
             Reemplaza la tabla de abajo.
           </p>
           <div className="flex flex-wrap items-center gap-3">
-            <Button
-              variant="outline"
-              onClick={leerDelLink}
-              disabled={!links.invitados || cargando}
-              className="gap-2 rounded-lg border-fyo text-fyo hover:bg-fyo/10"
+            <label
+              className={`inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-fyo px-4 text-sm font-medium text-fyo transition-colors hover:bg-fyo/10 focus-within:ring-2 focus-within:ring-fyo ${
+                cargando ? "pointer-events-none opacity-60" : ""
+              }`}
             >
               {cargando ? (
                 <Loader2 className="size-4 animate-spin" aria-hidden="true" />
               ) : (
-                <RefreshCw className="size-4" aria-hidden="true" />
+                <FileSpreadsheet className="size-4" aria-hidden="true" />
               )}
-              {filas.length ? "Actualizar confirmados" : "Traer confirmados"}
-            </Button>
-            <label className="flex cursor-pointer items-center gap-1.5 text-xs text-fyo-gray hover:text-fyo">
-              <FileSpreadsheet className="size-3.5" aria-hidden="true" />
-              <span className="underline underline-offset-2">o subí el .xlsx descargado</span>
+              {filas.length ? "Subir Excel actualizado" : "Subir Excel descargado"}
               <input
                 type="file"
                 accept=".xlsx,.xls,.csv"
@@ -425,7 +450,7 @@ function InvitacionEditor({
                 </tr>
               ) : (
                 filas.map((f) => {
-                  const nuevo = tipo === "actualizacion" && !anteriores.has(claveConfirmado(f))
+                  const nuevo = tipo !== "primer" && !anteriores.has(claveConfirmado(f))
                   return (
                     <tr key={f.id} className={`border-t border-border ${!f.cruzado ? "bg-destructive/5" : nuevo ? "bg-fyo/5" : ""}`}>
                       {COLUMNAS_CONFIRMADOS.map((c) => (
@@ -511,7 +536,7 @@ function InvitacionEditor({
         </Button>
         <Button onClick={() => enviar(false)} disabled={!listo || estado.sinScript} className="gap-2 rounded-lg bg-fyo text-white hover:bg-fyo-dark">
           {enviando && accion === "envio" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Send className="size-4" aria-hidden="true" />}
-          {tipo === "actualizacion" ? "Enviar actualización" : "Enviar"}
+          {tipo === "actualizacion" ? "Enviar actualización" : tipo === "confirmados" ? "Enviar confirmados" : "Enviar"}
         </Button>
       </div>
     </div>

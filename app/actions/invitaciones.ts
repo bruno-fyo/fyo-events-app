@@ -224,12 +224,13 @@ export async function enviarInvitacion(input: {
   if (sinScript && !input.prueba) return { ok: false, error: MENSAJE_SCRIPT }
   if (previos.error && !sinScript) return { ok: false, error: "No se pudo leer el historial de envíos." }
   const ultimo = sinScript ? null : (previos.data?.[0] ?? null)
-  const tipo: TipoInvitacion = input.tipo === "actualizacion" && ultimo ? "actualizacion" : "primer"
+  const tipo: TipoInvitacion =
+    (input.tipo === "actualizacion" || input.tipo === "confirmados") && ultimo ? input.tipo : "primer"
 
   const anteriores = new Set((ultimo?.confirmados ?? []).map(claveConfirmado))
   const conNuevos = confirmados.map((c) => ({
     ...c,
-    nuevo: tipo === "actualizacion" && !anteriores.has(claveConfirmado(c)),
+    nuevo: tipo !== "primer" && !anteriores.has(claveConfirmado(c)),
   }))
 
   const { html, cuerpo } = buildInvitacionHtml({
@@ -255,7 +256,7 @@ export async function enviarInvitacion(input: {
       cc,
       subject: asunto,
       html,
-      esRespuesta: tipo === "actualizacion",
+      esRespuesta: tipo !== "primer",
     })
 
     const { error } = await ctx.db.from(TABLA).insert({

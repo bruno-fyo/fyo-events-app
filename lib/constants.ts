@@ -336,6 +336,7 @@ export const COSTO_ITEMS: Record<string, CostoItem> = {
   impresiones: { key: "impresiones", label: "Impresiones", desc: "Impresiones, cartelería y gráfica." },
   extras: { key: "extras", label: "Extras", desc: "Gastos extra no contemplados." },
   regalos: { key: "regalos", label: "Regalos", desc: "Regalos para invitados o clientes." },
+  experiencia: { key: "experiencia", label: "Experiencia", desc: "Experiencias, actividades o salidas contratadas para los invitados." },
   // — Talleres —
   tecnica: { key: "tecnica", label: "Técnica", desc: "Equipamiento técnico del taller." },
   coffee: { key: "coffee", label: "Coffee", desc: "Coffee break del taller." },
@@ -409,9 +410,16 @@ export function costScheme(catKey: string | null | undefined): CostoScheme {
         directos: itemsDe([
           "desayunoCoffee", "almuerzoBcr", "almuerzoFyo", "cocktailFyo", "carne",
           "picadas", "chopp", "bebidas", "otrasCompras", "trasladoBcr",
-          "trasladoPuerto", "segurosClientes", "coberturaAudiovisual",
+          "trasladoPuerto", "segurosClientes", "coberturaAudiovisual", "experiencia",
         ]),
         indirectos: [],
+      }
+    case "propios":
+      return {
+        directos: itemsDe([
+          "sponsoreo", "cocktail", "merchandising", "activacion", "coberturaAv", "promotoras", "experiencia", "otros",
+        ]),
+        indirectos: COSTOS_INDIRECTOS,
       }
     case "webinars":
     case "webinars-mercado":
