@@ -115,6 +115,8 @@ export function InvitacionModal({
   )
 }
 
+const NOTA_POR_DEFECTO = "El año pasado algunos clientes nos sugirieron el horario; lo tuvimos en cuenta."
+
 function InvitacionEditor({
   evento,
   marca,
@@ -131,9 +133,7 @@ function InvitacionEditor({
   const hayPrevio = estado.envios.length > 0
   const [tipo, setTipo] = useState<TipoInvitacion>(hayPrevio ? "actualizacion" : "primer")
   const [intro, setIntro] = useState(() => introPorDefecto(hayPrevio ? "actualizacion" : "primer", evento))
-  const [nota, setNota] = useState(
-    hayPrevio ? "" : "El año pasado algunos clientes nos sugirieron el horario; lo tuvimos en cuenta.",
-  )
+  const [nota, setNota] = useState(hayPrevio ? "" : NOTA_POR_DEFECTO)
   const [para, setPara] = useState<string[]>(estado.ultimo?.para ?? [])
   const [cc, setCc] = useState<string[]>(estado.ultimo?.cc ?? [])
   const [filas, setFilas] = useState<Fila[]>(() => (estado.ultimo?.confirmados ?? []).map((c) => conId(c)))
@@ -187,6 +187,8 @@ function InvitacionEditor({
   function cambiarTipo(t: TipoInvitacion) {
     setTipo(t)
     setIntro(introPorDefecto(t, evento))
+    if (t === "confirmados") setNota("")
+    else if (t === "primer" && !nota.trim()) setNota(NOTA_POR_DEFECTO)
     setResultado(null)
   }
 
