@@ -1,4 +1,4 @@
-import type { Evento } from "@/lib/eventos-data"
+import { tiposParticipacionDe, type Evento } from "@/lib/eventos-data"
 import { MES_LARGO, esWebinar as esWebinarCualquiera } from "@/lib/constants"
 
 const LOGO_BLANCO =
@@ -153,7 +153,7 @@ function boton(href: string, texto: string, tema: Tema): string {
   return `<td valign="top" style="padding:0 20px 0 0;"><a href="${esc(href)}" class="fallback-font" style="color:${tema.principal}; font-family:${tema.fuente}; font-size:14px; font-weight:700; line-height:20px; text-decoration:underline; white-space:nowrap;">${esc(texto)} &rarr;</a></td>`
 }
 
-function eventoCard(e: Evento, tema: Tema): string {
+function eventoCard(e: Evento, tema: Tema, marca: MarcaAgenda): string {
   const contacto = e.contacto?.nombre
     ? `${e.contacto.nombre}${e.contacto.email ? ` (${e.contacto.email})` : ""}`
     : ""
@@ -162,6 +162,7 @@ function eventoCard(e: Evento, tema: Tema): string {
   const fechas = lineasFechas(e)
   const filas = [
     filaLineas(fechas.length > 1 ? "Fechas y horarios" : "Fecha y horario", fechas),
+    fila("Participación", tiposParticipacionDe(e, marca).filter(Boolean).join(", ")),
     fila("Descripción", e.descripcion),
     webinar ? fila("Disertantes", e.propuesta) : "",
     fila("Contacto", contacto),
@@ -261,7 +262,7 @@ export function buildAgendaHtml(
   const titulo = `${mesNombre} ${anio}`.trim()
   const mesMinuscula = mesNombre.toLowerCase()
   const cards = eventos.length
-    ? eventos.map((e) => eventoCard(e, tema)).join("")
+    ? eventos.map((e) => eventoCard(e, tema, marca)).join("")
     : `
               <div class="fallback-font" style="font-family:${tema.fuente}; font-size:14px; color:#97999B; padding:8px 2px 16px;">No hay eventos cargados para este mes.</div>`
 
