@@ -1,4 +1,4 @@
-import { tiposParticipacionDe, type Evento } from "@/lib/eventos-data"
+import { participacionDe, tiposParticipacionDe, type Evento } from "@/lib/eventos-data"
 import { MES_LARGO, esWebinar as esWebinarCualquiera } from "@/lib/constants"
 
 const LOGO_BLANCO =
@@ -160,10 +160,14 @@ function eventoCard(e: Evento, tema: Tema, marca: MarcaAgenda): string {
 
   const webinar = esWebinarCualquiera(e)
   const fechas = lineasFechas(e)
+  // El texto completo de participación tiene prioridad; los tipos quedan como respaldo.
+  const participacion = webinar
+    ? ""
+    : participacionDe(e, marca).trim() || tiposParticipacionDe(e, marca).filter(Boolean).join(", ")
   const filas = [
     filaLineas(fechas.length > 1 ? "Fechas y horarios" : "Fecha y horario", fechas),
-    fila("Participación", tiposParticipacionDe(e, marca).filter(Boolean).join(", ")),
     fila("Descripción", e.descripcion),
+    fila("Participación", participacion),
     webinar ? fila("Disertantes", e.propuesta) : "",
     fila("Contacto", contacto),
   ].join("")
