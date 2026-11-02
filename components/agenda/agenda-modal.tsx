@@ -140,15 +140,15 @@ export function AgendaModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] gap-0 overflow-hidden p-0 sm:max-w-2xl">
-        <DialogHeader className="border-b border-border px-6 py-4">
+      <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
+        <DialogHeader className="shrink-0 border-b border-border px-6 py-4">
           <DialogTitle className="flex items-center gap-2 font-heading text-lg">
             <CalendarRange className="size-5 text-fyo" aria-hidden="true" />
             Generar agenda del mes
           </DialogTitle>
         </DialogHeader>
 
-        <div className="flex flex-col gap-4 overflow-y-auto p-6">
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-6">
           <div className="flex flex-wrap gap-3">
             <label className="flex flex-1 flex-col gap-1.5 text-sm">
               <span className="font-medium text-foreground">Ejercicio</span>
