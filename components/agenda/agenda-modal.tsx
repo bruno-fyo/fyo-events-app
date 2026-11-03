@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo, useState, useTransition } from "react"
-import { Download, CalendarRange, Mail, Loader2, Trash2, RotateCcw, Send, X } from "lucide-react"
+import { Download, CalendarRange, Mail, Loader2, Trash2, RotateCcw, Send, X, Film } from "lucide-react"
 import { Input } from "@/components/ui/input"
 
 const EMAIL_CORPORATIVO = /^[^\s@]+@(fyo\.com|amauta\.ag)$/i
@@ -23,7 +23,7 @@ import {
   catMeta,
   estadoMeta,
 } from "@/lib/constants"
-import { buildAgendaHtml, type MarcaAgenda } from "@/lib/agenda-html"
+import { buildAgendaHtml, materialAudiovisualDe, type MarcaAgenda } from "@/lib/agenda-html"
 
 export function AgendaModal({
   open,
@@ -63,6 +63,18 @@ export function AgendaModal({
     setEnvio(null)
   }
 
+  const [sinMaterial, setSinMaterial] = useState<Set<string>>(() => new Set())
+
+  function toggleMaterial(id: string) {
+    setSinMaterial((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+    setEnvio(null)
+  }
+
   const [enviando, startEnvio] = useTransition()
   const [envio, setEnvio] = useState<{
     ok: boolean
@@ -75,6 +87,7 @@ export function AgendaModal({
     const nuevosMeses = mesesDeEjercicio(v)
     setMes(nuevosMeses[0]?.value ?? "")
     setExcluidos(new Set())
+    setSinMaterial(new Set())
     setEnvio(null)
   }
 
@@ -107,6 +120,7 @@ export function AgendaModal({
         mes,
         Array.from(excluidos),
         destino === "otros" ? destinatarios : [],
+        Array.from(sinMaterial),
       )
       if (!res.ok) {
         setEnvio({ ok: false, mensaje: res.error, reconectar: res.reconectar })
@@ -126,7 +140,7 @@ export function AgendaModal({
 
   function handleDownload() {
     const mesNombre = mesNombreLargo(mes)
-    const html = buildAgendaHtml(mesNombre, mes.slice(0, 4), eventosDelMes, marca)
+    const html = buildAgendaHtml(mesNombre, mes.slice(0, 4), eventosDelMes, marca, sinMaterial)
     const blob = new Blob([html], { type: "text/html;charset=utf-8" })
     const url = URL.createObjectURL(blob)
     const a = document.createElement("a")
@@ -171,6 +185,7 @@ export function AgendaModal({
                 onChange={(e) => {
                   setMes(e.target.value)
                   setExcluidos(new Set())
+                  setSinMaterial(new Set())
                   setEnvio(null)
                 }}
                 className="h-10 rounded-lg border border-border bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-fyo"
@@ -218,6 +233,9 @@ export function AgendaModal({
                 {eventosDelMes.map((e) => {
                   const cat = catMeta(e.primaryCat)
                   const est = estadoMeta(e.estado)
+                  const material = materialAudiovisualDe(e, marca)
+                  const id = String(e.id)
+                  const materialQuitado = sinMaterial.has(id)
                   return (
                     <li
                       key={e.id}
@@ -236,6 +254,39 @@ export function AgendaModal({
                           {e.fecha}
                           {e.ubicacion ? ` · ${e.ubicacion}` : ""}
                         </p>
+                        {material && (
+                          <div className="mt-1.5 flex items-center gap-1.5">
+                            <span
+                              className={`inline-flex items-center gap-1 text-xs font-medium ${
+                                materialQuitado ? "text-fyo-gray line-through" : "text-fyo"
+                              }`}
+                            >
+                              <Film className="size-3.5" aria-hidden="true" />
+                              Link a material audiovisual
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => toggleMaterial(id)}
+                              aria-label={
+                                materialQuitado
+                                  ? `Volver a incluir el material audiovisual de ${e.nombre}`
+                                  : `Quitar el material audiovisual de ${e.nombre}`
+                              }
+                              title={materialQuitado ? "Volver a incluir" : "Quitar link del material"}
+                              className={`rounded-md p-1 text-fyo-gray transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fyo ${
+                                materialQuitado
+                                  ? "hover:bg-fyo/10 hover:text-fyo"
+                                  : "hover:bg-destructive/10 hover:text-destructive"
+                              }`}
+                            >
+                              {materialQuitado ? (
+                                <RotateCcw className="size-3.5" aria-hidden="true" />
+                              ) : (
+                                <Trash2 className="size-3.5" aria-hidden="true" />
+                              )}
+                            </button>
+                          </div>
+                        )}
                       </div>
                       <span
                         className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${est.bg} ${est.text}`}
