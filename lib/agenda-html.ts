@@ -1,4 +1,4 @@
-import { participacionDe, tiposParticipacionDe, type Evento } from "@/lib/eventos-data"
+import { comunicacionDe, participacionDe, tiposParticipacionDe, type Evento } from "@/lib/eventos-data"
 import { MES_LARGO, esWebinar as esWebinarCualquiera } from "@/lib/constants"
 
 const LOGO_BLANCO =
@@ -124,19 +124,31 @@ function rangoHorario(inicio: string, fin: string): string {
   return ""
 }
 
-// Una línea por día: "Miércoles 16 de Septiembre · 12:30 a 17:30 h".
+// "2026-11-02" → "Lunes 2/11/2026".
+function fechaCorta(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number)
+  if (!y || !m || !d) return ""
+  const nombreDia = DIA_SEMANA[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]
+  return `${nombreDia} ${d}/${m}/${y}`
+}
+
+// Una línea por día: "Lunes 2/11/2026 - 09:00 a 10:00 h".
 export function lineasFechas(e: Evento): string[] {
   const dias = (e.dias ?? []).filter((d) => d.fecha).sort((a, b) => a.fecha.localeCompare(b.fecha))
   if (!dias.length) {
-    const fecha = fechaLarga(e)
-    return fecha ? [[fecha, e.horario].filter(Boolean).join(" · ")] : []
+    const ini = e.fechaInicio ? fechaCorta(e.fechaInicio) : ""
+    const fin = e.fechaFin && e.fechaFin !== e.fechaInicio ? fechaCorta(e.fechaFin) : ""
+    const fecha = ini ? (fin ? `${ini} al ${fin}` : ini) : fechaLarga(e)
+    return fecha ? [[fecha, e.horario].filter(Boolean).join(" - ")] : []
   }
-  return dias.map((d) => {
-    const [y, m, dd] = d.fecha.split("-").map(Number)
-    const nombreDia = DIA_SEMANA[new Date(Date.UTC(y, m - 1, dd)).getUTCDay()]
-    const fecha = `${nombreDia} ${dd} de ${MES_LARGO[m - 1]} de ${y}`
-    return [fecha, rangoHorario(d.horaInicio, d.horaFin)].filter(Boolean).join(" · ")
-  })
+  return dias.map((d) =>
+    [fechaCorta(d.fecha), rangoHorario(d.horaInicio, d.horaFin)].filter(Boolean).join(" - "),
+  )
+}
+
+// Carpeta con el material audiovisual cargado del evento (la misma que muestra la ficha).
+export function materialAudiovisualDe(e: Evento, marca: MarcaAgenda): string {
+  return safeUrl(comunicacionDe(e, marca).carpeta) || safeUrl(e.spLink)
 }
 
 function filaLineas(label: string, lineas: string[]): string {
@@ -153,7 +165,7 @@ function boton(href: string, texto: string, tema: Tema): string {
   return `<td valign="top" style="padding:0 20px 0 0;"><a href="${esc(href)}" class="fallback-font" style="color:${tema.principal}; font-family:${tema.fuente}; font-size:14px; font-weight:700; line-height:20px; text-decoration:underline; white-space:nowrap;">${esc(texto)} &rarr;</a></td>`
 }
 
-function eventoCard(e: Evento, tema: Tema, marca: MarcaAgenda): string {
+function eventoCard(e: Evento, tema: Tema, marca: MarcaAgenda, conMaterial: boolean): string {
   const contacto = e.contacto?.nombre
     ? `${e.contacto.nombre}${e.contacto.email ? ` (${e.contacto.email})` : ""}`
     : ""
@@ -175,8 +187,10 @@ function eventoCard(e: Evento, tema: Tema, marca: MarcaAgenda): string {
   const outlook = safeUrl(e.outlookLink)
   // Webinars: link de inscripción (forms o web). Jornadas: link a la información del evento.
   const link = webinar ? safeUrl(e.formsLink) || safeUrl(e.web) : safeUrl(e.web)
+  const material = conMaterial ? materialAudiovisualDe(e, marca) : ""
   const botones = [
     link ? boton(link, webinar ? "Inscribirse al webinar" : "Más información", tema) : "",
+    material ? boton(material, "Material audiovisual", tema) : "",
     outlook ? boton(outlook, "Agendar en Outlook", tema) : "",
   ].join("")
   const acciones = botones
@@ -261,12 +275,13 @@ export function buildAgendaHtml(
   anio: string,
   eventos: Evento[],
   marca: MarcaAgenda = "fyo",
+  sinMaterial: ReadonlySet<string> = new Set(),
 ): string {
   const tema = TEMAS[marca]
   const titulo = `${mesNombre} ${anio}`.trim()
   const mesMinuscula = mesNombre.toLowerCase()
   const cards = eventos.length
-    ? eventos.map((e) => eventoCard(e, tema, marca)).join("")
+    ? eventos.map((e) => eventoCard(e, tema, marca, !sinMaterial.has(String(e.id)))).join("")
     : `
               <div class="fallback-font" style="font-family:${tema.fuente}; font-size:14px; color:#97999B; padding:8px 2px 16px;">No hay eventos cargados para este mes.</div>`
 

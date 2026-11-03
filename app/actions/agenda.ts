@@ -24,6 +24,7 @@ export async function enviarAgendaPorMail(
   mes: string,
   excluidos: string[] = [],
   destinatarios: string[] = [],
+  sinMaterial: string[] = [],
 ): Promise<Resultado> {
   const lista = Array.from(
     new Set(
@@ -65,7 +66,10 @@ export async function enviarAgendaPorMail(
 
   const mesNombre = mesNombreLargo(mes)
   const anio = mes.slice(0, 4)
-  const html = buildAgendaHtml(mesNombre, anio, eventos, marca)
+  const idsSinMaterial = new Set(
+    (Array.isArray(sinMaterial) ? sinMaterial : []).slice(0, 500).map((id) => String(id)),
+  )
+  const html = buildAgendaHtml(mesNombre, anio, eventos, marca, idsSinMaterial)
 
   const subject = `Agenda de eventos ${mesNombre} ${anio} · ${marca === "amauta" ? "Amauta" : "fyo"}`
   const destinos = lista.length ? lista : [sesion.usuario.email]
