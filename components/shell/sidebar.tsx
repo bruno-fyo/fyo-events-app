@@ -59,7 +59,13 @@ export function Sidebar({
       </div>
 
       {/* Navegación */}
-      <nav className="sidebar-scroll flex-1 overflow-y-auto px-3 pb-4">
+      <nav
+        className="sidebar-scroll flex-1 overflow-y-auto px-3 pb-4"
+        style={{
+          scrollbarWidth: "thin",
+          scrollbarColor: "rgb(255 255 255 / 0.25) transparent",
+        }}
+      >
         {grupos.map((group) => (
           <div key={group.title || "inicio"} className="mb-5">
             {group.title && (
