@@ -59,7 +59,7 @@ export function Sidebar({
       </div>
 
       {/* Navegación */}
-      <nav className="flex-1 overflow-y-auto px-3 pb-4">
+      <nav className="sidebar-scroll flex-1 overflow-y-auto px-3 pb-4">
         {grupos.map((group) => (
           <div key={group.title || "inicio"} className="mb-5">
             {group.title && (
