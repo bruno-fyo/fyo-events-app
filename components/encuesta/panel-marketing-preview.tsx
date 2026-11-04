@@ -129,6 +129,7 @@ async function descargarExcel(ev: EventoFeedback, filas: Fila[]) {
   const tablero = filas
     .filter((f) => f.nombre || f.apellido || f.grupo !== "Sin clientes")
     .map((f) => ({
+      ID_Evento: ev.id ?? "",
       Ejercicio: ev.ejercicio ?? "",
       Fecha: fechaExcel(ev.fechaInicio || ev.fechaFin),
       ID_GE: "",
@@ -157,12 +158,12 @@ async function descargarExcel(ev: EventoFeedback, filas: Fila[]) {
   const hojaTablero = XLSX.utils.json_to_sheet(tablero, { cellDates: true, dateNF: "dd/mm/yyyy" })
   const rango = XLSX.utils.decode_range(hojaTablero["!ref"] ?? "A1")
   for (let r = 1; r <= rango.e.r; r++) {
-    for (const c of [8, 9]) {
+    for (const c of [9, 10]) {
       const celda = hojaTablero[XLSX.utils.encode_cell({ r, c })]
       if (celda) celda.z = "#,##0"
     }
   }
-  hojaTablero["!cols"] = [8, 12, 8, 32, 20, 26, 26, 6, 22, 22, 28].map((wch) => ({ wch }))
+  hojaTablero["!cols"] = [10, 8, 12, 8, 32, 20, 26, 26, 6, 22, 22, 28].map((wch) => ({ wch }))
   const hojaDetalle = XLSX.utils.json_to_sheet(detalle)
 
   const libro = XLSX.utils.book_new()
