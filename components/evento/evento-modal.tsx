@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogClose } from "@/components/ui/dialog"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import { EmpresaSwitch } from "@/components/evento/empresa-switch"
 import { PanelMarketingPreview } from "@/components/encuesta/panel-marketing-preview"
+import { EncuentrosClientes } from "@/components/evento/encuentros-clientes"
 import {
   participacionDe,
   comunicacionDe,
@@ -34,9 +35,6 @@ import {
   CalendarCheck,
   Globe,
   FolderOpen,
-  ClipboardList,
-  Users,
-  UserPlus,
   Mail,
   MapPin,
   Clock,
@@ -130,7 +128,7 @@ function EventoModalContenido({
   const comunic = comunicacionDe(evento, vistaEfectiva)
   const carpetaDifusion = comunic.carpeta || evento.spLink || ""
   const hasComunicacion = !!carpetaDifusion
-  const hasLeads = !!(evento.formsLink || evento.powerBiLink)
+  const hasLeads = realizado
   const hasCostos = puedeVerCostos && costos.total > 0
 
   const [tabElegida, setTab] = useState("evento")
@@ -260,7 +258,7 @@ function EventoModalContenido({
               )}
               {hasLeads && (
                 <TabsTrigger value="leads" className="flex-none">
-                  Encuentro con clientes
+                  Encuentros con clientes
                 </TabsTrigger>
               )}
               {hasCostos && (
@@ -465,27 +463,7 @@ function EventoModalContenido({
             {/* 4. ENCUESTA · CLIENTES · LEADS */}
             {hasLeads && (
               <TabsContent value="leads" className="flex flex-col gap-3">
-                <RecursoBloque
-                  icon={ClipboardList}
-                  titulo="Encuesta del evento"
-                  desc="Formulario de satisfacción y feedback de los asistentes."
-                  accion="Abrir en Microsoft Forms"
-                  href={evento.formsLink}
-                />
-                <RecursoBloque
-                  icon={Users}
-                  titulo="Encuentros con Clientes"
-                  desc="Reporte de reuniones y encuentros registrados durante el evento."
-                  accion="Ver reporte en Power BI"
-                  href={evento.powerBiLink}
-                />
-                <RecursoBloque
-                  icon={UserPlus}
-                  titulo="Leads"
-                  desc="Tablero de leads y contactos generados en el evento."
-                  accion="Ver tablero en Power BI"
-                  href={evento.powerBiLink}
-                />
+                <EncuentrosClientes idEvento={evento.id} powerBiLink={evento.powerBiLink} />
               </TabsContent>
             )}
 
