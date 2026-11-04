@@ -5,6 +5,7 @@ import useSWR from "swr"
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts"
 import { RefreshCw, ExternalLink, Users } from "lucide-react"
 import { cargarEncuentros } from "@/app/actions/encuentros"
+import { ENCUENTROS_DEMO } from "@/lib/powerbi/encuentros-demo"
 
 const COLORES = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)", "var(--fyo-dark)"]
 
@@ -80,20 +81,19 @@ export function EncuentrosClientes({ idEvento, powerBiLink }: { idEvento: number
     )
   }
 
-  if (data.estado !== "ok") {
+  if (data.estado === "error") {
     return (
       <div className="flex flex-col gap-4">
         {encabezado}
         <div className="rounded-lg border border-border p-4 text-sm leading-relaxed text-muted-foreground">
-          {data.estado === "sin-config"
-            ? "Falta configurar la conexión con Power BI (credenciales de la app de Entra ID y el ID del tablero). Cuando estén cargadas, acá se van a ver los encuentros."
-            : data.mensaje}
+          {data.mensaje}
         </div>
       </div>
     )
   }
 
-  const { encuentros, porCategoria, cartera } = data.data
+  const esEjemplo = data.estado === "sin-config"
+  const { encuentros, porCategoria, cartera } = esEjemplo ? ENCUENTROS_DEMO : data.data
 
   if (encuentros.length === 0) {
     return (
@@ -112,6 +112,13 @@ export function EncuentrosClientes({ idEvento, powerBiLink }: { idEvento: number
   return (
     <div className="flex flex-col gap-6">
       {encabezado}
+
+      {esEjemplo && (
+        <div role="note" className="rounded-lg border border-dashed border-fyo bg-fyo-light p-3 text-xs leading-relaxed text-fyo-dark">
+          <span className="font-semibold">Vista de ejemplo con datos ficticios.</span>{" "}
+          Falta configurar la conexión con Power BI (app de Entra ID y el ID del tablero). Cuando esté lista, acá se van a ver los encuentros reales del evento.
+        </div>
+      )}
 
       <section className="grid gap-4 md:grid-cols-2">
         <div className="flex flex-col gap-3 rounded-lg border border-border p-4">
