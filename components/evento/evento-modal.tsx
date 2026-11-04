@@ -17,6 +17,7 @@ import {
   type Evento,
 } from "@/lib/eventos-data"
 import {
+  CATEGORIAS,
   catMeta,
   estadoMeta,
   PARTICIPACION_OPCIONES,
@@ -524,6 +525,11 @@ function EventoModalContenido({
                     id: evento.id,
                     nombre: evento.nombre,
                     fechaFin: evento.dias.at(-1)?.fecha || evento.fechaFin || evento.fechaInicio || "",
+                    fechaInicio: evento.dias[0]?.fecha || evento.fechaInicio || "",
+                    ejercicio: evento.ejercicio,
+                    tipo: CATEGORIAS[evento.primaryCat]?.label ?? "",
+                    costoDirecto: evento.costoDirecto,
+                    costoIndirecto: evento.costoIndirecto,
                   }}
                 />
             </TabsContent>

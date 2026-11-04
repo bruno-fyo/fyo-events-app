@@ -23,7 +23,15 @@ import {
 } from "@/lib/encuesta-mail-html"
 import { cn } from "@/lib/utils"
 
-const EVENTO_DEMO = { nombre: "Expoagro 2026", fechaFin: "2026-03-13" }
+const EVENTO_DEMO: EventoFeedback = {
+  nombre: "Expoagro 2026",
+  fechaInicio: "2026-03-10",
+  fechaFin: "2026-03-13",
+  ejercicio: "25-26",
+  tipo: "Eventos propios",
+  costoDirecto: 0,
+  costoIndirecto: 0,
+}
 
 const ENVIOS_DEMO: EnvioFeedback[] = [
   { email: "jmontechiano@fyo.com", estado: "respondido", recordatorio: false, vence: "2026-03-18" },
@@ -96,49 +104,71 @@ function filasDe(respuestas: RespuestaFeedback[]): Fila[] {
   })
 }
 
-function descargarCsv(nombreEvento: string, filas: Fila[]) {
-  const celda = (v: string | number) => {
-    const s = String(v)
-    // Evita que Excel interprete valores como fórmulas.
-    const seguro = /^[=+\-@]/.test(s) ? `'${s}` : s
-    return `"${seguro.replace(/"/g, '""')}"`
+export type EventoFeedback = {
+  id?: number
+  nombre: string
+  fechaFin: string
+  fechaInicio?: string
+  ejercicio?: string
+  tipo?: string
+  costoDirecto?: number
+  costoIndirecto?: number
+}
+
+// Evita que Excel interprete textos como fórmulas.
+const texto = (v: string) => (/^[=+\-@]/.test(v) ? `'${v}` : v)
+
+function fechaExcel(iso: string | undefined): Date | string {
+  const m = iso?.match(/^(\d{4})-(\d{2})-(\d{2})/)
+  return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : ""
+}
+
+async function descargarExcel(ev: EventoFeedback, filas: Fila[]) {
+  const XLSX = await import("xlsx")
+
+  const tablero = filas
+    .filter((f) => f.nombre || f.apellido || f.grupo !== "Sin clientes")
+    .map((f) => ({
+      Ejercicio: ev.ejercicio ?? "",
+      Fecha: fechaExcel(ev.fechaInicio || ev.fechaFin),
+      ID_GE: "",
+      Evento: texto(ev.nombre),
+      Tipo: ev.tipo ?? "",
+      "Nombre y Apellido": texto(`${f.nombre} ${f.apellido}`.trim()),
+      Email: "",
+      CSAT: f.calificacion,
+      "Inversión Directa Pesos": ev.costoDirecto ?? 0,
+      "Inversión Indirecta Pesos": ev.costoIndirecto ?? 0,
+      "Grupo económico": texto(f.grupo),
+    }))
+
+  const detalle = filas.map((f) => ({
+    Colaborador: f.email,
+    Calificación: f.calificacion,
+    "Grupo económico": texto(f.grupo),
+    Nombre: texto(f.nombre),
+    Apellido: texto(f.apellido),
+    Posición: texto(f.posicion),
+    "Negocio realizado": texto(f.negocio),
+    Comentario: texto(f.comentario),
+    "Fotos y videos": f.archivos.map((a) => a.nombre).join(", "),
+  }))
+
+  const hojaTablero = XLSX.utils.json_to_sheet(tablero, { cellDates: true, dateNF: "dd/mm/yyyy" })
+  const rango = XLSX.utils.decode_range(hojaTablero["!ref"] ?? "A1")
+  for (let r = 1; r <= rango.e.r; r++) {
+    for (const c of [8, 9]) {
+      const celda = hojaTablero[XLSX.utils.encode_cell({ r, c })]
+      if (celda) celda.z = "#,##0"
+    }
   }
-  const encabezado = [
-    "Colaborador",
-    "Calificación",
-    "Grupo económico",
-    "Nombre",
-    "Apellido",
-    "Posición",
-    "Negocio realizado",
-    "Comentario",
-    "Fotos y videos",
-  ]
-  const lineas = [
-    encabezado.map(celda).join(";"),
-    ...filas.map((f) =>
-      [
-        f.email,
-        f.calificacion,
-        f.grupo,
-        f.nombre,
-        f.apellido,
-        f.posicion,
-        f.negocio,
-        f.comentario,
-        f.archivos.map((a) => a.nombre).join(", "),
-      ]
-        .map(celda)
-        .join(";"),
-    ),
-  ]
-  const blob = new Blob(["\uFEFF" + lineas.join("\r\n")], { type: "text/csv;charset=utf-8" })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement("a")
-  a.href = url
-  a.download = `feedback-${nombreEvento.toLowerCase().replace(/[^a-z0-9]+/gi, "-")}.csv`
-  a.click()
-  URL.revokeObjectURL(url)
+  hojaTablero["!cols"] = [8, 12, 8, 32, 20, 26, 26, 6, 22, 22, 28].map((wch) => ({ wch }))
+  const hojaDetalle = XLSX.utils.json_to_sheet(detalle)
+
+  const libro = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(libro, hojaTablero, "Tablero")
+  XLSX.utils.book_append_sheet(libro, hojaDetalle, "Respuestas")
+  XLSX.writeFile(libro, `feedback-${ev.nombre.toLowerCase().replace(/[^a-z0-9]+/gi, "-")}.xlsx`)
 }
 
 export function PanelMarketingPreview({
@@ -146,7 +176,7 @@ export function PanelMarketingPreview({
   evento,
 }: {
   embebido?: boolean
-  evento?: { id?: number; nombre: string; fechaFin: string }
+  evento?: EventoFeedback
 }) {
   const ev = evento ?? EVENTO_DEMO
   const eventoId = embebido ? evento?.id : undefined
@@ -381,7 +411,7 @@ export function PanelMarketingPreview({
                   : "Todavía no se envió el formulario."}
             </p>
           </div>
-          <Button variant="outline" disabled={!filas.length} onClick={() => descargarCsv(ev.nombre, filas)}>
+          <Button variant="outline" disabled={!filas.length} onClick={() => descargarExcel(ev, filas)}>
             <Download data-icon="inline-start" />
             Descargar Excel
           </Button>
