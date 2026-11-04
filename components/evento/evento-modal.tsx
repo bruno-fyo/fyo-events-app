@@ -7,6 +7,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import { EmpresaSwitch } from "@/components/evento/empresa-switch"
 import { PanelMarketingPreview } from "@/components/encuesta/panel-marketing-preview"
 import { EncuentrosClientes } from "@/components/evento/encuentros-clientes"
+import { ReporteBoton } from "@/components/evento/reporte-boton"
 import {
   participacionDe,
   comunicacionDe,
@@ -223,23 +224,26 @@ function EventoModalContenido({
             </span>
             <span>{evento.fecha}</span>
           </div>
-          {realizado ? (
-            <span className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-white/15 px-3 py-1.5 text-sm font-semibold text-white/85 ring-1 ring-white/25">
-              <CalendarCheck className="size-4" />
-              Este evento ya se realizó
-            </span>
-          ) : (
-            <a
-              href={outlookUrl(evento)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-sm font-semibold"
-              style={{ color: tema.dark }}
-            >
-              <CalendarPlus className="size-4" />
-              Agendar en Outlook
-            </a>
-          )}
+          <div className="mt-4 flex flex-wrap items-start gap-2">
+            {realizado ? (
+              <span className="inline-flex items-center gap-1.5 rounded-lg bg-white/15 px-3 py-1.5 text-sm font-semibold text-white/85 ring-1 ring-white/25">
+                <CalendarCheck className="size-4" />
+                Este evento ya se realizó
+              </span>
+            ) : (
+              <a
+                href={outlookUrl(evento)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-sm font-semibold"
+                style={{ color: tema.dark }}
+              >
+                <CalendarPlus className="size-4" />
+                Agendar en Outlook
+              </a>
+            )}
+            <ReporteBoton evento={evento} empresa={vistaEfectiva} puedeVerCostos={puedeVerCostos} />
+          </div>
         </div>
 
         <Tabs value={tab} onValueChange={(v) => setTab(String(v))} className="gap-0">
