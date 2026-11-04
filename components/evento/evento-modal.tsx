@@ -528,8 +528,8 @@ function EventoModalContenido({
                     fechaInicio: evento.dias[0]?.fecha || evento.fechaInicio || "",
                     ejercicio: evento.ejercicio,
                     tipo: CATEGORIAS[evento.primaryCat]?.label ?? "",
-                    costoDirecto: evento.costoDirecto,
-                    costoIndirecto: evento.costoIndirecto,
+                    costoDirecto: costos.directo,
+                    costoIndirecto: costos.indirecto,
                   }}
                 />
             </TabsContent>
