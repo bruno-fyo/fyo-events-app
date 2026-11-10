@@ -6,6 +6,8 @@ import { Dialog, DialogContent, DialogClose } from "@/components/ui/dialog"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import { EmpresaSwitch } from "@/components/evento/empresa-switch"
 import { PanelMarketingPreview } from "@/components/encuesta/panel-marketing-preview"
+import { EncuentrosClientes } from "@/components/evento/encuentros-clientes"
+import { ReporteBoton } from "@/components/evento/reporte-boton"
 import {
   participacionDe,
   comunicacionDe,
@@ -17,6 +19,7 @@ import {
   type Evento,
 } from "@/lib/eventos-data"
 import {
+  CATEGORIAS,
   catMeta,
   estadoMeta,
   PARTICIPACION_OPCIONES,
@@ -33,9 +36,6 @@ import {
   CalendarCheck,
   Globe,
   FolderOpen,
-  ClipboardList,
-  Users,
-  UserPlus,
   Mail,
   MapPin,
   Clock,
@@ -129,7 +129,7 @@ function EventoModalContenido({
   const comunic = comunicacionDe(evento, vistaEfectiva)
   const carpetaDifusion = comunic.carpeta || evento.spLink || ""
   const hasComunicacion = !!carpetaDifusion
-  const hasLeads = !!(evento.formsLink || evento.powerBiLink)
+  const hasLeads = realizado
   const hasCostos = puedeVerCostos && costos.total > 0
 
   const [tabElegida, setTab] = useState("evento")
@@ -224,23 +224,26 @@ function EventoModalContenido({
             </span>
             <span>{evento.fecha}</span>
           </div>
-          {realizado ? (
-            <span className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-white/15 px-3 py-1.5 text-sm font-semibold text-white/85 ring-1 ring-white/25">
-              <CalendarCheck className="size-4" />
-              Este evento ya se realizó
-            </span>
-          ) : (
-            <a
-              href={outlookUrl(evento)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-sm font-semibold"
-              style={{ color: tema.dark }}
-            >
-              <CalendarPlus className="size-4" />
-              Agendar en Outlook
-            </a>
-          )}
+          <div className="mt-4 flex flex-wrap items-start gap-2">
+            {realizado ? (
+              <span className="inline-flex items-center gap-1.5 rounded-lg bg-white/15 px-3 py-1.5 text-sm font-semibold text-white/85 ring-1 ring-white/25">
+                <CalendarCheck className="size-4" />
+                Este evento ya se realizó
+              </span>
+            ) : (
+              <a
+                href={outlookUrl(evento)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-sm font-semibold"
+                style={{ color: tema.dark }}
+              >
+                <CalendarPlus className="size-4" />
+                Agendar en Outlook
+              </a>
+            )}
+            <ReporteBoton evento={evento} empresa={vistaEfectiva} puedeVerCostos={puedeVerCostos} />
+          </div>
         </div>
 
         <Tabs value={tab} onValueChange={(v) => setTab(String(v))} className="gap-0">
@@ -259,7 +262,7 @@ function EventoModalContenido({
               )}
               {hasLeads && (
                 <TabsTrigger value="leads" className="flex-none">
-                  Encuentro con clientes
+                  Encuentros con clientes
                 </TabsTrigger>
               )}
               {hasCostos && (
@@ -464,27 +467,7 @@ function EventoModalContenido({
             {/* 4. ENCUESTA · CLIENTES · LEADS */}
             {hasLeads && (
               <TabsContent value="leads" className="flex flex-col gap-3">
-                <RecursoBloque
-                  icon={ClipboardList}
-                  titulo="Encuesta del evento"
-                  desc="Formulario de satisfacción y feedback de los asistentes."
-                  accion="Abrir en Microsoft Forms"
-                  href={evento.formsLink}
-                />
-                <RecursoBloque
-                  icon={Users}
-                  titulo="Encuentros con Clientes"
-                  desc="Reporte de reuniones y encuentros registrados durante el evento."
-                  accion="Ver reporte en Power BI"
-                  href={evento.powerBiLink}
-                />
-                <RecursoBloque
-                  icon={UserPlus}
-                  titulo="Leads"
-                  desc="Tablero de leads y contactos generados en el evento."
-                  accion="Ver tablero en Power BI"
-                  href={evento.powerBiLink}
-                />
+                <EncuentrosClientes idEvento={evento.id} powerBiLink={evento.powerBiLink} />
               </TabsContent>
             )}
 
@@ -524,6 +507,11 @@ function EventoModalContenido({
                     id: evento.id,
                     nombre: evento.nombre,
                     fechaFin: evento.dias.at(-1)?.fecha || evento.fechaFin || evento.fechaInicio || "",
+                    fechaInicio: evento.dias[0]?.fecha || evento.fechaInicio || "",
+                    ejercicio: evento.ejercicio,
+                    tipo: CATEGORIAS[evento.primaryCat]?.label ?? "",
+                    costoDirecto: costos.directo,
+                    costoIndirecto: costos.indirecto,
                   }}
                 />
             </TabsContent>
