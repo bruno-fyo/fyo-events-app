@@ -42,6 +42,14 @@ export const CONFIRMADO_VACIO: Confirmado = {
   posicion: "",
 }
 
+export type Colaborador = {
+  area: string
+  nombre: string
+  disertante: boolean
+}
+
+export const COLABORADOR_VACIO: Colaborador = { area: "", nombre: "", disertante: false }
+
 export function normalizarTexto(s: string): string {
   return (s || "")
     .normalize("NFD")
@@ -129,6 +137,19 @@ function tablaConfirmados(filas: ConfirmadoMail[], tema: Tema): string {
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="fallback-font" style="font-family:${tema.fuente}; font-size:12px; line-height:1.4; border:1px solid #d7dee2; border-collapse:collapse;"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`
 }
 
+function tablaColaboradores(filas: Colaborador[], tema: Tema): string {
+  const celda = "padding:7px 8px; border-bottom:1px solid #e3e8eb; vertical-align:top;"
+  const th = (label: string, align = "left") =>
+    `<th align="${align}" style="padding:8px; background-color:${tema.fondoCierre}; color:#2c3940; font-weight:700; font-size:11.5px; border-bottom:1px solid #d7dee2; white-space:nowrap;">${esc(label)}</th>`
+  const body = filas
+    .map(
+      (f) =>
+        `<tr><td style="${celda} color:#3d4a52;">${esc(f.area)}</td><td style="${celda} font-weight:700; color:#1A2B35;">${esc(f.nombre)}</td><td align="center" style="${celda} color:#1A2B35; font-weight:700;">${f.disertante ? "X" : ""}</td></tr>`,
+    )
+    .join("")
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="fallback-font" style="font-family:${tema.fuente}; font-size:12px; line-height:1.4; border:1px solid #d7dee2; border-collapse:collapse;"><thead><tr>${th("Área")}${th("Nombre y apellido")}${th("Disertante", "center")}</tr></thead><tbody>${body}</tbody></table>`
+}
+
 export type DatosInvitacion = {
   evento: Evento
   marca: MarcaAgenda
@@ -137,6 +158,7 @@ export type DatosInvitacion = {
   nota: string
   responsableComercial: string
   confirmados: ConfirmadoMail[]
+  colaboradores?: Colaborador[]
   // En la vista previa se marca el hueco del responsable si falta completarlo.
   vistaPrevia?: boolean
 }
@@ -217,6 +239,14 @@ ${
       <div class="fallback-font" style="font-family:${tema.fuente}; font-size:11px; font-weight:600; letter-spacing:3px; text-transform:uppercase; color:#9aa7af; padding:10px 0 8px 2px;">Clientes confirmados</div>
       ${resumen ? `<p class="fallback-font" style="margin:0 0 10px 2px; font-family:${tema.fuente}; font-size:13.5px; color:#54626a;">${esc(resumen)}</p>` : ""}
       ${tablaConfirmados(d.confirmados, tema)}
+${
+  d.colaboradores?.length
+    ? `
+      <div class="fallback-font" style="font-family:${tema.fuente}; font-size:11px; font-weight:600; letter-spacing:3px; text-transform:uppercase; color:#9aa7af; padding:24px 0 8px 2px;">Colaboradores confirmados</div>
+      <p class="fallback-font" style="margin:0 0 10px 2px; font-family:${tema.fuente}; font-size:13.5px; color:#54626a;">${d.colaboradores.length === 1 ? "1 colaborador" : `${d.colaboradores.length} colaboradores`} de ${esc(tema.nombre)}.</p>
+      ${tablaColaboradores(d.colaboradores, tema)}`
+    : ""
+}
 ${
   refuerzo.length
     ? `

@@ -12,6 +12,7 @@ import {
   claveConfirmado,
   COLUMNAS_CONFIRMADOS,
   linksInvitacion,
+  type Colaborador,
   type Confirmado,
   type TipoInvitacion,
 } from "@/lib/invitacion-html"
@@ -180,6 +181,21 @@ function limpiarConfirmados(lista: unknown): Confirmado[] {
     .filter((c) => c.grupo || c.nombre)
 }
 
+function limpiarColaboradores(lista: unknown): Colaborador[] {
+  if (!Array.isArray(lista)) return []
+  return lista
+    .slice(0, MAX_CONFIRMADOS)
+    .map((raw) => {
+      const o = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {}
+      return {
+        area: String(o.area ?? "").trim().slice(0, 120),
+        nombre: String(o.nombre ?? "").trim().slice(0, 160),
+        disertante: o.disertante === true,
+      }
+    })
+    .filter((c) => c.nombre)
+}
+
 export type ResultadoInvitacion =
   | { ok: true; enHilo: boolean; destinatarios: number; prueba: boolean }
   | { ok: false; error: string; reconectar?: boolean }
@@ -191,6 +207,7 @@ export async function enviarInvitacion(input: {
   nota: string
   responsableComercial: string
   confirmados: Confirmado[]
+  colaboradores?: Colaborador[]
   para: string[]
   cc: string[]
   prueba: boolean
@@ -241,6 +258,7 @@ export async function enviarInvitacion(input: {
     nota,
     responsableComercial,
     confirmados: conNuevos,
+    colaboradores: limpiarColaboradores(input.colaboradores),
   })
   const asunto = asuntoInvitacion(evento)
 
