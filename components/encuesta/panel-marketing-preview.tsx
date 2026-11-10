@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react"
 import useSWR from "swr"
-import { Download, ImageIcon, Lock, RotateCw, Send, Video, X } from "lucide-react"
+import { Download, ImageIcon, RotateCw, Send, Video, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
@@ -270,24 +270,7 @@ export function PanelMarketingPreview({
 
   return (
     <div className={cn("flex w-full flex-col", embebido ? "gap-5" : "mx-auto max-w-4xl gap-6 px-4 py-10")}>
-      <div className="flex flex-col gap-1">
-        <p className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-fyo uppercase">
-          <Lock className="size-3.5" aria-hidden="true" />
-          Solo marketing · se habilita al finalizar el evento
-        </p>
-        {embebido ? (
-          <a
-            href="/encuesta/preview"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-sm font-medium text-fyo underline-offset-4 hover:underline"
-          >
-            Ver cómo le llega el formulario al asistente
-          </a>
-        ) : (
-          <h2 className="text-2xl font-semibold">Pestaña “Feedback” del evento</h2>
-        )}
-      </div>
+  {!embebido && <h2 className="text-2xl font-semibold">Pestaña “Feedback” del evento</h2>}
 
       {errorCarga && (
         <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
