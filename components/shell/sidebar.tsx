@@ -18,18 +18,22 @@ export function Sidebar({
   onSelect,
   permisos,
   marca = "fyo",
+  ambasMarcas = false,
 }: {
   current: string
   onSelect: (item: NavItem) => void
   permisos: Permisos
   marca?: Marca
+  ambasMarcas?: boolean
 }) {
   const puedeVer = (item: NavItem) =>
     item.id === "costos"
       ? permisos.verCostos
       : item.id === "agenda" || item.id === "invitacion"
         ? permisos.generarAgenda
-        : item.kind === "category" && marca === "amauta"
+        : item.kind === "category" && ambasMarcas
+          ? true
+          : item.kind === "category" && marca === "amauta"
           ? CATEGORIAS_AMAUTA.has(item.id)
           : !CATEGORIAS_SOLO_AMAUTA.has(item.id)
   const grupos = NAV.map((g) => ({ ...g, items: g.items.filter(puedeVer) })).filter(

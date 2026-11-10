@@ -1,6 +1,6 @@
 "use client"
 
-import { marcaDeEmail } from "@/lib/auth/dominios"
+import { marcaDeEmail, veAmbasMarcas } from "@/lib/auth/dominios"
 import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 import type { UsuarioActual } from "@/lib/auth/current-user"
@@ -73,7 +73,7 @@ export function AppShell({
       return
     }
     if (item.id === "costos" && !permisos.verCostos) return
-    if (item.kind === "category") {
+    if (item.kind === "category" && !ambasMarcas) {
       const amauta = marcaDeEmail(usuario.email) === "amauta"
       if (amauta ? !CATEGORIAS_AMAUTA.has(item.id) : CATEGORIAS_SOLO_AMAUTA.has(item.id)) return
     }
@@ -82,15 +82,17 @@ export function AppShell({
 
   // Búsqueda global (aplica sobre cualquier vista basada en eventos)
   const esAmauta = marcaDeEmail(usuario.email) === "amauta"
+  const ambasMarcas = veAmbasMarcas(usuario.email)
 
   const eventosPermitidos = useMemo(() => {
+    if (ambasMarcas) return eventos
     if (!esAmauta) return eventos.filter((e) => !esSoloAmauta(e))
     return eventos.filter(
       (e) =>
         CATEGORIAS_AMAUTA.has(e.primaryCat) ||
         e.cats.some((c) => CATEGORIAS_AMAUTA.has(c)),
     )
-  }, [eventos, esAmauta])
+  }, [eventos, esAmauta, ambasMarcas])
 
   // Amauta solo ve costos de sus propios eventos (categoría "amauta").
   const esEventoAmauta = (e: Evento) =>
@@ -128,6 +130,7 @@ export function AppShell({
         onSelect={handleSelect}
         permisos={permisos}
         marca={marcaDeEmail(usuario.email)}
+        ambasMarcas={ambasMarcas}
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
