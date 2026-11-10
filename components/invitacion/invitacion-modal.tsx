@@ -84,7 +84,7 @@ export function InvitacionModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] gap-0 overflow-hidden p-0 sm:max-w-5xl">
+      <DialogContent className="top-[4vh] right-0 left-0 mx-auto max-h-[92vh] translate-x-0 translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-5xl">
         <DialogHeader className="border-b border-border px-6 py-4">
           <DialogTitle className="flex items-center gap-2 font-heading text-lg">
             <Users className="size-5 text-fyo" aria-hidden="true" />
@@ -490,9 +490,9 @@ function InvitacionEditor({
             <Plus className="size-4" aria-hidden="true" /> Agregar fila
           </button>
         </div>
-        <div className="overflow-x-auto rounded-xl border border-border">
+        <div className="max-h-[420px] overflow-auto rounded-xl border border-border">
           <table className="w-full min-w-[900px] text-sm">
-            <thead className="bg-muted/50 text-left text-xs text-fyo-gray">
+            <thead className="sticky top-0 z-10 bg-muted text-left text-xs text-fyo-gray">
               <tr>
                 {COLUMNAS_CONFIRMADOS.map((c) => (
                   <th key={c.key} className="px-2 py-2 font-medium">{c.label}</th>
@@ -557,9 +557,9 @@ function InvitacionEditor({
             <Plus className="size-4" aria-hidden="true" /> Agregar fila
           </button>
         </div>
-        <div className="overflow-x-auto rounded-xl border border-border">
+        <div className="max-h-[320px] overflow-auto rounded-xl border border-border">
           <table className="w-full min-w-[560px] text-sm">
-            <thead className="bg-muted/50 text-left text-xs text-fyo-gray">
+            <thead className="sticky top-0 z-10 bg-muted text-left text-xs text-fyo-gray">
               <tr>
                 <th className="px-2 py-2 font-medium">Área</th>
                 <th className="px-2 py-2 font-medium">Nombre y apellido</th>

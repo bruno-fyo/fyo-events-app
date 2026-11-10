@@ -107,11 +107,12 @@ function leerColaboradores(libro: XLSX.WorkBook): Colaborador[] {
 
   for (let r = 0; r < Math.min(15, matriz.length); r++) {
     const enc = (matriz[r] ?? []).map((h) => normalizarTexto(String(h)))
-    const iNombre = enc.findIndex((h) => h.includes("nombre"))
+    let iNombre = enc.findIndex((h) => h.includes("nombre"))
+    if (iNombre < 0) iNombre = enc.findIndex((h) => h.includes("colaborador") || h === "persona" || h === "asistente")
     if (iNombre < 0) continue
     const iApellido = enc.findIndex((h, i) => i !== iNombre && h.includes("apellido") && !h.includes("nombre"))
     const iArea = enc.findIndex((h) => h.includes("area") || h.includes("sector") || h.includes("equipo"))
-    const iDisertante = enc.findIndex((h) => h.includes("disertante") || h.includes("orador"))
+    const iDisertante = enc.findIndex((h) => h.includes("disertante") || /^orador(es)?$/.test(h))
     const iConf = enc.findIndex((h) => ["confirmacion", "confirmado", "confirma", "asistencia"].some((s) => h.includes(s)))
 
     const vistos = new Set<string>()
