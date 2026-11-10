@@ -118,9 +118,9 @@ function kpi(ctx: Ctx, valor: string, label: string, opts: { destacado?: boolean
   const colorLabel = opts.destacado ? ctx.p.acentoSuave : "#5A5A5A"
   return `<td width="25%" align="center" style="padding:0 5px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="${fondo}border-radius:14px;">
-<tr><td align="center" style="padding:18px 6px;">
-<div style="font-family:${ctx.f};font-weight:800;font-size:24px;color:${colorValor};">${esc(valor)}</div>
-<div style="font-family:${ctx.f};font-weight:500;font-size:10px;color:${colorLabel};margin-top:6px;text-transform:uppercase;">${esc(label)}</div>
+<tr><td align="center" valign="top" style="padding:16px 6px;">
+<div style="font-family:${ctx.f};font-weight:800;font-size:22px;line-height:28px;color:${colorValor};">${esc(valor)}</div>
+<div style="font-family:${ctx.f};font-weight:500;font-size:9px;line-height:12px;height:24px;color:${colorLabel};margin-top:6px;text-transform:uppercase;letter-spacing:0.3px;">${esc(label)}</div>
 </td></tr>
 </table>
 </td>`
@@ -137,24 +137,51 @@ function barra(ctx: Ctx, porcentaje: number, color = ctx.p.acento): string {
 </table>`
 }
 
+const DIAS_SEMANA = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"]
+const MESES_LARGOS = [
+  "enero", "febrero", "marzo", "abril", "mayo", "junio",
+  "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+]
+
+function fechaLarga(iso: string | null | undefined, conAnio = true): string {
+  const [y, m, d] = (iso || "").split("-").map(Number)
+  if (!y || !m || !d) return ""
+  const dia = DIAS_SEMANA[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]
+  return `${dia} ${d} de ${MESES_LARGOS[m - 1]}${conAnio ? ` de ${y}` : ""}`
+}
+
+function rangoHoras(inicio?: string, fin?: string): string {
+  if (inicio && fin) return `${inicio} a ${fin} hs.`
+  if (inicio) return `desde ${inicio} hs.`
+  return ""
+}
+
+function fechaTexto(e: Evento): string {
+  const inicio = e.dias[0]?.fecha || e.fechaInicio
+  const fin = e.dias.length > 1 ? e.dias[e.dias.length - 1].fecha : e.fechaFin
+  const desde = fechaLarga(inicio)
+  if (!desde) return e.fecha
+  if (fin && fin !== inicio) return `${fechaLarga(inicio, false)} al ${fechaLarga(fin)}`
+  return desde
+}
+
 function horarioTexto(e: Evento): string {
   if (e.dias.length > 1) {
     return e.dias
-      .map((d, i) => {
-        const h = d.horaInicio && d.horaFin ? `${d.horaInicio} a ${d.horaFin} h` : d.horaInicio ? `desde ${d.horaInicio} h` : "a confirmar"
-        return `Día ${i + 1} (${diaFecha(d.fecha)}): ${h}`
-      })
-      .join(" · ")
+      .map((d) => `${fechaLarga(d.fecha, false)}: ${rangoHoras(d.horaInicio, d.horaFin) || "a confirmar"}`)
+      .join("<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;")
   }
-  return e.horario || ""
+  const h = rangoHoras(e.horaInicio, e.horaFin)
+  if (h) return h
+  return e.horario ? e.horario.replace(/\s*h\.?$/, " hs.") : ""
 }
 
 function infoEvento(ctx: Ctx, e: Evento): string {
   const webinar = esWebinarSinDetalle(e)
   const horario = horarioTexto(e)
-  const lineas = [`&#128197;&nbsp; ${esc(e.fecha)}`]
+  const lineas = [`&#128197;&nbsp; ${esc(fechaTexto(e))}`]
   if (!webinar && e.ubicacion) lineas.push(`&#128205;&nbsp; ${esc(e.ubicacion)}`)
-  if (horario) lineas.push(`&#128337;&nbsp; ${esc(horario)}`)
+  if (horario) lineas.push(`&#128337;&nbsp; ${horario.split("<br>").map((p, i) => (i ? "<br>" + p : esc(p))).join("")}`)
   return `
 <tr>
 <td style="padding:24px 36px 0;">
@@ -170,15 +197,20 @@ ${lineas.join("<br>\n")}
 function sobreElEvento(ctx: Ctx, e: Evento, empresa: Empresa): string {
   const webinar = esWebinarSinDetalle(e)
   const tipos = webinar ? [] : PARTICIPACION_OPCIONES.filter((op) => tiposParticipacionDe(e, empresa).includes(op))
-  if (tipos.length === 0) return ""
-  return bloque(ctx, "Tipo de participación", cajaGris(ctx, esc(tipos.join(" · "))))
+  const descripcion = e.descripcion?.trim()
+    ? bloque(ctx, "Sobre el evento", cajaGris(ctx, `<div style="white-space:pre-line;">${esc(e.descripcion.trim())}</div>`))
+    : ""
+  const participacion = tipos.length
+    ? bloque(ctx, "Tipo de participación", cajaGris(ctx, esc(tipos.join(" · "))))
+    : ""
+  return descripcion + participacion
 }
 
 function salidaPrensa(ctx: Ctx, e: Evento, marca: MarcaAgenda): string {
   const url = materialAudiovisualDe(e, marca)
   if (!url) return ""
   const boton = `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="background-color:${ctx.p.acento};background-image:${ctx.p.acentoGradiente};border-radius:10px;">
-<tr><td style="padding:12px 22px;"><a href="${esc(url)}" target="_blank" rel="noopener noreferrer" style="font-family:${ctx.f};font-weight:600;font-size:14px;color:#FFFFFF;text-decoration:none;">Ver salida en prensa y RRSS &rarr;</a></td></tr>
+<tr><td style="padding:12px 22px;"><a href="${esc(url)}" target="_blank" rel="noopener noreferrer" style="font-family:${ctx.f};font-weight:600;font-size:14px;color:#FFFFFF;text-decoration:none;">Ver &rarr;</a></td></tr>
 </table>`
   return bloque(ctx, "Link a salida en prensa y rrss", boton)
 }
@@ -188,16 +220,16 @@ function feedbackKpis(ctx: Ctx, fb: ReporteInput["feedback"]): string {
   const { envios, respuestas } = fb
   const enviados = envios.length || respuestas.length
   if (enviados === 0) return ""
-  const satisfechos = respuestas.filter((r) => r.calificacion >= 4).length
-  const csat = respuestas.length ? `${num(ratio(satisfechos, respuestas.length))}%` : "-"
+  const calificadas = respuestas.map((r) => Number(r.calificacion)).filter((n) => Number.isFinite(n) && n > 0)
+  const promedio = calificadas.length ? calificadas.reduce((a, b) => a + b, 0) / calificadas.length : 0
+  const csat = calificadas.length ? `${num(ratio(promedio, 5))}%` : "-"
   const tasa = `${num(ratio(respuestas.length, enviados))}%`
   const fila = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
 ${kpi(ctx, String(enviados), "Destinatarios")}
 ${kpi(ctx, String(respuestas.length), "Respuestas")}
 ${kpi(ctx, tasa, "Tasa resp.", { destacado: true })}
 ${kpi(ctx, csat, "Satisfacción con el evento", { color: VERDE })}
-</tr></table>
-<div style="font-family:${ctx.f};font-size:10px;color:#8A8A8A;margin-top:8px;">Satisfacción con el evento: porcentaje de colaboradores que calificaron el evento con 4 o 5.</div>`
+</tr></table>`
   return bloque(ctx, "Feedback de los colaboradores", fila, 24)
 }
 
