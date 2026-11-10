@@ -1,6 +1,5 @@
 import {
-  participacionDe,
-  tiposParticipacionDe,
+   tiposParticipacionDe,
   costosDe,
   type Evento,
 } from "@/lib/eventos-data"
@@ -11,7 +10,7 @@ import {
   type Empresa,
 } from "@/lib/constants"
 import { formatARS } from "@/lib/format"
-import { TEMAS, footerHtml, type MarcaAgenda } from "@/lib/agenda-html"
+import { TEMAS, footerHtml, materialAudiovisualDe, type MarcaAgenda } from "@/lib/agenda-html"
 import type { EncuentrosData } from "@/lib/powerbi/encuentros"
 import type { EnvioFeedback, RespuestaFeedback } from "@/app/actions/feedback"
 
@@ -170,25 +169,18 @@ ${lineas.join("<br>\n")}
 
 function sobreElEvento(ctx: Ctx, e: Evento, empresa: Empresa): string {
   const webinar = esWebinarSinDetalle(e)
-  const participacion = participacionDe(e, empresa)
   const tipos = webinar ? [] : PARTICIPACION_OPCIONES.filter((op) => tiposParticipacionDe(e, empresa).includes(op))
-  const partes: string[] = []
-  if (e.descripcion) partes.push(`<div style="white-space:pre-line;">${esc(e.descripcion)}</div>`)
-  if (tipos.length > 0) {
-    partes.push(
-      `<div style="margin-top:12px;"><strong style="color:${ctx.p.acento};">Tipo de participación:</strong> ${esc(tipos.join(" · "))}</div>`,
-    )
-  }
-  if (participacion) {
-    partes.push(`<div style="margin-top:8px;white-space:pre-line;">${esc(participacion)}</div>`)
-  }
-  if (!webinar && e.auspiciantes) {
-    partes.push(
-      `<div style="margin-top:12px;"><strong style="color:${ctx.p.acento};">Sponsors:</strong> ${esc(e.auspiciantes)}</div>`,
-    )
-  }
-  if (partes.length === 0) return ""
-  return bloque(ctx, "Sobre el evento", cajaGris(ctx, partes.join("")))
+  if (tipos.length === 0) return ""
+  return bloque(ctx, "Tipo de participación", cajaGris(ctx, esc(tipos.join(" · "))))
+}
+
+function salidaPrensa(ctx: Ctx, e: Evento, marca: MarcaAgenda): string {
+  const url = materialAudiovisualDe(e, marca)
+  if (!url) return ""
+  const boton = `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="background-color:${ctx.p.acento};background-image:${ctx.p.acentoGradiente};border-radius:10px;">
+<tr><td style="padding:12px 22px;"><a href="${esc(url)}" target="_blank" rel="noopener noreferrer" style="font-family:${ctx.f};font-weight:600;font-size:14px;color:#FFFFFF;text-decoration:none;">Ver salida en prensa y RRSS &rarr;</a></td></tr>
+</table>`
+  return bloque(ctx, "Link a salida en prensa y rrss", boton)
 }
 
 function feedbackKpis(ctx: Ctx, fb: ReporteInput["feedback"]): string {
@@ -200,13 +192,13 @@ function feedbackKpis(ctx: Ctx, fb: ReporteInput["feedback"]): string {
   const csat = respuestas.length ? `${num(ratio(satisfechos, respuestas.length))}%` : "-"
   const tasa = `${num(ratio(respuestas.length, enviados))}%`
   const fila = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
-${kpi(ctx, String(enviados), "Encuestas")}
+${kpi(ctx, String(enviados), "Destinatarios")}
 ${kpi(ctx, String(respuestas.length), "Respuestas")}
 ${kpi(ctx, tasa, "Tasa resp.", { destacado: true })}
-${kpi(ctx, csat, "CSAT", { color: VERDE })}
+${kpi(ctx, csat, "Satisfacción con el evento", { color: VERDE })}
 </tr></table>
-<div style="font-family:${ctx.f};font-size:10px;color:#8A8A8A;margin-top:8px;">CSAT: porcentaje de comerciales que calificaron el evento con 4 o 5.</div>`
-  return bloque(ctx, "Feedback de los comerciales", fila, 24)
+<div style="font-family:${ctx.f};font-size:10px;color:#8A8A8A;margin-top:8px;">Satisfacción con el evento: porcentaje de colaboradores que calificaron el evento con 4 o 5.</div>`
+  return bloque(ctx, "Feedback de los colaboradores", fila, 24)
 }
 
 function encuentrosBloques(ctx: Ctx, enc: ReporteInput["encuentros"]): string {
@@ -249,7 +241,7 @@ function encuentrosBloques(ctx: Ctx, enc: ReporteInput["encuentros"]): string {
     "Análisis por grupos económicos",
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#F7F9FB;border-radius:16px;border:1px solid #E3E7EB;">
 <tr><td style="padding:18px 24px${porCategoria.length ? " 8px" : ""};font-family:${ctx.f};font-size:14px;color:#3A3A3A;line-height:1.6;">
-<strong style="color:${ctx.p.acento};">${cartera.grupos} GE</strong> con los que se encontraron los comerciales.
+<strong style="color:${ctx.p.acento};">${cartera.grupos} GE</strong>
 </td></tr>
 ${
   porCategoria.length
@@ -308,7 +300,7 @@ function comentariosBloque(ctx: Ctx, fb: ReporteInput["feedback"]): string {
     .map(
       (r) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#FFFFFF;border:1px solid ${ctx.p.bordeAcento};border-radius:12px;margin-bottom:10px;">
 <tr><td style="padding:14px 18px;font-family:${ctx.f};font-size:13px;line-height:1.55;color:#3A3A3A;">
-<div style="font-size:10px;font-weight:700;color:${ctx.p.acento};letter-spacing:1px;text-transform:uppercase;margin-bottom:4px;">CSAT ${r.calificacion}/5</div>
+<div style="font-size:10px;font-weight:700;color:${ctx.p.acento};letter-spacing:1px;text-transform:uppercase;margin-bottom:4px;">Satisfacción ${r.calificacion}/5</div>
 ${r.comentario ? `<div style="font-style:italic;">&ldquo;${esc(r.comentario)}&rdquo;</div>` : ""}
 ${r.negocio ? `<div style="margin-top:6px;"><strong>Oportunidad de negocio:</strong> ${esc(r.negocio)}</div>` : ""}
 <div style="font-size:11px;color:#8A8A8A;margin-top:6px;">${esc(r.email)}</div>
@@ -316,7 +308,7 @@ ${r.negocio ? `<div style="margin-top:6px;"><strong>Oportunidad de negocio:</str
 </table>`,
     )
     .join("")
-  return bloque(ctx, "Comentarios de los comerciales", items, 22)
+  return bloque(ctx, "Comentarios de los colaboradores", items, 22)
 }
 
 function inversionBloque(ctx: Ctx, e: Evento, empresa: Empresa, puedeVerCostos: boolean): string {
@@ -367,6 +359,7 @@ export function generarReporteEventoHtml(input: ReporteInput): string {
   const cuerpo = [
     infoEvento(ctx, e),
     sobreElEvento(ctx, e, empresa),
+    salidaPrensa(ctx, e, marca),
     feedbackKpis(ctx, input.feedback),
     encuentrosBloques(ctx, input.encuentros),
     comentariosBloque(ctx, input.feedback),
