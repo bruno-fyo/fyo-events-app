@@ -28,6 +28,7 @@ import {
   type TipoInvitacion,
 } from "@/lib/invitacion-html"
 import type { MarcaAgenda } from "@/lib/agenda-html"
+import type { LecturaListado } from "@/lib/invitados-excel"
 
 const EMAIL_CORPORATIVO = /^[^\s@]+@(fyo\.com|amauta\.ag)$/i
 const SELECT =
@@ -156,6 +157,38 @@ export function InvitacionModal({
   )
 }
 
+const TIMEOUT_LECTURA_MS = 45_000
+
+// Lee el Excel en un Web Worker para que un archivo pesado no congele la pantalla.
+// Si el navegador no permite workers, cae a leerlo en el hilo principal.
+async function leerListadoEnSegundoPlano(datos: ArrayBuffer): Promise<LecturaListado> {
+  let worker: Worker
+  try {
+    worker = new Worker(new URL("../../lib/invitados-excel.worker.ts", import.meta.url), { type: "module" })
+  } catch {
+    const { confirmadosDelListado } = await import("@/lib/invitados-excel")
+    return confirmadosDelListado(datos)
+  }
+  return new Promise<LecturaListado>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      worker.terminate()
+      reject(new Error("timeout"))
+    }, TIMEOUT_LECTURA_MS)
+    worker.onmessage = (e: MessageEvent<{ ok: true; lectura: LecturaListado } | { ok: false; error: string }>) => {
+      clearTimeout(timer)
+      worker.terminate()
+      if (e.data.ok) resolve(e.data.lectura)
+      else reject(new Error(e.data.error))
+    }
+    worker.onerror = (e) => {
+      clearTimeout(timer)
+      worker.terminate()
+      reject(new Error(e.message || "worker"))
+    }
+    worker.postMessage(datos, [datos])
+  })
+}
+
 const NOTA_POR_DEFECTO = "El año pasado algunos clientes nos sugirieron el horario; lo tuvimos en cuenta."
 
 function InvitacionEditor({
@@ -251,11 +284,17 @@ function InvitacionEditor({
     setCargando(true)
     setAvisoCarga(null)
     try {
-      const { confirmadosDelListado } = await import("@/lib/invitados-excel")
-      const r = confirmadosDelListado(await file.arrayBuffer())
+      const r = await leerListadoEnSegundoPlano(await file.arrayBuffer())
       aplicarLectura(r.confirmados, r.colaboradores, r.totalInvitados, r.tieneConfirmacion)
-    } catch {
-      setAvisoCarga({ ok: false, texto: "No pudimos leer el archivo. Probá con el .xlsx descargado." })
+    } catch (err) {
+      console.error("[invitacion] error leyendo Excel:", err)
+      setAvisoCarga({
+        ok: false,
+        texto:
+          err instanceof Error && err.message === "timeout"
+            ? "El archivo tardó demasiado en leerse. Guardalo de nuevo como .xlsx (Archivo › Guardar como) y volvé a subirlo."
+            : "No pudimos leer el archivo. Probá con el .xlsx descargado.",
+      })
     } finally {
       setCargando(false)
     }

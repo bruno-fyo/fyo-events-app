@@ -1,6 +1,8 @@
 import * as XLSX from "xlsx"
 import { CONFIRMADO_VACIO, normalizarTexto, type Colaborador, type Confirmado } from "@/lib/invitacion-html"
 
+const MAX_FILAS = 5000
+
 type Campo = keyof Confirmado | "email" | "apellido" | "confirmacion"
 
 // Orden de detección: los campos más específicos primero, así "cliente" no se
@@ -138,7 +140,16 @@ export type LecturaListado = {
 
 // Del Excel de invitados toma solo las filas con "Si" en la columna Confirmación.
 export function confirmadosDelListado(datos: ArrayBuffer): LecturaListado {
-  const libro = XLSX.read(datos, { type: "array" })
+  // sheetRows corta el parseo del XML: los Excel de SharePoint con formato en
+  // columnas enteras declaran ~1M de filas y sin tope el navegador se congela.
+  const libro = XLSX.read(datos, {
+    type: "array",
+    sheetRows: MAX_FILAS,
+    cellStyles: false,
+    cellFormula: false,
+    cellHTML: false,
+    bookVBA: false,
+  })
   const { filas, tieneConfirmacion } = leerFilas(libro)
   const vistos = new Set<string>()
   const confirmados: Confirmado[] = []
