@@ -16,12 +16,14 @@ import {
   type EstadoInvitacion,
 } from "@/app/actions/invitaciones"
 import {
+  COLABORADOR_VACIO,
   COLUMNAS_CONFIRMADOS,
   CONFIRMADO_VACIO,
   buildInvitacionHtml,
   claveConfirmado,
   introPorDefecto,
   linksInvitacion,
+  type Colaborador,
   type Confirmado,
   type TipoInvitacion,
 } from "@/lib/invitacion-html"
@@ -35,6 +37,9 @@ type Fila = Confirmado & { id: string; cruzado: boolean }
 
 let seq = 0
 const conId = (c: Confirmado, cruzado = true): Fila => ({ ...c, cruzado, id: `c${++seq}` })
+
+type FilaColaborador = Colaborador & { id: string }
+const conIdColab = (c: Colaborador): FilaColaborador => ({ ...c, id: `k${++seq}` })
 
 export function InvitacionModal({
   open,
@@ -173,6 +178,7 @@ function InvitacionEditor({
   const [para, setPara] = useState<string[]>(estado.ultimo?.para ?? [])
   const [cc, setCc] = useState<string[]>(estado.ultimo?.cc ?? [])
   const [filas, setFilas] = useState<Fila[]>(() => (estado.ultimo?.confirmados ?? []).map((c) => conId(c)))
+  const [colaboradores, setColaboradores] = useState<FilaColaborador[]>([])
   const [responsableComercial, setResponsableComercial] = useState(estado.ultimo?.responsableComercial ?? "")
   const [cargando, setCargando] = useState(false)
   const [avisoCarga, setAvisoCarga] = useState<{ ok: boolean; texto: string; reconectar?: boolean } | null>(null)
@@ -204,20 +210,33 @@ function InvitacionEditor({
           ...f,
           nuevo: tipo !== "primer" && !anteriores.has(claveConfirmado(f)),
         })),
+        colaboradores: colaboradores.map(({ id: _id, ...c }) => c),
       }).html,
-    [evento, marca, tipo, intro, nota, responsableComercial, filas, anteriores],
+    [evento, marca, tipo, intro, nota, responsableComercial, filas, anteriores, colaboradores],
   )
 
-  function aplicarLectura(confirmados: Confirmado[], totalInvitados: number, tieneConfirmacion: boolean) {
+  function aplicarLectura(
+    confirmados: Confirmado[],
+    colabs: Colaborador[],
+    totalInvitados: number,
+    tieneConfirmacion: boolean,
+  ) {
     if (!tieneConfirmacion) {
       setAvisoCarga({ ok: false, texto: "No encontramos la columna “Confirmación” en el Excel." })
       return
     }
     setFilas(confirmados.map((c) => conId(c)))
+    setColaboradores(colabs.map(conIdColab))
     setAvisoCarga({
       ok: true,
-      texto: `Se cargaron ${confirmados.length} confirmados (con “Si”) de ${totalInvitados} invitados.`,
+      texto: `Se cargaron ${confirmados.length} clientes confirmados (con “Si”) de ${totalInvitados} invitados${
+        colabs.length ? ` y ${colabs.length} ${colabs.length === 1 ? "colaborador" : "colaboradores"}` : ""
+      }.`,
     })
+  }
+
+  function editarColab(id: string, cambios: Partial<Colaborador>) {
+    setColaboradores((prev) => prev.map((c) => (c.id === id ? { ...c, ...cambios } : c)))
   }
 
   function cambiarTipo(t: TipoInvitacion) {
@@ -234,7 +253,7 @@ function InvitacionEditor({
     try {
       const { confirmadosDelListado } = await import("@/lib/invitados-excel")
       const r = confirmadosDelListado(await file.arrayBuffer())
-      aplicarLectura(r.confirmados, r.totalInvitados, r.tieneConfirmacion)
+      aplicarLectura(r.confirmados, r.colaboradores, r.totalInvitados, r.tieneConfirmacion)
     } catch {
       setAvisoCarga({ ok: false, texto: "No pudimos leer el archivo. Probá con el .xlsx descargado." })
     } finally {
@@ -257,6 +276,7 @@ function InvitacionEditor({
         nota,
         responsableComercial,
         confirmados: filas.map(({ id: _id, cruzado: _c, ...c }) => c),
+        colaboradores: colaboradores.map(({ id: _id, ...c }) => c),
         para,
         cc,
         prueba,
@@ -483,6 +503,83 @@ function InvitacionEditor({
         <p className="text-xs text-fyo-gray">
           En verde: nuevos desde el último envío (salen con la marca NUEVO).
         </p>
+      </div>
+
+      <div className="flex flex-col gap-2 lg:col-span-2">
+        <div className="flex items-center justify-between">
+          <span className="text-sm font-medium text-foreground">
+            Colaboradores confirmados <span className="font-normal text-fyo-gray">({colaboradores.length})</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setColaboradores((prev) => [...prev, conIdColab({ ...COLABORADOR_VACIO })])}
+            className="flex items-center gap-1 text-sm font-medium text-fyo hover:underline"
+          >
+            <Plus className="size-4" aria-hidden="true" /> Agregar fila
+          </button>
+        </div>
+        <div className="overflow-x-auto rounded-xl border border-border">
+          <table className="w-full min-w-[560px] text-sm">
+            <thead className="bg-muted/50 text-left text-xs text-fyo-gray">
+              <tr>
+                <th className="px-2 py-2 font-medium">Área</th>
+                <th className="px-2 py-2 font-medium">Nombre y apellido</th>
+                <th className="w-24 px-2 py-2 text-center font-medium">Disertante</th>
+                <th className="w-10"><span className="sr-only">Quitar</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {colaboradores.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="px-3 py-6 text-center text-fyo-gray">
+                    Se cargan desde la pestaña “fyo” del Excel de invitados, o agregalos a mano.
+                  </td>
+                </tr>
+              ) : (
+                colaboradores.map((c) => (
+                  <tr key={c.id} className="border-t border-border">
+                    <td className="p-1">
+                      <Input
+                        aria-label="Área"
+                        value={c.area}
+                        onChange={(e) => editarColab(c.id, { area: e.target.value })}
+                        className="h-8 border-transparent bg-transparent px-1.5 text-sm hover:border-border focus-visible:border-border"
+                      />
+                    </td>
+                    <td className="p-1">
+                      <Input
+                        aria-label="Nombre y apellido"
+                        value={c.nombre}
+                        onChange={(e) => editarColab(c.id, { nombre: e.target.value })}
+                        className="h-8 border-transparent bg-transparent px-1.5 text-sm hover:border-border focus-visible:border-border"
+                      />
+                    </td>
+                    <td className="p-1 text-center">
+                      <input
+                        type="checkbox"
+                        aria-label={`${c.nombre || "Colaborador"} es disertante`}
+                        checked={c.disertante}
+                        onChange={(e) => editarColab(c.id, { disertante: e.target.checked })}
+                        className="size-4 accent-fyo"
+                      />
+                    </td>
+                    <td className="p-1 text-center">
+                      <button
+                        type="button"
+                        onClick={() => setColaboradores((prev) => prev.filter((x) => x.id !== c.id))}
+                        aria-label={`Quitar ${c.nombre || "fila"}`}
+                        className="rounded-md p-1.5 text-fyo-gray hover:bg-destructive/10 hover:text-destructive"
+                      >
+                        <Trash2 className="size-4" aria-hidden="true" />
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+        <p className="text-xs text-fyo-gray">En el mail sale una X en la columna Disertante.</p>
       </div>
 
       {resultado && (
