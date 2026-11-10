@@ -84,14 +84,14 @@ export function InvitacionModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="top-[4vh] right-0 left-0 mx-auto max-h-[92vh] translate-x-0 translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-5xl">
-        <DialogHeader className="border-b border-border px-6 py-4">
+      <DialogContent className="top-[4vh] right-0 left-0 mx-auto max-h-[92vh] flex translate-x-0 translate-y-0 flex-col gap-0 overflow-clip p-0 sm:max-w-5xl">
+        <DialogHeader className="shrink-0 border-b border-border px-6 py-4">
           <DialogTitle className="flex items-center gap-2 font-heading text-lg">
             <Users className="size-5 text-fyo" aria-hidden="true" />
             Invitación a clientes
           </DialogTitle>
         </DialogHeader>
-        <div className="flex max-h-[calc(92vh-65px)] flex-col gap-5 overflow-y-auto p-6">
+        <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain p-6">
           <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
             <label className="flex flex-col gap-1.5 text-sm">
               <span className="font-medium text-foreground">Categoría</span>
@@ -425,7 +425,7 @@ function InvitacionEditor({
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <label
-              className={`inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-fyo px-4 text-sm font-medium text-fyo transition-colors hover:bg-fyo/10 focus-within:ring-2 focus-within:ring-fyo ${
+              className={`relative inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-fyo px-4 text-sm font-medium text-fyo transition-colors hover:bg-fyo/10 focus-within:ring-2 focus-within:ring-fyo ${
                 cargando ? "pointer-events-none opacity-60" : ""
               }`}
             >
