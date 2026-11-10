@@ -39,19 +39,38 @@ function mapearColumnas(encabezados: string[]): Map<Campo, number> {
   return mapa
 }
 
+// Los Excel con formato aplicado a columnas enteras declaran rangos de cientos de
+// miles de filas vacías; leerlos así congela el navegador. Se recorta el rango a
+// las celdas que realmente tienen datos.
+function matrizDeHoja(hoja: XLSX.WorkSheet | undefined): string[][] {
+  if (!hoja) return []
+  let maxR = -1
+  let maxC = -1
+  for (const ref of Object.keys(hoja)) {
+    if (ref.startsWith("!")) continue
+    const celda = hoja[ref] as XLSX.CellObject
+    if (celda?.v == null || celda.v === "") continue
+    const { r, c } = XLSX.utils.decode_cell(ref)
+    if (r > maxR) maxR = r
+    if (c > maxC) maxC = c
+  }
+  if (maxR < 0) return []
+  return XLSX.utils.sheet_to_json<string[]>(hoja, {
+    header: 1,
+    raw: false,
+    defval: "",
+    range: { s: { r: 0, c: 0 }, e: { r: maxR, c: maxC } },
+  })
+}
+
 // Elige la hoja y la fila de encabezado que mejor coinciden con las columnas
 // esperadas (puede haber títulos arriba del encabezado).
-function leerFilas(datos: ArrayBuffer): { filas: Fila[]; tieneConfirmacion: boolean } {
-  const libro = XLSX.read(datos, { type: "array" })
+function leerFilas(libro: XLSX.WorkBook): { filas: Fila[]; tieneConfirmacion: boolean } {
   let mejor: { filas: Fila[]; mapa: Map<Campo, number> } = { filas: [], mapa: new Map() }
 
   for (const nombreHoja of libro.SheetNames) {
     if (esHojaColaboradores(nombreHoja)) continue
-    const matriz = XLSX.utils.sheet_to_json<string[]>(libro.Sheets[nombreHoja], {
-      header: 1,
-      raw: false,
-      defval: "",
-    })
+    const matriz = matrizDeHoja(libro.Sheets[nombreHoja])
     for (let r = 0; r < Math.min(15, matriz.length); r++) {
       const mapa = mapearColumnas((matriz[r] ?? []).map(String))
       if (mapa.size <= mejor.mapa.size) continue
@@ -82,7 +101,7 @@ function esHojaColaboradores(nombre: string): boolean {
 function leerColaboradores(libro: XLSX.WorkBook): Colaborador[] {
   const hoja = libro.SheetNames.find(esHojaColaboradores)
   if (!hoja) return []
-  const matriz = XLSX.utils.sheet_to_json<string[]>(libro.Sheets[hoja], { header: 1, raw: false, defval: "" })
+  const matriz = matrizDeHoja(libro.Sheets[hoja])
 
   for (let r = 0; r < Math.min(15, matriz.length); r++) {
     const enc = (matriz[r] ?? []).map((h) => normalizarTexto(String(h)))
@@ -119,7 +138,8 @@ export type LecturaListado = {
 
 // Del Excel de invitados toma solo las filas con "Si" en la columna Confirmación.
 export function confirmadosDelListado(datos: ArrayBuffer): LecturaListado {
-  const { filas, tieneConfirmacion } = leerFilas(datos)
+  const libro = XLSX.read(datos, { type: "array" })
+  const { filas, tieneConfirmacion } = leerFilas(libro)
   const vistos = new Set<string>()
   const confirmados: Confirmado[] = []
 
@@ -144,7 +164,7 @@ export function confirmadosDelListado(datos: ArrayBuffer): LecturaListado {
 
   return {
     confirmados,
-    colaboradores: leerColaboradores(XLSX.read(datos, { type: "array" })),
+    colaboradores: leerColaboradores(libro),
     totalInvitados: filas.filter((f) => f.grupo || f.nombre).length,
     tieneConfirmacion,
   }
