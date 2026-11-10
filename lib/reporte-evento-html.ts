@@ -392,8 +392,8 @@ export function generarReporteEventoHtml(input: ReporteInput): string {
     infoEvento(ctx, e),
     sobreElEvento(ctx, e, empresa),
     salidaPrensa(ctx, e, marca),
-    feedbackKpis(ctx, input.feedback),
     encuentrosBloques(ctx, input.encuentros),
+    feedbackKpis(ctx, input.feedback),
     comentariosBloque(ctx, input.feedback),
     inversionBloque(ctx, e, empresa, input.puedeVerCostos),
   ].join("")
