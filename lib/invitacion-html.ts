@@ -123,14 +123,10 @@ function tablaConfirmados(filas: ConfirmadoMail[], tema: Tema): string {
   ).join("")
   const body = filas
     .map((f) => {
-      const fondo = f.nuevo ? ` background-color:${tema.bordeCard};` : ""
-      const pill = f.nuevo
-        ? ` <span style="display:inline-block; padding:1px 6px; border-radius:8px; background-color:${tema.principal}; color:#ffffff; font-size:9.5px; font-weight:700; letter-spacing:0.5px; vertical-align:1px;">NUEVO</span>`
-        : ""
       return `<tr>${COLUMNAS_CONFIRMADOS.map((c) => {
         const valor = esc(f[c.key])
         const estilo = c.key === "grupo" || c.key === "nombre" ? " font-weight:700; color:#1A2B35;" : " color:#3d4a52;"
-        return `<td style="${celda}${fondo}${estilo}">${valor}${c.key === "grupo" ? pill : ""}</td>`
+        return `<td style="${celda}${estilo}">${valor}</td>`
       }).join("")}</tr>`
     })
     .join("")
@@ -170,7 +166,6 @@ export function buildInvitacionHtml(d: DatosInvitacion): { html: string; cuerpo:
   const { evento } = d
   const links = linksInvitacion(evento, d.marca)
   const respComercial = d.responsableComercial.trim()
-  const nuevos = d.confirmados.filter((c) => c.nuevo).length
   const total = d.confirmados.length
 
   const fechas = lineasFechas(evento)
@@ -183,9 +178,7 @@ export function buildInvitacionHtml(d: DatosInvitacion): { html: string; cuerpo:
   const resumen =
     total === 0
       ? ""
-      : `${total === 1 ? "Ya tenemos 1 confirmado" : `Ya tenemos ${total} confirmados`}${
-          d.tipo !== "primer" && nuevos ? ` · ${nuevos} ${nuevos === 1 ? "nuevo" : "nuevos"} desde el último envío` : ""
-        }.`
+      : `${total === 1 ? "Ya tenemos 1 confirmado" : `Ya tenemos ${total} confirmados`}.`
 
   // El envío final ya no invita a nadie más: sin listado de invitados ni flyer.
   const esFinal = d.tipo === "confirmados"
@@ -228,14 +221,6 @@ export function buildInvitacionHtml(d: DatosInvitacion): { html: string; cuerpo:
           </td>
         </tr>
       </table>
-${
-  d.nota.trim()
-    ? `
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:${tema.fondoCierre}; border-radius:14px; margin:0 0 16px 0;">
-        <tr><td style="padding:14px 20px 4px 20px;">${parrafo(d.nota, tema)}</td></tr>
-      </table>`
-    : ""
-}
       <div class="fallback-font" style="font-family:${tema.fuente}; font-size:11px; font-weight:600; letter-spacing:3px; text-transform:uppercase; color:#9aa7af; padding:10px 0 8px 2px;">Clientes confirmados</div>
       ${resumen ? `<p class="fallback-font" style="margin:0 0 10px 2px; font-family:${tema.fuente}; font-size:13.5px; color:#54626a;">${esc(resumen)}</p>` : ""}
       ${tablaConfirmados(d.confirmados, tema)}
@@ -245,6 +230,14 @@ ${
       <div class="fallback-font" style="font-family:${tema.fuente}; font-size:11px; font-weight:600; letter-spacing:3px; text-transform:uppercase; color:#9aa7af; padding:24px 0 8px 2px;">Colaboradores confirmados</div>
       <p class="fallback-font" style="margin:0 0 10px 2px; font-family:${tema.fuente}; font-size:13.5px; color:#54626a;">${d.colaboradores.length === 1 ? "1 colaborador" : `${d.colaboradores.length} colaboradores`} de ${esc(tema.nombre)}.</p>
       ${tablaColaboradores(d.colaboradores, tema)}`
+    : ""
+}
+${
+  d.nota.trim()
+    ? `
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:${tema.fondoCierre}; border-radius:14px; margin:20px 0 0 0;">
+        <tr><td style="padding:14px 20px 4px 20px;">${parrafo(d.nota, tema)}</td></tr>
+      </table>`
     : ""
 }
 ${
