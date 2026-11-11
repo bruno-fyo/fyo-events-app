@@ -189,8 +189,8 @@ export const NAV: NavGroup[] = [
     title: "Reportes",
     items: [
       { id: "costos", label: "Comparativa de costos", kind: "report" },
-      { id: "agenda", label: "Generar agenda del mes", kind: "report" },
-  { id: "invitacion", label: "Invitación a clientes", kind: "report" },
+      { id: "agenda", label: "Agenda del mes", kind: "report" },
+  { id: "invitacion", label: "Comunicaciones internas", kind: "report" },
     ],
   },
 ]
