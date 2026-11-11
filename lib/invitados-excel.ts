@@ -5,38 +5,29 @@ const MAX_FILAS = 5000
 
 type Campo = keyof Confirmado | "email" | "apellido" | "confirmacion"
 
-// Orden de detección: los campos más específicos primero, así "cliente" no se
-// queda con la columna del asesor ni "nombre" con "nombre y apellido".
-const SINONIMOS: [Campo, string[]][] = [
-  ["confirmacion", ["confirmacion", "confirmado", "confirma", "asistencia"]],
-  ["email", ["correo", "email", "e mail", "mail"]],
-  ["asesor", ["asesor", "comercial a cargo", "ejecutivo", "responsable comercial"]],
-  ["desarrollo", ["desarrollo comercial", "desarrollo"]],
+// Encabezados exactos (sin tildes ni mayúsculas) de la planilla de invitados.
+// Solo se lee la columna cuyo título coincide completo, nunca por aproximación.
+const ENCABEZADOS: [Campo, string[]][] = [
+  ["grupo", ["grupo economico"]],
+  ["desarrollo", ["desarrollo comercial"]],
   ["categoria", ["categoria"]],
   ["actividad", ["actividad"]],
-  ["posicion", ["posicion", "cargo", "puesto"]],
-  ["nombre", ["nombre y apellido", "apellido y nombre", "nombre completo", "nombre"]],
+  ["asesor", ["asesor comercial", "asesor"]],
+  ["nombre", ["nombre y apellido", "nombre"]],
   ["apellido", ["apellido"]],
-  ["grupo", ["grupo economico", "razon social", "empresa", "compania", "cliente"]],
+  ["posicion", ["posicion"]],
+  ["email", ["email", "mail", "correo"]],
+  ["confirmacion", ["confirmacion"]],
 ]
 
 type Fila = Partial<Record<Campo, string>>
 
 function mapearColumnas(encabezados: string[]): Map<Campo, number> {
-  const norm = encabezados.map(normalizarTexto)
-  const usadas = new Set<number>()
+  const norm = encabezados.map((h) => normalizarTexto(h).trim())
   const mapa = new Map<Campo, number>()
-  for (const [campo, sinonimos] of SINONIMOS) {
-    for (const s of sinonimos) {
-      const idx = norm.findIndex(
-        (h, i) => !usadas.has(i) && h.includes(s) && !(campo === "apellido" && h.includes("nombre")),
-      )
-      if (idx >= 0) {
-        mapa.set(campo, idx)
-        usadas.add(idx)
-        break
-      }
-    }
+  for (const [campo, nombres] of ENCABEZADOS) {
+    const idx = norm.findIndex((h) => nombres.includes(h))
+    if (idx >= 0) mapa.set(campo, idx)
   }
   return mapa
 }
@@ -67,32 +58,34 @@ function matrizDeHoja(hoja: XLSX.WorkSheet | undefined): string[][] {
 
 // Elige la hoja y la fila de encabezado que mejor coinciden con las columnas
 // esperadas (puede haber títulos arriba del encabezado).
+// Toma la primera hoja (en orden) cuyo encabezado tenga la columna "Confirmación".
 function leerFilas(libro: XLSX.WorkBook): { filas: Fila[]; tieneConfirmacion: boolean } {
-  let mejor: { filas: Fila[]; mapa: Map<Campo, number> } = { filas: [], mapa: new Map() }
-
   for (const nombreHoja of libro.SheetNames) {
     if (esHojaColaboradores(nombreHoja)) continue
     const matriz = matrizDeHoja(libro.Sheets[nombreHoja])
     for (let r = 0; r < Math.min(15, matriz.length); r++) {
       const mapa = mapearColumnas((matriz[r] ?? []).map(String))
-      if (mapa.size <= mejor.mapa.size) continue
+      if (!mapa.has("confirmacion")) continue
       const filas = matriz
         .slice(r + 1)
         .map((fila) => {
           const o: Fila = {}
           mapa.forEach((col, campo) => {
-            o[campo] = String(fila[col] ?? "").trim()
+            o[campo] = String(fila[col] ?? "").replace(/\s+/g, " ").trim()
           })
           return o
         })
-        .filter((o) => Object.values(o).some(Boolean))
-      mejor = { filas, mapa }
+        .filter((o) => o.grupo || o.nombre)
+      return { filas, tieneConfirmacion: true }
     }
   }
-  return { filas: mejor.filas, tieneConfirmacion: mejor.mapa.has("confirmacion") }
+  return { filas: [], tieneConfirmacion: false }
 }
 
-const ES_SI = /^(si|s|yes|x|confirmado|confirmada|ok)$/
+// "Si", "Sí", "SI", "Si, confirmó al comercial"… cuentan; vacío, "No" u otros textos no.
+function esSi(valor: string): boolean {
+  return /^(si|x)\b/.test(normalizarTexto(valor).trim())
+}
 
 // Hoja con el equipo propio que va al evento (pestaña "fyo", "amauta" o "colaboradores").
 function esHojaColaboradores(nombre: string): boolean {
@@ -106,26 +99,26 @@ function leerColaboradores(libro: XLSX.WorkBook): Colaborador[] {
   const matriz = matrizDeHoja(libro.Sheets[hoja])
 
   for (let r = 0; r < Math.min(15, matriz.length); r++) {
-    const enc = (matriz[r] ?? []).map((h) => normalizarTexto(String(h)))
-    let iNombre = enc.findIndex((h) => h.includes("nombre"))
-    if (iNombre < 0) iNombre = enc.findIndex((h) => h.includes("colaborador") || h === "persona" || h === "asistente")
+    const enc = (matriz[r] ?? []).map((h) => normalizarTexto(String(h)).trim())
+    const col = (...nombres: string[]) => enc.findIndex((h) => nombres.includes(h))
+    const iNombre = col("colaborador", "nombre y apellido", "nombre")
     if (iNombre < 0) continue
-    const iApellido = enc.findIndex((h, i) => i !== iNombre && h.includes("apellido") && !h.includes("nombre"))
-    const iArea = enc.findIndex((h) => h.includes("area") || h.includes("sector") || h.includes("equipo"))
-    const iDisertante = enc.findIndex((h) => h.includes("disertante") || /^orador(es)?$/.test(h))
-    const iConf = enc.findIndex((h) => ["confirmacion", "confirmado", "confirma", "asistencia"].some((s) => h.includes(s)))
+    const iApellido = col("apellido")
+    const iArea = col("area")
+    const iDisertante = col("disertante")
+    const iConf = col("confirmacion")
 
     const vistos = new Set<string>()
     const lista: Colaborador[] = []
     for (const fila of matriz.slice(r + 1)) {
-      const celda = (i: number) => (i >= 0 ? String(fila[i] ?? "").trim() : "")
+      const celda = (i: number) => (i >= 0 ? String(fila[i] ?? "").replace(/\s+/g, " ").trim() : "")
       const nombre = [celda(iNombre), celda(iApellido)].filter(Boolean).join(" ").trim()
       if (!nombre) continue
-      if (iConf >= 0 && !ES_SI.test(normalizarTexto(celda(iConf)))) continue
+      if (iConf >= 0 && !esSi(celda(iConf))) continue
       const clave = normalizarTexto(nombre)
       if (vistos.has(clave)) continue
       vistos.add(clave)
-      lista.push({ area: celda(iArea), nombre, disertante: ES_SI.test(normalizarTexto(celda(iDisertante))) })
+      lista.push({ area: celda(iArea), nombre, disertante: esSi(celda(iDisertante)) })
     }
     return lista
   }
@@ -156,7 +149,7 @@ export function confirmadosDelListado(datos: ArrayBuffer): LecturaListado {
   const confirmados: Confirmado[] = []
 
   for (const f of filas) {
-    if (!ES_SI.test(normalizarTexto(f.confirmacion ?? ""))) continue
+    if (!esSi(f.confirmacion ?? "")) continue
     const c: Confirmado = {
       ...CONFIRMADO_VACIO,
       grupo: f.grupo ?? "",

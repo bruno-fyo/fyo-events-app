@@ -283,6 +283,8 @@ function InvitacionEditor({
   async function leerArchivo(file: File) {
     setCargando(true)
     setAvisoCarga(null)
+    setFilas([])
+    setColaboradores([])
     try {
       const r = await leerListadoEnSegundoPlano(await file.arrayBuffer())
       aplicarLectura(r.confirmados, r.colaboradores, r.totalInvitados, r.tieneConfirmacion)
