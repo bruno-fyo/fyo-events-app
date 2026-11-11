@@ -71,8 +71,8 @@ export function introPorDefecto(tipo: TipoInvitacion, evento: Pick<Evento, "nomb
   return "Actualizo el listado de clientes confirmados hasta el momento."
 }
 
-export function asuntoInvitacion(evento: Pick<Evento, "nombre">): string {
-  return `${evento.nombre} | CLIENTES A INVITAR`
+export function asuntoInvitacion(evento: Pick<Evento, "nombre">, tipo: TipoInvitacion = "primer"): string {
+  return `${evento.nombre} | ${tipo === "confirmados" ? "CLIENTES CONFIRMADOS" : "CLIENTES A INVITAR"}`
 }
 
 export function responsableDe(evento: Evento, marca: MarcaAgenda) {

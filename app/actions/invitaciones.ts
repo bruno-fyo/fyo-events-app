@@ -260,7 +260,7 @@ export async function enviarInvitacion(input: {
     confirmados: conNuevos,
     colaboradores: limpiarColaboradores(input.colaboradores),
   })
-  const asunto = asuntoInvitacion(evento)
+  const asunto = asuntoInvitacion(evento, tipo)
 
   try {
     if (input.prueba) {
