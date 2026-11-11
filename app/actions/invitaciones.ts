@@ -274,7 +274,7 @@ export async function enviarInvitacion(input: {
       cc,
       subject: asunto,
       html,
-      esRespuesta: tipo !== "primer",
+      esRespuesta: tipo === "actualizacion",
     })
 
     const { error } = await ctx.db.from(TABLA).insert({
