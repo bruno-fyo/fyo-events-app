@@ -175,11 +175,6 @@ export function buildInvitacionHtml(d: DatosInvitacion): { html: string; cuerpo:
     filaDato("Resp. comercial", esc(respComercial), tema),
   ].join("")
 
-  const resumen =
-    total === 0
-      ? ""
-      : `${total === 1 ? "Ya tenemos 1 confirmado" : `Ya tenemos ${total} confirmados`}.`
-
   // El envío final ya no invita a nadie más: sin listado de invitados ni flyer.
   const esFinal = d.tipo === "confirmados"
   const linkInvitados = esFinal ? "" : links.invitados
@@ -222,13 +217,13 @@ export function buildInvitacionHtml(d: DatosInvitacion): { html: string; cuerpo:
         </tr>
       </table>
       <div class="fallback-font" style="font-family:${tema.fuente}; font-size:11px; font-weight:600; letter-spacing:3px; text-transform:uppercase; color:#9aa7af; padding:10px 0 8px 2px;">Clientes confirmados</div>
-      ${resumen ? `<p class="fallback-font" style="margin:0 0 10px 2px; font-family:${tema.fuente}; font-size:13.5px; color:#54626a;">${esc(resumen)}</p>` : ""}
+    
       ${tablaConfirmados(d.confirmados, tema)}
 ${
   d.colaboradores?.length
     ? `
       <div class="fallback-font" style="font-family:${tema.fuente}; font-size:11px; font-weight:600; letter-spacing:3px; text-transform:uppercase; color:#9aa7af; padding:24px 0 8px 2px;">Colaboradores confirmados</div>
-      <p class="fallback-font" style="margin:0 0 10px 2px; font-family:${tema.fuente}; font-size:13.5px; color:#54626a;">${d.colaboradores.length === 1 ? "1 colaborador" : `${d.colaboradores.length} colaboradores`} de ${esc(tema.nombre)}.</p>
+
       ${tablaColaboradores(d.colaboradores, tema)}`
     : ""
 }
