@@ -260,7 +260,7 @@ export async function enviarInvitacion(input: {
     confirmados: conNuevos,
     colaboradores: limpiarColaboradores(input.colaboradores),
   })
-  const asunto = asuntoInvitacion(evento)
+  const asunto = asuntoInvitacion(evento, tipo)
 
   try {
     if (input.prueba) {
@@ -274,7 +274,7 @@ export async function enviarInvitacion(input: {
       cc,
       subject: asunto,
       html,
-      esRespuesta: tipo !== "primer",
+      esRespuesta: tipo === "actualizacion",
     })
 
     const { error } = await ctx.db.from(TABLA).insert({
