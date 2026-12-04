@@ -189,7 +189,7 @@ function eventoCard(e: Evento, tema: Tema, marca: MarcaAgenda, conMaterial: bool
   const link = webinar ? safeUrl(e.formsLink) || safeUrl(e.web) : safeUrl(e.web)
   const material = conMaterial ? materialAudiovisualDe(e, marca) : ""
   const botones = [
-    link ? boton(link, webinar ? "Inscribirse al webinar" : "Más información", tema) : "",
+    link ? boton(link, webinar ? "Inscribirse" : "Más información", tema) : "",
     material ? boton(material, "Material audiovisual", tema) : "",
     outlook ? boton(outlook, "Agendar en Outlook", tema) : "",
   ].join("")
