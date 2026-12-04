@@ -56,7 +56,6 @@ import {
   ESTADO_CODES,
   PARTICIPACION_OPCIONES,
   CONTACTOS_FIJOS,
-  HORARIOS,
   costScheme,
   EJERCICIOS,
   esWebinar,
@@ -413,39 +412,29 @@ export function EventoFormDialog({
                       <span className="text-[11px] font-medium uppercase text-fyo-gray">
                         Desde
                       </span>
-                      <select
+                      <input
+                        type="time"
+                        step={60}
                         value={dia.horaInicio}
                         onChange={(e) =>
                           updateDia(i, { horaInicio: e.target.value })
                         }
-                        className={selectCls}
+                        className={fieldCls}
                         aria-label={`Hora de inicio del día ${i + 1}`}
-                      >
-                        <option value="">Hora</option>
-                        {HORARIOS.map((h) => (
-                          <option key={h} value={h}>
-                            {h}
-                          </option>
-                        ))}
-                      </select>
+                      />
                     </div>
                     <div className="flex flex-col gap-1">
                       <span className="text-[11px] font-medium uppercase text-fyo-gray">
                         Hasta
                       </span>
-                      <select
+                      <input
+                        type="time"
+                        step={60}
                         value={dia.horaFin}
                         onChange={(e) => updateDia(i, { horaFin: e.target.value })}
-                        className={selectCls}
+                        className={fieldCls}
                         aria-label={`Hora de fin del día ${i + 1}`}
-                      >
-                        <option value="">Hora</option>
-                        {HORARIOS.map((h) => (
-                          <option key={h} value={h}>
-                            {h}
-                          </option>
-                        ))}
-                      </select>
+                      />
                     </div>
                     <button
                       type="button"
