@@ -7,16 +7,19 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js"
 // Usamos la SERVICE_ROLE key: la app corre 100% server-side (Server Actions) y
 // necesita bypassear el RLS que dejamos forzado y cerrado para anon. NUNCA se
 // expone al cliente.
-const SUPABASE_URL =
-  process.env.SUPABASE_URL ||
-  "https://prmrwmhitkqvfrkmpnkv.supabase.co"
+// La variable puede venir copiada con "/rest/v1/" al final; el cliente necesita la base.
+const SUPABASE_URL = (process.env.SUPABASE_URL ?? "")
+  .trim()
+  .replace(/\/+$/, "")
+  .replace(/\/rest\/v1$/, "")
 
-const SERVICE_KEY =
+const SERVICE_KEY = (
   process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY
+)?.trim()
 
 // Cliente disponible solo si hay service_role key configurada. Si no, la app
 // cae al acceso por Drizzle/Neon del preview (ver app/actions/eventos.ts).
-export const supabaseAdmin: SupabaseClient | null = SERVICE_KEY
+export const supabaseAdmin: SupabaseClient | null = SERVICE_KEY && SUPABASE_URL
   ? createClient(SUPABASE_URL, SERVICE_KEY, {
       auth: { persistSession: false, autoRefreshToken: false },
     })
