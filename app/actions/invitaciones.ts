@@ -5,7 +5,14 @@ import { supabaseAdmin } from "@/lib/db/supabase"
 import { getSesionConPermisos } from "@/lib/auth/permisos"
 import { esEmailCorporativoValido, marcaDeEmail } from "@/lib/auth/dominios"
 import { getEventos } from "@/app/actions/eventos"
-import { enviarMailEnHilo, enviarMailHtml, GraphAuthError, GRAPH_TOKEN_COOKIE } from "@/lib/email/graph"
+import {
+  enviarMailEnHilo,
+  enviarMailHtml,
+  ENVIO_MAIL_HABILITADO,
+  GraphAuthError,
+  GRAPH_TOKEN_COOKIE,
+  MENSAJE_ENVIO_PAUSADO,
+} from "@/lib/email/graph"
 import {
   asuntoInvitacion,
   buildInvitacionHtml,
@@ -214,6 +221,7 @@ export async function enviarInvitacion(input: {
 }): Promise<ResultadoInvitacion> {
   const ctx = await contexto()
   if (!ctx.ok) return ctx
+  if (!ENVIO_MAIL_HABILITADO) return { ok: false, error: MENSAJE_ENVIO_PAUSADO }
 
   const token = (await cookies()).get(GRAPH_TOKEN_COOKIE)?.value
   if (!token) return { ok: false, error: MENSAJE_RECONECTAR, reconectar: true }

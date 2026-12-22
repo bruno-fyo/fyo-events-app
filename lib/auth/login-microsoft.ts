@@ -1,11 +1,11 @@
 import { createClient } from "@/lib/supabase/client"
 import { NEXT_COOKIE, rutaInternaSegura } from "@/lib/auth/next-path"
 
-// Mail.Send (delegado) permite enviar mails desde la cuenta del propio usuario
-// vía Microsoft Graph con el token que Azure entrega al iniciar sesión.
-// No agregar permisos que requieran aprobación de administrador en el tenant
-// de fyo (Mail.ReadWrite, Files.Read.All): Microsoft bloquea el login.
-const SCOPES = "email openid profile offline_access Mail.Send"
+// SDI no aprobó Mail.Send delegado (dic-2026): el login pide solo identidad.
+// Volver a agregarlo exige la revisión de Tecnología. No agregar permisos que
+// requieran aprobación de administrador (Mail.ReadWrite, Files.Read.All):
+// Microsoft bloquea el login.
+const SCOPES = "email openid profile offline_access"
 
 export async function iniciarLoginMicrosoft(opts: { elegirCuenta?: boolean; next?: string | null } = {}) {
   // Guardamos a dónde volver en una cookie: el redirectTo de preview pasa por

@@ -6,6 +6,12 @@ export const GRAPH_TOKEN_MAX_AGE = 55 * 60
 
 export class GraphAuthError extends Error {}
 
+// Pausado hasta que Tecnología revise el envío: el login ya no pide Mail.Send,
+// así que sin esto cada envío caería en un pedido de reconexión sin salida.
+export const ENVIO_MAIL_HABILITADO = false
+export const MENSAJE_ENVIO_PAUSADO =
+  "El envío de mails desde el sitio está pausado mientras Tecnología lo revisa."
+
 const destinos = (lista: string[]) => lista.map((address) => ({ emailAddress: { address } }))
 
 // Solo usa Mail.Send (sin aprobación de administrador). Las actualizaciones
