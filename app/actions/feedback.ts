@@ -5,7 +5,13 @@ import { cookies, headers } from "next/headers"
 import { supabaseAdmin } from "@/lib/db/supabase"
 import { getSesionConPermisos } from "@/lib/auth/permisos"
 import { esEmailCorporativoValido, marcaDeEmail } from "@/lib/auth/dominios"
-import { enviarMailHtml, GraphAuthError, GRAPH_TOKEN_COOKIE } from "@/lib/email/graph"
+import {
+  enviarMailHtml,
+  ENVIO_MAIL_HABILITADO,
+  GraphAuthError,
+  GRAPH_TOKEN_COOKIE,
+  MENSAJE_ENVIO_PAUSADO,
+} from "@/lib/email/graph"
 import {
   asuntoFeedback,
   buildEncuestaMailHtml,
@@ -240,6 +246,7 @@ async function enviarLote(
 export async function enviarFeedback(eventoId: number, emails: string[]): Promise<ResultadoEnvio> {
   const ctx = await requireMarketing()
   if (!ctx.ok) return { ok: false, error: ctx.error }
+  if (!ENVIO_MAIL_HABILITADO) return { ok: false, error: MENSAJE_ENVIO_PAUSADO }
   const evento = await cargarEvento(Number(eventoId))
   if (!evento) return { ok: false, error: "No encontramos el evento." }
 
@@ -294,6 +301,7 @@ export async function enviarFeedback(eventoId: number, emails: string[]): Promis
 export async function reenviarPendientes(eventoId: number): Promise<ResultadoEnvio> {
   const ctx = await requireMarketing()
   if (!ctx.ok) return { ok: false, error: ctx.error }
+  if (!ENVIO_MAIL_HABILITADO) return { ok: false, error: MENSAJE_ENVIO_PAUSADO }
   const evento = await cargarEvento(Number(eventoId))
   if (!evento) return { ok: false, error: "No encontramos el evento." }
 

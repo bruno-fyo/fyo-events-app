@@ -6,7 +6,13 @@ import { getEventos } from "@/app/actions/eventos"
 import { buildAgendaHtml } from "@/lib/agenda-html"
 import { CATEGORIAS_AMAUTA, esSoloAmauta, mesNombreLargo } from "@/lib/constants"
 import { cookies } from "next/headers"
-import { enviarMailHtml, GraphAuthError, GRAPH_TOKEN_COOKIE } from "@/lib/email/graph"
+import {
+  enviarMailHtml,
+  ENVIO_MAIL_HABILITADO,
+  GraphAuthError,
+  GRAPH_TOKEN_COOKIE,
+  MENSAJE_ENVIO_PAUSADO,
+} from "@/lib/email/graph"
 
 type Resultado =
   | { ok: true; enviados: string[]; fallidos: string[] }
@@ -49,6 +55,7 @@ export async function enviarAgendaPorMail(
     return { ok: false, error: "No tenés permiso para generar la agenda." }
   }
   if (!/^\d{4}-\d{2}$/.test(mes)) return { ok: false, error: "Mes inválido." }
+  if (!ENVIO_MAIL_HABILITADO) return { ok: false, error: MENSAJE_ENVIO_PAUSADO }
   const token = (await cookies()).get(GRAPH_TOKEN_COOKIE)?.value
   if (!token) return { ok: false, error: MENSAJE_RECONECTAR, reconectar: true }
 
