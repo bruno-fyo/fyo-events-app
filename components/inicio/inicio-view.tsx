@@ -18,6 +18,7 @@ import {
   PROVINCIAS_AR,
   type LineaServicio,
 } from "@/lib/constants"
+import { InicioCalendario } from "@/components/inicio/inicio-calendario"
 
 const MES_DESDE_ACTUAL = "desde"
 const TODAS_LAS_LINEAS = LINEAS_SERVICIO.map((l) => l.value)
@@ -110,8 +111,14 @@ export function InicioView({
   const ejInicial = EJERCICIOS.includes(ejercicioActual() as never)
     ? ejercicioActual()
     : EJERCICIOS[EJERCICIOS.length - 1]
+  // En el calendario siempre hay un mes concreto: el actual si cae en el ejercicio, si no el primero.
+  const mesInicialDe = (ej: string) => {
+    const ms = mesesDeEjercicio(ej)
+    const actual = mesActual()
+    return ms.some((m) => m.value === actual) ? actual : ms[0].value
+  }
   const [ejercicio, setEjercicio] = useState<string>(ejInicial)
-  const [mes, setMes] = useState<string>(showBanner ? MES_DESDE_ACTUAL : "all")
+  const [mes, setMes] = useState<string>(showBanner ? mesInicialDe(ejInicial) : "all")
   const [estado, setEstado] = useState<string>(showBanner ? "planned" : "all")
   const [lineas, setLineas] = useState<LineaServicio[]>(
     showBanner ? lineasPorDefecto(marca) : TODAS_LAS_LINEAS,
@@ -216,7 +223,9 @@ export function InicioView({
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h2 className="text-2xl font-bold text-foreground">{titulo}</h2>
         <p className="text-sm text-muted-foreground">
-          Hacé clic en un evento para ver el detalle completo
+          {showBanner
+            ? "Hacé clic en un día para ver sus eventos."
+            : "Hacé clic en un evento para ver el detalle completo"}
         </p>
       </div>
 
@@ -227,7 +236,7 @@ export function InicioView({
           value={ejercicio}
           onChange={(v) => {
             setEjercicio(v)
-            setMes(v === ejInicial && showBanner ? MES_DESDE_ACTUAL : "all")
+            setMes(showBanner ? mesInicialDe(v) : "all")
           }}
         >
           {EJERCICIOS.map((ej) => (
@@ -238,8 +247,12 @@ export function InicioView({
         </FiltroSelect>
 
         <FiltroSelect label="Mes" value={mes} onChange={setMes}>
-          <option value="all">Todos</option>
-          <option value={MES_DESDE_ACTUAL}>Desde el mes en curso</option>
+          {!showBanner && (
+            <>
+              <option value="all">Todos</option>
+              <option value={MES_DESDE_ACTUAL}>Desde el mes en curso</option>
+            </>
+          )}
           {meses.map((m) => (
             <option key={m.value} value={m.value}>
               {m.label}
@@ -287,7 +300,19 @@ export function InicioView({
       </div>
 
       {/* Calendario */}
-      {grupos.length === 0 ? (
+      {showBanner ? (
+        <div className="flex flex-col gap-3">
+          <p className="text-xs italic text-muted-foreground">
+            Fechas sujetas a modificaciones
+          </p>
+          <InicioCalendario
+            mes={mes}
+            eventos={filtrados}
+            marca={marca}
+            onOpenEvento={onOpenEvento}
+          />
+        </div>
+      ) : grupos.length === 0 ? (
         <p className="rounded-lg border border-dashed border-border py-12 text-center text-sm text-muted-foreground">
           No hay eventos que coincidan con los filtros seleccionados.
         </p>
