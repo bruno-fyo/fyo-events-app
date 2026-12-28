@@ -40,6 +40,8 @@ function ejercicioActual(): string {
   return `${String(startY).slice(2)}-${String(startY + 1).slice(2)}`
 }
 
+const MES_EN_CURSO = "en-curso"
+
 // Mes en curso "YYYY-MM".
 function mesActual(): string {
   const now = new Date()
@@ -246,18 +248,33 @@ export function InicioView({
           ))}
         </FiltroSelect>
 
-        <FiltroSelect label="Mes" value={mes} onChange={setMes}>
-          {!showBanner && (
+        <FiltroSelect
+          label="Mes"
+          value={showBanner && mes === hoyMes ? MES_EN_CURSO : mes}
+          onChange={(v) => {
+            if (v === MES_EN_CURSO) {
+              setEjercicio(ejInicial)
+              setMes(mesInicialDe(ejInicial))
+            } else {
+              setMes(v)
+            }
+          }}
+        >
+          {showBanner ? (
+            <option value={MES_EN_CURSO}>Mes en curso</option>
+          ) : (
             <>
               <option value="all">Todos</option>
               <option value={MES_DESDE_ACTUAL}>Desde el mes en curso</option>
             </>
           )}
-          {meses.map((m) => (
-            <option key={m.value} value={m.value}>
-              {m.label}
-            </option>
-          ))}
+          {meses
+            .filter((m) => !(showBanner && m.value === hoyMes && mes === hoyMes))
+            .map((m) => (
+              <option key={m.value} value={m.value}>
+                {m.label}
+              </option>
+            ))}
         </FiltroSelect>
 
         <FiltroSelect label="Estado" value={estado} onChange={setEstado}>

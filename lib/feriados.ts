@@ -1,0 +1,21 @@
+// Feriados nacionales de Argentina (fuente: La Nación, calendario 2027).
+export const FERIADOS: Record<string, string> = {
+  "2026-12-08": "Día de la Inmaculada Concepción de María",
+  "2026-12-25": "Navidad",
+  "2027-01-01": "Año nuevo",
+  "2027-02-08": "Carnaval",
+  "2027-02-09": "Carnaval",
+  "2027-03-24": "Día Nacional de la Memoria por la Verdad y la Justicia",
+  "2027-03-26": "Viernes Santo",
+  "2027-04-02": "Día del Veterano y de los Caídos en la Guerra de Malvinas",
+  "2027-05-01": "Día del Trabajador",
+  "2027-05-25": "Día de la Revolución de Mayo",
+  "2027-06-17": "Paso a la Inmortalidad del General Martín Güemes",
+  "2027-06-20": "Paso a la Inmortalidad del General Manuel Belgrano",
+  "2027-07-09": "Día de la Independencia",
+  "2027-08-17": "Paso a la Inmortalidad del Gral. José de San Martín",
+  "2027-10-12": "Día del Respeto a la Diversidad Cultural",
+  "2027-11-20": "Día de la Soberanía Nacional",
+  "2027-12-08": "Día de la Inmaculada Concepción de María",
+  "2027-12-25": "Navidad",
+}
