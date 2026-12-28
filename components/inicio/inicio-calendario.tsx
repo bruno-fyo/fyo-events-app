@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react"
 import type { Evento } from "@/lib/eventos-data"
 import { catMeta, empresasDeEvento, estadoMeta } from "@/lib/constants"
+import { FERIADOS } from "@/lib/feriados"
 
 const DIAS_SEMANA = ["Lu", "Ma", "Mi", "Ju", "Vi", "Sá", "Do"]
 const MAX_PUNTOS = 3
@@ -87,15 +88,24 @@ export function InicioCalendario({
   )
 
   const lista = diaSel ? (porDia.get(diaSel) ?? []) : ordenados
+  const feriadosLista = Object.entries(FERIADOS).filter(([d]) =>
+    diaSel ? d === diaSel : d.startsWith(mes),
+  )
 
   function elegirDia(iso: string) {
     const delDia = porDia.get(iso) ?? []
-    if (delDia.length === 1) {
+    if (delDia.length === 1 && !FERIADOS[iso]) {
       setDiaSel(null)
       onOpenEvento(delDia[0])
     } else {
       setDiaSel((prev) => (prev === iso ? null : iso))
     }
+  }
+
+  // Feriados (día*2) quedan antes que los eventos del mismo día (día*2+1) en la lista.
+  function ordenDe(e: Evento): number {
+    const d = diaSel ?? diasDelEvento(e).find((x) => x.startsWith(mes))
+    return d ? Number(d.slice(8, 10)) * 2 + 1 : 999
   }
 
   function fechaCorta(e: Evento): string {
@@ -126,30 +136,37 @@ export function InicioCalendario({
             const esHoy = iso === hoy
             const pasado = iso < hoy
             const elegido = diaSel === iso
-            const etiqueta = `${dia} de ${nombre}${tiene ? `, ${delDia.length} evento${delDia.length > 1 ? "s" : ""}` : ""}`
+            const feriado = FERIADOS[iso]
+            const clickeable = tiene || !!feriado
+            const etiqueta = `${dia} de ${nombre}${feriado ? `, feriado: ${feriado}` : ""}${tiene ? `, ${delDia.length} evento${delDia.length > 1 ? "s" : ""}` : ""}`
             return (
               <button
                 key={iso}
                 type="button"
-                disabled={!tiene}
+                disabled={!clickeable}
                 aria-label={etiqueta}
-                aria-pressed={tiene ? elegido : undefined}
+                aria-pressed={clickeable ? elegido : undefined}
                 onClick={() => elegirDia(iso)}
                 className={`flex min-h-12 flex-col items-center gap-1 rounded-lg border-2 p-1.5 text-sm transition-colors sm:min-h-16 ${
-                  tiene
-                    ? "cursor-pointer bg-fyo/15 hover:border-fyo"
-                    : "cursor-default bg-card"
-                } ${elegido ? "border-fyo" : "border-transparent"} ${pasado ? "opacity-55" : ""} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fyo`}
+                  tiene ? "bg-fyo/15" : "bg-card"
+                } ${clickeable ? "cursor-pointer hover:border-fyo" : "cursor-default"} ${
+                  elegido ? "border-fyo" : "border-transparent"
+                } ${pasado ? "opacity-55" : "ring-1 ring-inset ring-turquesa"} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fyo`}
               >
                 <span
                   className={`flex size-6 items-center justify-center rounded-full ${
-                    esHoy ? "bg-fyo font-semibold text-white" : "text-foreground"
+                    esHoy
+                      ? "bg-fyo font-semibold text-white"
+                      : feriado
+                        ? "font-semibold text-feriado"
+                        : "text-foreground"
                   }`}
                 >
                   {dia}
                 </span>
-                {tiene && (
+                {clickeable && (
                   <span className="flex flex-wrap items-center justify-center gap-0.5" aria-hidden="true">
+                    {feriado && <span className="size-1.5 rounded-full bg-feriado" />}
                     {delDia.slice(0, MAX_PUNTOS).map((e) => (
                       <span
                         key={e.id}
@@ -185,14 +202,34 @@ export function InicioCalendario({
             Ver todo el mes
           </button>
         )}
-        {lista.length === 0 ? (
+        {lista.length === 0 && feriadosLista.length === 0 ? (
           <p className="text-sm text-muted-foreground">No hay eventos con estos filtros en este mes.</p>
         ) : (
           <ul className="flex flex-col">
+            {feriadosLista.map(([d, motivo]) => (
+              <li
+                key={`feriado-${d}`}
+                className="flex items-start gap-2.5 border-b border-border px-1.5 py-2 last:border-b-0"
+                style={{ order: Number(d.slice(8, 10)) * 2 }}
+              >
+                <span className="mt-1.5 size-2 shrink-0 rounded-full bg-feriado" aria-hidden="true" />
+                <span className="min-w-11 text-sm font-semibold text-foreground">
+                  {`${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}`}
+                </span>
+                <span className="flex min-w-0 flex-col">
+                  <span className="text-sm font-semibold leading-snug text-feriado">Feriado</span>
+                  <span className="text-xs text-muted-foreground">{motivo}</span>
+                </span>
+              </li>
+            ))}
             {lista.map((e) => {
               const meta = colorDe(e)
               return (
-                <li key={e.id} className="border-b border-border last:border-b-0">
+                <li
+                  key={e.id}
+                  className="border-b border-border last:border-b-0"
+                  style={{ order: ordenDe(e) }}
+                >
                   <button
                     type="button"
                     onClick={() => onOpenEvento(e)}
