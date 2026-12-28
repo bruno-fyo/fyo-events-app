@@ -1,7 +1,6 @@
 "use client"
 
 import { useState } from "react"
-import Image from "next/image"
 import { Dialog, DialogContent, DialogClose } from "@/components/ui/dialog"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import { EmpresaSwitch } from "@/components/evento/empresa-switch"
@@ -145,16 +144,9 @@ function EventoModalContenido({
   const vistaLabel = EMPRESA_LABEL[vistaEfectiva]
   const empresas = new Set<Empresa>(empresasDeEvento(evento))
   if (evento.primaryCat === "amauta" || evento.cats.includes("amauta")) empresas.add("amauta")
-  const compartido = empresas.has("fyo") && empresas.has("amauta")
   // El color sigue a la empresa elegida en el switch, aunque se muestre info de la otra.
   const usaTemaAmauta = evento.primaryCat === "amauta" || (empresas.has("amauta") && vista === "amauta")
   const tema = usaTemaAmauta ? catMeta("amauta") : meta
-  const imagenHeader =
-    compartido && vista === "amauta"
-      ? { src: "/images/categorias/amauta-campo.jpg", pos: "center 60%" }
-      : meta.imagen
-        ? { src: meta.imagen, pos: meta.imagenPos ?? "center" }
-        : null
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -171,36 +163,14 @@ function EventoModalContenido({
             : undefined
         }
       >
-        {/* Header con gradiente de la categoría */}
+        {/* Header con degradé del color de la categoría */}
         <div
           className="relative isolate overflow-hidden p-6 text-white"
-          style={
-            usaTemaAmauta
-              ? { background: `linear-gradient(120deg, ${tema.dark} 0%, ${tema.main} 100%)` }
-              : meta.imagen
-                ? { backgroundColor: meta.dark }
-                : { background: `linear-gradient(120deg, ${meta.dark} 0%, ${meta.main} 100%)` }
-          }
+          style={{
+            // Color pleno donde va el texto y se difumina hacia la derecha.
+            background: `linear-gradient(100deg, ${tema.dark} 0%, ${tema.main} 45%, ${tema.main}b3 70%, ${tema.main}59 100%)`,
+          }}
         >
-          {imagenHeader?.src && (
-            <>
-              <Image
-                key={imagenHeader.src}
-                src={imagenHeader.src}
-                alt=""
-                fill
-                sizes="(max-width: 768px) 100vw, 768px"
-                className="-z-20 object-cover"
-                style={{ objectPosition: imagenHeader.pos }}
-                priority
-              />
-              {/* Velo para que el texto blanco se lea sobre cualquier foto */}
-              <div
-                aria-hidden="true"
-                className="absolute inset-0 -z-10 bg-gradient-to-r from-black/75 via-black/45 to-black/20"
-              />
-            </>
-          )}
           <div className="absolute right-4 top-4 flex items-center gap-2">
             {ambasEmpresas && (
               <EmpresaSwitch value={vista} onChange={setVista} variant="sobreImagen" />

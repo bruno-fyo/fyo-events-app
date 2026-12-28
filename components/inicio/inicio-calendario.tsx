@@ -117,9 +117,9 @@ export function InicioCalendario({
     <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
       <section
         aria-label={`Calendario de ${nombre} ${anio}`}
-        className="flex-1 rounded-2xl bg-muted p-4"
+        className="w-full shrink-0 rounded-2xl bg-muted p-3.5 lg:max-w-md"
       >
-        <div className="grid grid-cols-7 gap-2">
+        <div className="grid grid-cols-7 gap-1.5">
           {DIAS_SEMANA.map((d) => (
             <div key={d} className="py-1 text-center text-xs font-medium text-muted-foreground">
               {d}
@@ -147,19 +147,21 @@ export function InicioCalendario({
                 aria-label={etiqueta}
                 aria-pressed={clickeable ? elegido : undefined}
                 onClick={() => elegirDia(iso)}
-                className={`flex min-h-12 flex-col items-center gap-1 rounded-lg border-2 p-1.5 text-sm transition-colors sm:min-h-16 ${
-                  tiene ? "bg-fyo/15" : "bg-card"
+                className={`flex h-11 flex-col items-center justify-center gap-0.5 rounded-lg border-2 p-0.5 text-[13px] transition-colors ${
+                  pasado ? "bg-dia-pasado text-muted-foreground" : "bg-card"
                 } ${clickeable ? "cursor-pointer hover:border-fyo" : "cursor-default"} ${
                   elegido ? "border-fyo" : "border-transparent"
-                } ${pasado ? "opacity-55" : "ring-1 ring-inset ring-turquesa"} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fyo`}
+                } focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fyo`}
               >
                 <span
-                  className={`flex size-6 items-center justify-center rounded-full ${
+                  className={`flex size-5.5 items-center justify-center rounded-full ${
                     esHoy
                       ? "bg-fyo font-semibold text-white"
                       : feriado
                         ? "font-semibold text-feriado"
-                        : "text-foreground"
+                        : pasado
+                          ? "text-muted-foreground"
+                          : "text-foreground"
                   }`}
                 >
                   {dia}
@@ -187,7 +189,7 @@ export function InicioCalendario({
         </div>
       </section>
 
-      <aside className="flex w-full flex-col gap-2 rounded-2xl bg-muted p-5 lg:max-w-sm">
+      <aside className="flex w-full min-w-0 flex-1 flex-col gap-2 rounded-2xl bg-muted p-5">
         <h3 className="text-base font-semibold text-foreground">
           {diaSel
             ? `Eventos del ${Number(diaSel.slice(8, 10))} de ${nombre}`
