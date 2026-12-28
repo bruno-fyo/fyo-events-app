@@ -167,8 +167,7 @@ function EventoModalContenido({
         <div
           className="relative isolate overflow-hidden p-6 text-white"
           style={{
-            // Color pleno donde va el texto y se difumina hacia la derecha.
-            background: `linear-gradient(100deg, ${tema.dark} 0%, ${tema.main} 45%, ${tema.main}b3 70%, ${tema.main}59 100%)`,
+  background: tema.main,
           }}
         >
           <div className="absolute right-4 top-4 flex items-center gap-2">
