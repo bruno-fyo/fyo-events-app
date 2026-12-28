@@ -38,6 +38,8 @@ export const CATEGORIAS: Record<string, CategoriaMeta> = {
   "webinars-mercado": { label: "Webinars Análisis de Mercado", main: "#9B7EC4", dark: "#7A5DA8", light: "#EDE8F7", imagen: "/images/categorias/webinars-mercado.jpg", imagenPos: "center 40%" },
   "webinars-capital": { label: "Webinars fyoCapital", main: "#4A7FAA", dark: "#2F618E", light: "#DDE9F5", imagen: "/images/categorias/webinars-capital.jpg" },
   "webinars-foods": { label: "Webinars fyoFoods", main: "#6BAF7E", dark: "#4D9062", light: "#E2F3E8", imagen: "/images/categorias/webinars-foods.jpg" },
+  "webinars-usda": { label: "Webinars Usda en 15", main: "#9B7EC4", dark: "#7A5DA8", light: "#EDE8F7", imagen: "/images/categorias/webinars-mercado.jpg", imagenPos: "center 40%" },
+  "webinars-news": { label: "Webinars News en 15", main: "#9B7EC4", dark: "#7A5DA8", light: "#EDE8F7", imagen: "/images/categorias/webinars-mercado.jpg", imagenPos: "center 40%" },
   fyofoods: {
     label: "fyoFoods",
     main: "#6BAF7E",
@@ -198,7 +200,7 @@ export const NAV: NavGroup[] = [
 // Ítems de la barra lateral que juntan varias categorías guardadas.
 export const NAV_CATEGORIAS: Record<string, string[]> = {
   sector: ["sector", "amauta", "fyofoods", "fyocapital"],
-  webinars: ["webinars", "webinars-mercado", "webinars-capital", "webinars-foods"],
+  webinars: ["webinars", "webinars-mercado", "webinars-capital", "webinars-foods", "webinars-usda", "webinars-news"],
   charlas: ["charlas", "charlas-clientes"],
 }
 
@@ -425,6 +427,8 @@ export function costScheme(catKey: string | null | undefined): CostoScheme {
     case "webinars-mercado":
     case "webinars-capital":
     case "webinars-foods":
+    case "webinars-usda":
+    case "webinars-news":
       return {
         directos: itemsDe(["disertanteExterno"]),
         indirectos: [],
@@ -435,7 +439,9 @@ export function costScheme(catKey: string | null | undefined): CostoScheme {
 }
 
 // Webinars online: no tienen sponsors, ubicación ni tipo de participación.
-const WEBINARS_SIN_DETALLE = new Set(["webinars-mercado", "webinars-capital", "webinars-foods"])
+const WEBINARS_SIN_DETALLE = new Set([
+  "webinars-mercado", "webinars-capital", "webinars-foods", "webinars-usda", "webinars-news",
+])
 
 export function esWebinarSinDetalle(e: { primaryCat: string; cats: string[] }): boolean {
   return WEBINARS_SIN_DETALLE.has(e.primaryCat) || e.cats.some((c) => WEBINARS_SIN_DETALLE.has(c))
@@ -503,6 +509,8 @@ export const CATEGORIAS_FORM: CategoriaForm[] = [
       { key: "webinars-mercado", label: "Análisis de Mercado" },
       { key: "webinars-capital", label: "fyoCapital" },
       { key: "webinars-foods", label: "fyoFoods" },
+      { key: "webinars-usda", label: "Usda en 15" },
+      { key: "webinars-news", label: "News en 15" },
     ],
   },
   { value: "talleres", label: "Talleres" },
