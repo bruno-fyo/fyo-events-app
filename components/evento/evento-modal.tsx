@@ -368,7 +368,7 @@ function EventoModalContenido({
               )}
 
               {evento.web && (
-                <Field titulo="Sitio web del evento">
+                <Field titulo="Web/Link del evento">
                   <a
                     href={evento.web}
                     target="_blank"
@@ -377,7 +377,7 @@ function EventoModalContenido({
                     style={{ backgroundColor: tema.main }}
                   >
                     <Globe className="size-4" />
-                    Acceder al sitio
+                    Acceder
                   </a>
                 </Field>
               )}
