@@ -4,7 +4,7 @@ import { ArrowLeft } from "lucide-react"
 import { getEventos } from "@/app/actions/eventos"
 import { listarAccesos } from "@/app/actions/accesos"
 import { getSesionConPermisos, ADMIN_PRINCIPAL_EMAIL } from "@/lib/auth/permisos"
-import { marcaDeEmail } from "@/lib/auth/dominios"
+import { getMarcaVista } from "@/lib/auth/marca-vista"
 import { AdminEventos } from "@/components/admin/admin-eventos"
 import { AccesosPanel } from "@/components/admin/accesos-panel"
 
@@ -18,7 +18,7 @@ export default async function AdminPage() {
   const sesion = await getSesionConPermisos()
   if (!sesion) redirect("/login")
   if (!sesion.permisos.administrar) redirect("/")
-  const esAmauta = marcaDeEmail(sesion.usuario.email) === "amauta"
+  const esAmauta = (await getMarcaVista(sesion.usuario.email)) === "amauta"
 
   const [eventos, accesos] = await Promise.all([
     getEventos(),

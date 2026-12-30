@@ -1,7 +1,7 @@
 "use server"
 
 import { getSesionConPermisos } from "@/lib/auth/permisos"
-import { marcaDeEmail } from "@/lib/auth/dominios"
+import { getMarcaVista } from "@/lib/auth/marca-vista"
 import { getEventos } from "@/app/actions/eventos"
 import { buildAgendaHtml } from "@/lib/agenda-html"
 import { CATEGORIAS_AMAUTA, esSoloAmauta, mesNombreLargo } from "@/lib/constants"
@@ -59,7 +59,7 @@ export async function enviarAgendaPorMail(
   const token = (await cookies()).get(GRAPH_TOKEN_COOKIE)?.value
   if (!token) return { ok: false, error: MENSAJE_RECONECTAR, reconectar: true }
 
-  const marca = marcaDeEmail(sesion.usuario.email)
+  const marca = await getMarcaVista(sesion.usuario.email)
   const eventos = (await getEventos())
     .filter((e) => e.mes === mes && e.estado !== "no")
     .filter((e) => !idsExcluidos.has(String(e.id)))

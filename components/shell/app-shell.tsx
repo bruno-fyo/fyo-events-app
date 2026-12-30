@@ -1,6 +1,6 @@
 "use client"
 
-import { marcaDeEmail, veAmbasMarcas } from "@/lib/auth/dominios"
+import { veAmbasMarcas, type Marca } from "@/lib/auth/dominios"
 import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 import type { UsuarioActual } from "@/lib/auth/current-user"
@@ -36,11 +36,13 @@ export function AppShell({
   ultimaActualizacion,
   usuario,
   permisos,
+  marca,
 }: {
   eventos: Evento[]
   ultimaActualizacion: string
   usuario: UsuarioActual
   permisos: Permisos
+  marca: Marca
 }) {
   // Saludo de bienvenida una sola vez por sesión del navegador.
   useEffect(() => {
@@ -74,15 +76,18 @@ export function AppShell({
     }
     if (item.id === "costos" && !permisos.verCostos) return
     if (item.kind === "category" && !ambasMarcas) {
-      const amauta = marcaDeEmail(usuario.email) === "amauta"
+      const amauta = esAmauta
       if (amauta ? !CATEGORIAS_AMAUTA.has(item.id) : CATEGORIAS_SOLO_AMAUTA.has(item.id)) return
     }
     setCurrent(item.id)
   }
 
   // Búsqueda global (aplica sobre cualquier vista basada en eventos)
-  const esAmauta = marcaDeEmail(usuario.email) === "amauta"
-  const ambasMarcas = veAmbasMarcas(usuario.email)
+  const esAmauta = marca === "amauta"
+  // Las cuentas multimarca ven todo en la vista fyo; en la vista Amauta ven
+  // el contenido como una cuenta @amauta.ag, pero sin restricciones de costos.
+  const puedeCambiarMarca = veAmbasMarcas(usuario.email)
+  const ambasMarcas = puedeCambiarMarca && !esAmauta
 
   const eventosPermitidos = useMemo(() => {
     if (ambasMarcas) return eventos
@@ -99,8 +104,8 @@ export function AppShell({
     e.primaryCat === "amauta" || e.cats.includes("amauta")
 
   const eventosConCostoVisible = useMemo(
-    () => (esAmauta ? eventos.filter(esEventoAmauta) : eventos),
-    [eventos, esAmauta],
+    () => (esAmauta && !puedeCambiarMarca ? eventos.filter(esEventoAmauta) : eventos),
+    [eventos, esAmauta, puedeCambiarMarca],
   )
 
   const buscados = useMemo(() => {
@@ -129,7 +134,7 @@ export function AppShell({
         current={current}
         onSelect={handleSelect}
         permisos={permisos}
-        marca={marcaDeEmail(usuario.email)}
+        marca={marca}
         ambasMarcas={ambasMarcas}
       />
 
@@ -139,6 +144,8 @@ export function AppShell({
           onQuery={setQuery}
           ultimaActualizacion={ultimaActualizacion}
           usuario={usuario}
+          marca={marca}
+          puedeCambiarMarca={puedeCambiarMarca}
         />
 
         <main className="flex-1 overflow-y-auto p-6">
@@ -167,7 +174,8 @@ export function AppShell({
         onClose={() => setEvento(null)}
         marca={esAmauta ? "amauta" : "fyo"}
         puedeVerCostos={
-          permisos.verCostos && (!esAmauta || (evento !== null && esEventoAmauta(evento)))
+          permisos.verCostos &&
+          (!esAmauta || puedeCambiarMarca || (evento !== null && esEventoAmauta(evento)))
         }
       />
       {permisos.generarAgenda && (
