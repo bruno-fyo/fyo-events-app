@@ -3,7 +3,7 @@ import type { Metadata, Viewport } from 'next'
 import { Poppins, Titillium_Web, Geist_Mono } from 'next/font/google'
 import { Toaster } from '@/components/ui/sonner'
 import { getUsuarioActual } from '@/lib/auth/current-user'
-import { marcaDeEmail } from '@/lib/auth/dominios'
+import { getMarcaVista } from '@/lib/auth/marca-vista'
 import './globals.css'
 
 const poppins = Poppins({
@@ -20,7 +20,7 @@ const titillium = Titillium_Web({
 async function marcaActual() {
   try {
     const usuario = await getUsuarioActual()
-    return marcaDeEmail(usuario?.email)
+    return await getMarcaVista(usuario?.email)
   } catch {
     return 'fyo' as const
   }

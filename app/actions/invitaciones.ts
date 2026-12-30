@@ -3,7 +3,8 @@
 import { cookies } from "next/headers"
 import { supabaseAdmin } from "@/lib/db/supabase"
 import { getSesionConPermisos } from "@/lib/auth/permisos"
-import { esEmailCorporativoValido, marcaDeEmail } from "@/lib/auth/dominios"
+import { esEmailCorporativoValido } from "@/lib/auth/dominios"
+import { getMarcaVista } from "@/lib/auth/marca-vista"
 import { getEventos } from "@/app/actions/eventos"
 import {
   enviarMailEnHilo,
@@ -94,7 +95,7 @@ async function contexto() {
   if (!sesion) return { ok: false as const, error: "Tu sesión expiró. Volvé a iniciar sesión." }
   if (!sesion.permisos.generarAgenda) return { ok: false as const, error: "No tenés permiso para enviar invitaciones." }
   if (!supabaseAdmin) return { ok: false as const, error: "La base no está configurada." }
-  return { ok: true as const, sesion, db: supabaseAdmin, marca: marcaDeEmail(sesion.usuario.email) }
+  return { ok: true as const, sesion, db: supabaseAdmin, marca: await getMarcaVista(sesion.usuario.email) }
 }
 
 async function leerEnvios(db: NonNullable<typeof supabaseAdmin>, eventoId: number, marca: string) {

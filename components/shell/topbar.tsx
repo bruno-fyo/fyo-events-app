@@ -1,6 +1,9 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useState, useTransition } from "react"
+import { useRouter } from "next/navigation"
+import type { Marca } from "@/lib/auth/dominios"
+import { cambiarMarcaVista } from "@/app/actions/marca-vista"
 import { Search, CheckCircle2, Sun, Moon } from "lucide-react"
 import { BRAND } from "@/lib/constants"
 import type { UsuarioActual } from "@/lib/auth/current-user"
@@ -19,12 +22,27 @@ export function Topbar({
   onQuery,
   ultimaActualizacion,
   usuario,
+  marca,
+  puedeCambiarMarca,
 }: {
   query: string
   onQuery: (v: string) => void
   ultimaActualizacion: string
   usuario: UsuarioActual
+  marca: Marca
+  puedeCambiarMarca: boolean
 }) {
+  const router = useRouter()
+  const [cambiando, startCambio] = useTransition()
+
+  function elegirMarca(m: Marca) {
+    if (m === marca) return
+    startCambio(async () => {
+      const res = await cambiarMarcaVista(m)
+      if (res.ok) router.refresh()
+    })
+  }
+
   // Cada persona elige fondo claro u oscuro; se recuerda en el navegador.
   const [tema, setTema] = useState<Tema>("light")
 
@@ -77,6 +95,36 @@ export function Topbar({
           />
           Actualizado: {ultimaActualizacion}
         </div>
+
+        {puedeCambiarMarca && (
+          <div
+            role="radiogroup"
+            aria-label="Ver el sitio como"
+            className="flex items-center rounded-full border border-border bg-muted/50 p-0.5 text-xs font-semibold"
+          >
+            {(["fyo", "amauta"] as const).map((m) => {
+              const activa = marca === m
+              return (
+                <button
+                  key={m}
+                  type="button"
+                  role="radio"
+                  aria-checked={activa}
+                  disabled={cambiando}
+                  onClick={() => elegirMarca(m)}
+                  title={m === "fyo" ? "Ver el sitio como fyo" : "Ver el sitio como Amauta"}
+                  className={`rounded-full px-3 py-1 transition-colors disabled:opacity-60 ${
+                    activa
+                      ? "bg-card text-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {m === "fyo" ? "fyo" : "Amauta"}
+                </button>
+              )
+            })}
+          </div>
+        )}
 
         {/* Cambiar fondo claro / oscuro */}
         <button

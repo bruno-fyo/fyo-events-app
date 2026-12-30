@@ -2,6 +2,7 @@ import { AppShell } from "@/components/shell/app-shell"
 import { redirect } from "next/navigation"
 import { getEventos } from "@/app/actions/eventos"
 import { getSesionConPermisos } from "@/lib/auth/permisos"
+import { getMarcaVista } from "@/lib/auth/marca-vista"
 
 export const dynamic = "force-dynamic"
 
@@ -11,6 +12,7 @@ export default async function Page() {
     getSesionConPermisos(),
   ])
   if (!sesion) redirect("/login")
+  const marca = await getMarcaVista(sesion.usuario.email)
   const ultimaActualizacion = new Date().toLocaleDateString("es-AR", {
     day: "numeric",
     month: "long",
@@ -23,6 +25,7 @@ export default async function Page() {
       ultimaActualizacion={ultimaActualizacion}
       usuario={sesion.usuario}
       permisos={sesion.permisos}
+      marca={marca}
     />
   )
 }
